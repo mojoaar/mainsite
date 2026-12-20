@@ -92,11 +92,15 @@ export function verifySessionToken(
 
   const pending = Boolean(row.pending);
   const nowIso = new Date(now).toISOString();
-  const nextExpiresAt = new Date(
-    now + (pending ? PENDING_SESSION_TTL_MS : SESSION_TTL_MS),
-  ).toISOString();
   db.update(sessions)
-    .set({ lastSeenAt: nowIso, expiresAt: nextExpiresAt })
+    .set(
+      pending
+        ? { lastSeenAt: nowIso }
+        : {
+            lastSeenAt: nowIso,
+            expiresAt: new Date(now + SESSION_TTL_MS).toISOString(),
+          },
+    )
     .where(eq(sessions.id, row.sessionId))
     .run();
   return { userId: row.userId, username: row.username, pending };

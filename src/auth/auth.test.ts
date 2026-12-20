@@ -482,6 +482,36 @@ describe('sessions', () => {
     });
   });
 
+  it('does not extend pending session expiry on verification while full sessions slide', async () => {
+    await withAuthTest(async (db) => {
+      freezeTime();
+      const admin = await seedAdmin();
+      const pending = await createSession(admin.id, { pending: true });
+      const full = await createSession(admin.id);
+
+      vi.setSystemTime(new Date('2026-01-01T00:05:00Z'));
+      expect(verifySessionToken(pending.token)?.pending).toBe(true);
+      vi.setSystemTime(new Date('2026-01-01T00:09:00Z'));
+      expect(verifySessionToken(pending.token)?.pending).toBe(true);
+      expect(verifySessionToken(full.token)?.pending).toBe(false);
+
+      const rows = db.select().from(sessions).all();
+      const pendingRow = rows.find((row) => row.pending);
+      const fullRow = rows.find((row) => !row.pending);
+      if (!pendingRow || !fullRow) throw new Error('session rows missing');
+      expect(pendingRow.expiresAt).toBe(pending.expiresAt);
+      expect(pendingRow.lastSeenAt).toBe(
+        new Date('2026-01-01T00:09:00Z').toISOString(),
+      );
+      expect(Date.parse(fullRow.expiresAt)).toBe(
+        Date.parse('2026-01-01T00:09:00Z') + 7 * 24 * 60 * 60 * 1000,
+      );
+
+      vi.setSystemTime(new Date('2026-01-01T00:10:01Z'));
+      expect(verifySessionToken(pending.token)).toBeNull();
+    });
+  });
+
   it('revokes single/all sessions and promotes pending sessions with token rotation', async () => {
     await withAuthTest(async () => {
       const admin = await seedAdmin();
