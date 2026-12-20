@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+build
+coverage
+.git
+.gitignore
+.superpowers
+data
+e2e/.data
+playwright-report
+test-results
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store

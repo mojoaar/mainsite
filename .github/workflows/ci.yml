@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/rebuild]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          SESSION_SECRET: ci-build-session-secret-0123456789abcdef
+          APP_URL: http://localhost:3000

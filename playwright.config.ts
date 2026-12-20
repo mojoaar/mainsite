@@ -1,0 +1,38 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 3100;
+const APP_URL = `http://localhost:${PORT}`;
+
+export default defineConfig({
+  testDir: 'e2e',
+  globalSetup: './e2e/global-setup.ts',
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'html',
+  use: {
+    baseURL: APP_URL,
+    trace: 'on-first-retry',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
+  webServer: {
+    command: `npm run dev -- --port ${PORT}`,
+    url: APP_URL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    env: {
+      DATABASE_PATH: 'e2e/.data/site.db',
+      SESSION_SECRET: 'e2e-secret-0123456789abcdef0123456789abcdef',
+      ADMIN_BOOTSTRAP_USERNAME: 'admin',
+      ADMIN_BOOTSTRAP_PASSWORD: 'e2e-admin-pass',
+      APP_URL,
+      TRUSTED_PROXY_HOPS: '1',
+    },
+  },
+});
