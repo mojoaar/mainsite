@@ -43,7 +43,7 @@ function toProjectView(admin: AdminProject, locale: Locale): ProjectView {
     slug: admin.slug,
     name: admin.name,
     url: admin.visibility === 'private' ? null : admin.url,
-    repoUrl: admin.repoUrl,
+    repoUrl: admin.visibility === 'private' ? null : admin.repoUrl,
     visibility: admin.visibility,
     sortOrder: admin.sortOrder,
     published: admin.published,
@@ -316,6 +316,14 @@ export function applyProjectSnapshot(
           'project',
           data.id,
           { action: 'update', entity: current },
+          actor,
+        );
+      } else {
+        // Resurrecting a deleted item records a creation-style revision.
+        recordRevision(
+          'project',
+          data.id,
+          { action: 'create', entity: data },
           actor,
         );
       }

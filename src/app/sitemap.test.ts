@@ -1,8 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withTestDb } from '../db/test-db';
 import { listExperienceAdmin } from '../services/experience';
-import { getAdminProfile } from '../services/profile';
-import { listProjectsAdmin } from '../services/projects';
+import { getAdminProfile, updateProfile } from '../services/profile';
+import {
+  createProject,
+  deleteProject,
+  listProjectsAdmin,
+  updateProject,
+} from '../services/projects';
+import { listRevisions } from '../services/revision-log';
+import { restoreRevision } from '../services/revisions';
 import { listSkillsAdmin } from '../services/skills';
 import { seedTestContent } from '../test/seed';
 import robots from './robots';
@@ -26,6 +33,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   restoreEnv();
 });
 
@@ -71,5 +79,102 @@ describe('robots', () => {
     expect(rules[0].disallow).toEqual(['/admin', '/api', '/preview']);
     expect(result.sitemap).toBe('https://johansen.foo/sitemap.xml');
     expect(result.host).toBe('https://johansen.foo');
+  });
+});
+
+describe('sitemap on an empty database', () => {
+  it('still returns localized home entries with a current timestamp', async () => {
+    await withTestDb(async () => {
+      const entries = await sitemap();
+      expect(entries.map((entry) => entry.url)).toEqual([
+        'https://johansen.foo/',
+        'https://johansen.foo/da',
+      ]);
+      for (const entry of entries) {
+        expect(entry.lastModified).toBeTruthy();
+        expect(entry.alternates?.languages).toEqual({
+          en: 'https://johansen.foo/',
+          da: 'https://johansen.foo/da',
+          'x-default': 'https://johansen.foo/',
+        });
+      }
+    });
+  });
+});
+
+describe('sitemap public-content timestamp', () => {
+  it('advances for public transitions and ignores unpublished draft edits', async () => {
+    await withTestDb(async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const actor = { type: 'session', id: '1' } as const;
+        const t = (iso: string) => {
+          vi.setSystemTime(new Date(iso));
+          return iso;
+        };
+        const lastmod = async (): Promise<string> =>
+          (await sitemap())[0].lastModified as string;
+
+        t('2026-01-01T00:00:00.000Z');
+        updateProfile({ siteName: 'S', name: 'N', handle: 'h' }, actor);
+        expect(await lastmod()).toBe('2026-01-01T00:00:00.000Z');
+
+        t('2026-01-01T00:00:01.000Z');
+        const pub = createProject(
+          {
+            slug: 'pub',
+            name: 'Pub',
+            visibility: 'public',
+            published: true,
+            translations: { en: { description: 'x' } },
+          },
+          actor,
+        );
+        expect(await lastmod()).toBe('2026-01-01T00:00:01.000Z');
+
+        t('2026-01-01T00:00:02.000Z');
+        const draft = createProject(
+          {
+            slug: 'draft',
+            name: 'Draft',
+            visibility: 'public',
+            published: false,
+            translations: { en: { description: 'x' } },
+          },
+          actor,
+        );
+        expect(await lastmod()).toBe('2026-01-01T00:00:01.000Z');
+
+        t('2026-01-01T00:00:03.000Z');
+        updateProject(
+          draft.id,
+          { translations: { en: { description: 'y' } } },
+          actor,
+        );
+        expect(await lastmod()).toBe('2026-01-01T00:00:01.000Z');
+
+        t('2026-01-01T00:00:04.000Z');
+        updateProject(draft.id, { published: true }, actor);
+        expect(await lastmod()).toBe('2026-01-01T00:00:04.000Z');
+
+        t('2026-01-01T00:00:05.000Z');
+        updateProject(pub.id, { published: false }, actor);
+        expect(await lastmod()).toBe('2026-01-01T00:00:05.000Z');
+
+        t('2026-01-01T00:00:06.000Z');
+        deleteProject(draft.id, actor);
+        expect(await lastmod()).toBe('2026-01-01T00:00:06.000Z');
+
+        const delRev = listRevisions({
+          entityType: 'project',
+          entityId: draft.id,
+        })[0];
+        t('2026-01-01T00:00:07.000Z');
+        restoreRevision(delRev.id, actor);
+        expect(await lastmod()).toBe('2026-01-01T00:00:07.000Z');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

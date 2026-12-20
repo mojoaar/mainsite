@@ -53,18 +53,20 @@ export default async function AdminProjectsPage() {
                       : null;
                   return (
                     <tr key={project.id} data-testid="project-row">
-                      <td>{index + 1}</td>
-                      <td>{project.name}</td>
-                      <td>
+                      <td data-label="Order">{index + 1}</td>
+                      <td data-label="Name">{project.name}</td>
+                      <td data-label="Slug">
                         <code>{project.slug}</code>
                       </td>
-                      <td>
+                      <td data-label="Visibility">
                         {project.visibility === 'private'
                           ? 'Private'
                           : 'Public'}
                       </td>
-                      <td>{project.published ? 'Published' : 'Draft'}</td>
-                      <td>
+                      <td data-label="Published">
+                        {project.published ? 'Published' : 'Draft'}
+                      </td>
+                      <td data-label="Link">
                         {href ? (
                           <a
                             href={href}
@@ -79,7 +81,7 @@ export default async function AdminProjectsPage() {
                           '-'
                         )}
                       </td>
-                      <td>
+                      <td data-label="Actions">
                         <div className="admin-row-actions">
                           <ReorderButtons
                             action={reorderProjectAction}

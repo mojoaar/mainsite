@@ -107,7 +107,9 @@ export async function confirmTotpEnrollment(
   if (user.pendingTotpSecret) {
     return confirmTotpReenrollment(userId, code);
   }
-  if (!user.totpSecret) {
+  // Initial enrollment is only valid while MFA is still disabled; a stale or
+  // duplicate confirmation must never replace already-issued recovery codes.
+  if (user.totpEnabled || !user.totpSecret) {
     throw new AppError('invalid_code', 422, 'Invalid code');
   }
   const result = await verifyTotpCode(user.totpSecret, code, null);
@@ -117,15 +119,19 @@ export async function confirmTotpEnrollment(
   const { plain, hashes } = await generateRecoveryCodes();
   const db = getDb();
   db.transaction((tx) => {
-    tx.update(adminUsers)
+    const updated = tx
+      .update(adminUsers)
       .set({
         totpEnabled: true,
         pendingTotpSecret: null,
         lastTotpStep: result.step,
         updatedAt: new Date().toISOString(),
       })
-      .where(eq(adminUsers.id, userId))
+      .where(and(eq(adminUsers.id, userId), eq(adminUsers.totpEnabled, false)))
       .run();
+    if (updated.changes !== 1) {
+      throw new AppError('invalid_code', 422, 'Invalid code');
+    }
     tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId)).run();
     for (const codeHash of hashes) {
       tx.insert(recoveryCodes).values({ userId, codeHash, usedAt: null }).run();

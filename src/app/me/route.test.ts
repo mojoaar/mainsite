@@ -93,4 +93,34 @@ describe('GET /me', () => {
       ).toBe(false);
     });
   });
+
+  it('serves the contract from an empty migrated database without throwing', async () => {
+    await withTestDb(async () => {
+      const res = await GET(new Request('http://localhost/me'));
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-robots-tag')).toBe('noindex');
+      const body = await res.json();
+      expect(Object.keys(body)).toEqual([
+        'name',
+        'handle',
+        'location',
+        'dob',
+        'bio',
+        'skills',
+        'social',
+        'projects',
+      ]);
+      expect(body.name).toBe('Site Owner');
+      expect(body.handle).toBe('admin');
+      expect(body.dob).toBeNull();
+      expect(body.skills).toEqual([]);
+      expect(body.projects).toEqual([]);
+      expect(body.social).toEqual({
+        bluesky: null,
+        linkedin: null,
+        mastodon: null,
+        github: null,
+      });
+    });
+  });
 });

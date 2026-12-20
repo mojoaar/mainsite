@@ -9,6 +9,7 @@ function jsonResponse(data: unknown, init?: ResponseInit): Response {
   const headers = new Headers(init?.headers);
   headers.set('Cache-Control', 'no-store');
   headers.set('Content-Type', 'application/json');
+  headers.set('X-Robots-Tag', 'noindex');
   return new Response(JSON.stringify(data), {
     status: init?.status ?? 200,
     statusText: init?.statusText,

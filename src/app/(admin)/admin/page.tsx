@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { requireAdminOrRedirect } from '../../../auth/require-admin';
 import ResourceCards from '../../../components/admin/stats/ResourceCards';
 import ResourceCharts from '../../../components/admin/stats/ResourceCharts';
@@ -51,7 +52,15 @@ export default async function AdminDashboardPage({
         range={range}
         timezone={timezone}
       />
-      <UmamiPanel range={range} />
+      <Suspense
+        fallback={
+          <section className="admin-panel" aria-labelledby="umami-heading">
+            <p className="admin-note">Loading analytics...</p>
+          </section>
+        }
+      >
+        <UmamiPanel range={range} />
+      </Suspense>
 
       <section
         className="admin-card"

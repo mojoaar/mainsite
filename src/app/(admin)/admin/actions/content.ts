@@ -104,7 +104,7 @@ function extractFieldErrors(
   return Object.keys(errors).length > 0 ? errors : undefined;
 }
 
-function failure(error: unknown): ContentFormState {
+function failure(error: unknown, formData?: FormData): ContentFormState {
   if (!(error instanceof AppError)) throw error;
   const fieldErrors = extractFieldErrors(error.details);
   const message =
@@ -112,9 +112,22 @@ function failure(error: unknown): ContentFormState {
       ? ((fieldErrors ? Object.values(fieldErrors)[0] : undefined) ??
         'Please check the fields below.')
       : error.message || 'Something went wrong.';
+  const values = formData ? collectSubmittedValues(formData) : undefined;
   return fieldErrors
-    ? { ok: false, error: message, fieldErrors }
-    : { ok: false, error: message };
+    ? { ok: false, error: message, fieldErrors, values }
+    : { ok: false, error: message, values };
+}
+
+function collectSubmittedValues(formData: FormData): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const [key, value] of formData.entries()) {
+    if (typeof value === 'string') values[key] = value;
+  }
+  for (const repeated of ['enabledSections', 'socialPlatform', 'socialUrl']) {
+    const all = formData.getAll(repeated).map(String);
+    if (all.length > 0) values[repeated] = JSON.stringify(all);
+  }
+  return values;
 }
 
 function readSocials(formData: FormData): { platform: string; url: string }[] {
@@ -189,6 +202,7 @@ function skillInputFromForm(formData: FormData): SkillInput {
     name: fieldString(formData, 'name'),
     published: fieldString(formData, 'published') === 'true',
     translations: {
+      en: { label: fieldString(formData, 'translations.en.label') },
       da: { label: fieldString(formData, 'translations.da.label') },
     },
   };
@@ -229,7 +243,7 @@ export async function updateProfileAction(
   try {
     updateProfile(patch, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -281,7 +295,7 @@ export async function updateSiteSettingsAction(
     };
     updateProfile(patch, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -297,7 +311,7 @@ export async function createProjectAction(
   try {
     createProject(projectInputFromForm(formData), sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   redirect('/admin/projects');
@@ -319,7 +333,7 @@ export async function updateProjectAction(
       sessionActor(admin.userId),
     );
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -337,7 +351,7 @@ export async function deleteProjectAction(
   try {
     deleteProject(id, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -367,7 +381,7 @@ export async function reorderProjectAction(
     ids[target] = moved;
     reorderProjects(ids, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -386,7 +400,7 @@ export async function createExperienceAction(
       sessionActor(admin.userId),
     );
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   redirect('/admin/experience');
@@ -408,7 +422,7 @@ export async function updateExperienceAction(
       sessionActor(admin.userId),
     );
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -426,7 +440,7 @@ export async function deleteExperienceAction(
   try {
     deleteExperience(id, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -456,7 +470,7 @@ export async function reorderExperienceAction(
     ids[target] = moved;
     reorderExperience(ids, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -472,7 +486,7 @@ export async function createSkillAction(
   try {
     createSkill(skillInputFromForm(formData), sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   redirect('/admin/skills');
@@ -490,7 +504,7 @@ export async function updateSkillAction(
   try {
     updateSkill(id, skillPatchFromForm(formData), sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -508,7 +522,7 @@ export async function deleteSkillAction(
   try {
     deleteSkill(id, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };
@@ -538,7 +552,7 @@ export async function reorderSkillAction(
     ids[target] = moved;
     reorderSkills(ids, sessionActor(admin.userId));
   } catch (error) {
-    return failure(error);
+    return failure(error, formData);
   }
   revalidateContent();
   return { ok: true };

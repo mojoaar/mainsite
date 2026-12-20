@@ -6,12 +6,14 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function handleMcp(request: Request): Promise<Response> {
-  return route(request, () => {
+  return route(request, async () => {
     const principal = authenticateRequest(request);
     if (!principal) {
       return jsonError(401, 'unauthorized', 'Unauthorized');
     }
-    return createMcpRequestHandler(principal).fetch(request);
+    const response = await createMcpRequestHandler(principal).fetch(request);
+    response.headers.set('X-Robots-Tag', 'noindex');
+    return response;
   });
 }
 

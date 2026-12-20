@@ -64,12 +64,16 @@ export default async function AdminExperiencePage() {
               <tbody>
                 {experience.map((item, index) => (
                   <tr key={item.id} data-testid="experience-row">
-                    <td>{index + 1}</td>
-                    <td>{item.company}</td>
-                    <td>{item.translations.en ?? ''}</td>
-                    <td>{formatPeriod(item.startDate, item.endDate)}</td>
-                    <td>{item.published ? 'Published' : 'Draft'}</td>
-                    <td>
+                    <td data-label="Order">{index + 1}</td>
+                    <td data-label="Company">{item.company}</td>
+                    <td data-label="Role (EN)">{item.translations.en ?? ''}</td>
+                    <td data-label="Period">
+                      {formatPeriod(item.startDate, item.endDate)}
+                    </td>
+                    <td data-label="Published">
+                      {item.published ? 'Published' : 'Draft'}
+                    </td>
+                    <td data-label="Actions">
                       <div className="admin-row-actions">
                         <ReorderButtons
                           action={reorderExperienceAction}

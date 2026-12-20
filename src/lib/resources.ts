@@ -247,26 +247,26 @@ function networkMeasurement(
   };
 }
 
-function fileSize(path: string): number {
+function fileSize(path: string): number | null {
   try {
     const stat = statSync(path);
-    return stat.isFile() ? stat.size : 0;
+    return stat.isFile() ? stat.size : null;
   } catch {
-    return 0;
+    return null;
   }
 }
 
-function directorySize(path: string): number {
+function directorySize(path: string): number | null {
   try {
     const stat = statSync(path);
     if (stat.isFile()) return stat.size;
-    if (!stat.isDirectory()) return 0;
+    if (!stat.isDirectory()) return null;
     return readdirSync(path, { withFileTypes: true }).reduce((total, entry) => {
       if (entry.isSymbolicLink()) return total;
-      return total + directorySize(join(path, entry.name));
+      return total + (directorySize(join(path, entry.name)) ?? 0);
     }, 0);
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -292,19 +292,24 @@ function dataMeasurement(): Pick<
   const walPath = `${databasePath}-wal`;
   const shmPath = `${databasePath}-shm`;
   const databaseBytes = fileSize(databasePath);
-  const walBytes = fileSize(walPath);
-  const shmBytes = fileSize(shmPath);
+  // WAL and SHM sidecars are optional; when the database itself is missing,
+  // report null for the root/database and zero for the absent sidecars.
+  const walBytes = fileSize(walPath) ?? 0;
+  const shmBytes = fileSize(shmPath) ?? 0;
   const componentPaths = [databasePath, walPath, shmPath];
   const dataComponentBytes = componentPaths
     .filter((path) => isRealPathInData(root, path))
-    .reduce((total, path) => total + fileSize(path), 0);
+    .reduce((total, path) => total + (fileSize(path) ?? 0), 0);
   const dataUsedBytes = directorySize(root);
   return {
     dataUsedBytes,
     databaseBytes,
     walBytes,
     shmBytes,
-    otherDataBytes: Math.max(0, dataUsedBytes - dataComponentBytes),
+    otherDataBytes:
+      dataUsedBytes !== null
+        ? Math.max(0, dataUsedBytes - dataComponentBytes)
+        : null,
   };
 }
 

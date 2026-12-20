@@ -41,11 +41,15 @@ export default async function AdminSkillsPage() {
               <tbody>
                 {skills.map((skill, index) => (
                   <tr key={skill.id} data-testid="skill-row">
-                    <td>{index + 1}</td>
-                    <td>{skill.name}</td>
-                    <td>{skill.translations.da ?? '-'}</td>
-                    <td>{skill.published ? 'Published' : 'Draft'}</td>
-                    <td>
+                    <td data-label="Order">{index + 1}</td>
+                    <td data-label="Name">{skill.name}</td>
+                    <td data-label="Label (DA)">
+                      {skill.translations.da ?? '-'}
+                    </td>
+                    <td data-label="Published">
+                      {skill.published ? 'Published' : 'Draft'}
+                    </td>
+                    <td data-label="Actions">
                       <div className="admin-row-actions">
                         <ReorderButtons
                           action={reorderSkillAction}

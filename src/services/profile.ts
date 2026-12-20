@@ -1,7 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { profile, profileTranslations, socials } from '../db/schema';
-import { AppError } from '../lib/errors';
 import { recordRevision } from './revision-log';
 import {
   parseOrThrow,
@@ -46,11 +45,30 @@ function normalizeDesignDirection(value: string | null): DesignDirection {
   return value === 'editorial' || value === 'console' ? value : 'original';
 }
 
+// Brand-neutral empty state used until the singleton profile is first saved.
+export function emptyAdminProfile(): AdminProfile {
+  return {
+    siteName: 'Mainsite',
+    name: 'Site Owner',
+    handle: 'admin',
+    dob: null,
+    avatarPath: null,
+    faviconPath: null,
+    sourceRepoUrl: null,
+    enabledSections: [...DEFAULT_SECTIONS],
+    designDirection: 'original',
+    searchConsoleVerification: null,
+    socials: [],
+    translations: { en: emptyTranslation(), da: emptyTranslation() },
+    updatedAt: '',
+  };
+}
+
 export function getAdminProfile(): AdminProfile {
   const db = getDb();
   const row = db.select().from(profile).where(eq(profile.id, 1)).get();
   if (!row) {
-    throw new AppError('profile_missing', 500, 'Profile is not initialized');
+    return emptyAdminProfile();
   }
   const translations: Record<Locale, ProfileTranslation> = {
     en: emptyTranslation(),
@@ -131,41 +149,51 @@ export function profileSnapshot(): unknown {
 
 export function updateProfile(patch: ProfilePatch, actor: Actor): AdminProfile {
   const validated = parseOrThrow(profilePatchSchema, patch);
-  const current = getAdminProfile();
   const db = getDb();
+  const existing = db.select().from(profile).where(eq(profile.id, 1)).get();
+  const current = existing ? getAdminProfile() : emptyAdminProfile();
   const now = new Date().toISOString();
 
   db.transaction((tx) => {
-    recordRevision('profile', 1, current, actor);
+    // No prior state exists on first save, so there is nothing to snapshot.
+    if (existing) {
+      recordRevision('profile', 1, current, actor);
+    }
 
-    const baseUpdate: Partial<typeof profile.$inferInsert> = {
-      updatedAt: now,
+    const next = {
+      siteName: validated.siteName ?? current.siteName,
+      name: validated.name ?? current.name,
+      handle: validated.handle ?? current.handle,
+      dob: validated.dob !== undefined ? validated.dob : current.dob,
+      avatarPath:
+        validated.avatarPath !== undefined
+          ? validated.avatarPath
+          : current.avatarPath,
+      faviconPath:
+        validated.faviconPath !== undefined
+          ? validated.faviconPath
+          : current.faviconPath,
+      sourceRepoUrl:
+        validated.sourceRepoUrl !== undefined
+          ? validated.sourceRepoUrl
+          : current.sourceRepoUrl,
+      enabledSections: validated.enabledSections ?? current.enabledSections,
+      designDirection: validated.designDirection ?? current.designDirection,
+      searchConsoleVerification:
+        validated.searchConsoleVerification !== undefined
+          ? validated.searchConsoleVerification
+          : current.searchConsoleVerification,
     };
-    if (validated.siteName !== undefined)
-      baseUpdate.siteName = validated.siteName;
-    if (validated.name !== undefined) baseUpdate.name = validated.name;
-    if (validated.handle !== undefined) baseUpdate.handle = validated.handle;
-    if (validated.dob !== undefined) baseUpdate.dob = validated.dob;
-    if (validated.avatarPath !== undefined) {
-      baseUpdate.avatarPath = validated.avatarPath;
+    if (existing) {
+      tx.update(profile)
+        .set({ ...next, updatedAt: now })
+        .where(eq(profile.id, 1))
+        .run();
+    } else {
+      tx.insert(profile)
+        .values({ id: 1, ...next, updatedAt: now })
+        .run();
     }
-    if (validated.faviconPath !== undefined) {
-      baseUpdate.faviconPath = validated.faviconPath;
-    }
-    if (validated.sourceRepoUrl !== undefined) {
-      baseUpdate.sourceRepoUrl = validated.sourceRepoUrl;
-    }
-    if (validated.enabledSections !== undefined) {
-      baseUpdate.enabledSections = validated.enabledSections;
-    }
-    if (validated.designDirection !== undefined) {
-      baseUpdate.designDirection = validated.designDirection;
-    }
-    if (validated.searchConsoleVerification !== undefined) {
-      baseUpdate.searchConsoleVerification =
-        validated.searchConsoleVerification;
-    }
-    tx.update(profile).set(baseUpdate).where(eq(profile.id, 1)).run();
 
     if (validated.socials !== undefined) {
       tx.delete(socials).run();

@@ -45,6 +45,15 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
 }
 
+async function expectTableFits(page: Page) {
+  const wraps = page.locator('.admin-table-wrap');
+  if ((await wraps.count()) === 0) return;
+  const allFit = await wraps.evaluateAll((elements) =>
+    elements.every((element) => element.scrollWidth <= element.clientWidth + 1),
+  );
+  expect(allFit).toBe(true);
+}
+
 test('unauthenticated /admin redirects to login with noindex', async ({
   browser,
 }) => {
@@ -277,6 +286,7 @@ test('admin pages fit a 390px viewport with 16px inputs', async ({
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoHorizontalScroll(page);
+    await expectTableFits(page);
     const sizes = await page
       .locator('input:not([type="hidden"]), select')
       .evaluateAll((elements) =>

@@ -38,6 +38,13 @@ export function readStorageBreakdown(db: Db): StorageBreakdown | null {
       cells: number;
       pages: number;
     }>;
+    const indexNames = new Set(
+      (
+        db
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'index'")
+          .all() as Array<{ name: string }>
+      ).map((row) => row.name),
+    );
     return {
       fileBytes: pageSize * pageCount,
       pageSize,
@@ -46,7 +53,7 @@ export function readStorageBreakdown(db: Db): StorageBreakdown | null {
       freelistBytes: freelistCount * pageSize,
       items: rows.map((row) => ({
         name: row.name,
-        kind: row.name.startsWith('idx_') ? 'index' : 'table',
+        kind: indexNames.has(row.name) ? 'index' : 'table',
         bytes: row.bytes,
         pages: row.pages,
         cells: row.cells,

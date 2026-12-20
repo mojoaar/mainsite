@@ -77,6 +77,34 @@ test('theme toggle changes data-theme and persists after reload', async ({
   await expect(html).toHaveAttribute('data-theme', next);
 });
 
+test('/ is English despite a Danish Accept-Language and NEXT_LOCALE cookie', async ({
+  page,
+  context,
+}) => {
+  const baseURL = test.info().project.use.baseURL as string;
+  await context.addCookies([
+    { name: 'NEXT_LOCALE', value: 'da', url: baseURL },
+  ]);
+  await page.setExtraHTTPHeaders({
+    'Accept-Language': 'da-DK,da;q=0.9,en;q=0.8',
+  });
+  const res = await page.goto('/');
+  expect(res?.status()).toBe(200);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.goto('/da');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'da');
+});
+
+test('uses responsive avatar and semantic experience dates', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const avatar = page.locator('.or-avatar-frame img');
+  await expect(avatar).toHaveAttribute('sizes', /.+/);
+  await expect(avatar).toHaveAttribute('srcset', /.+/);
+  await expect(page.locator('#experience time').first()).toBeVisible();
+});
+
 test('/me returns the JSON contract with headers', async ({ request }) => {
   const res = await request.get('/me');
   expect(res.status()).toBe(200);

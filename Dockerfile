@@ -27,7 +27,7 @@ COPY --chown=node:node --from=builder /app/.next/standalone ./
 COPY --chown=node:node --from=builder /app/.next/static ./.next/static
 COPY --chown=node:node --from=builder /app/public ./public
 COPY --chown=node:node --from=builder /app/drizzle ./drizzle
-COPY --chown=node:node --from=builder /app/scripts ./scripts
+COPY --chown=node:node --from=builder /app/scripts/migrate.mjs /app/scripts/seed.mjs /app/scripts/admin-reset.mjs ./scripts/
 COPY --chown=node:node --from=builder /app/src/seed ./src/seed
 COPY --chown=node:node --from=builder /app/package.json ./package.json
 

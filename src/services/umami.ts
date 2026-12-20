@@ -47,6 +47,9 @@ export interface UmamiScriptConfig {
   websiteId: string;
 }
 
+/** Upstream analytics fetches are bounded so a stalled Umami cannot block the dashboard. */
+export const UMAMI_FETCH_TIMEOUT_MS = 4000;
+
 type UmamiEnvValues = Pick<
   ReturnType<typeof getEnv>,
   'UMAMI_SCRIPT_URL' | 'UMAMI_WEBSITE_ID' | 'UMAMI_API_URL' | 'UMAMI_API_KEY'
@@ -160,6 +163,7 @@ async function umamiFetch<T>(
         Accept: 'application/json',
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(UMAMI_FETCH_TIMEOUT_MS),
     });
   } catch {
     throw unavailable();

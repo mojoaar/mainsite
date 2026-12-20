@@ -26,6 +26,10 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
     FormData
   >(updateSiteSettingsAction, { ok: false });
   const errors = state.fieldErrors;
+  const v = state.values;
+  const checkedSections: string[] = v?.enabledSections
+    ? JSON.parse(v.enabledSections)
+    : profile.enabledSections;
   const verification = profile.searchConsoleVerification ?? {};
   const googleVerification =
     verification.google ?? verification['google-site-verification'] ?? '';
@@ -47,7 +51,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="siteName"
               className="admin-input"
               type="text"
-              defaultValue={profile.siteName}
+              defaultValue={v?.siteName ?? profile.siteName}
             />
           </FormField>
           <FormField id="site-handle" label="Handle" error={errors?.handle}>
@@ -56,7 +60,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="handle"
               className="admin-input"
               type="text"
-              defaultValue={profile.handle}
+              defaultValue={v?.handle ?? profile.handle}
             />
           </FormField>
           <FormField id="site-person-name" label="Name" error={errors?.name}>
@@ -65,7 +69,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="name"
               className="admin-input"
               type="text"
-              defaultValue={profile.name}
+              defaultValue={v?.name ?? profile.name}
             />
           </FormField>
           <FormField
@@ -79,7 +83,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="dob"
               className="admin-input"
               type="date"
-              defaultValue={profile.dob ?? ''}
+              defaultValue={v?.dob ?? profile.dob ?? ''}
             />
           </FormField>
           <FormField
@@ -92,7 +96,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="avatarPath"
               className="admin-input"
               type="text"
-              defaultValue={profile.avatarPath ?? ''}
+              defaultValue={v?.avatarPath ?? profile.avatarPath ?? ''}
             />
           </FormField>
           <FormField
@@ -105,7 +109,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="faviconPath"
               className="admin-input"
               type="text"
-              defaultValue={profile.faviconPath ?? ''}
+              defaultValue={v?.faviconPath ?? profile.faviconPath ?? ''}
             />
           </FormField>
           <FormField
@@ -120,7 +124,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               className="admin-input"
               type="text"
               inputMode="url"
-              defaultValue={profile.sourceRepoUrl ?? ''}
+              defaultValue={v?.sourceRepoUrl ?? profile.sourceRepoUrl ?? ''}
             />
           </FormField>
         </div>
@@ -137,7 +141,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
                 type="checkbox"
                 name="enabledSections"
                 value={section.id}
-                defaultChecked={profile.enabledSections.includes(section.id)}
+                defaultChecked={checkedSections.includes(section.id)}
               />
               <span>{section.label}</span>
             </label>
@@ -158,7 +162,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
             id="site-design-direction"
             name="designDirection"
             className="admin-input"
-            defaultValue={profile.designDirection}
+            defaultValue={v?.designDirection ?? profile.designDirection}
           >
             {designOptions.map((direction) => (
               <option key={direction} value={direction}>
@@ -185,7 +189,11 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
                 name="translations.en.metaDescription"
                 className="admin-input admin-textarea"
                 rows={3}
-                defaultValue={profile.translations.en.metaDescription ?? ''}
+                defaultValue={
+                  v?.['translations.en.metaDescription'] ??
+                  profile.translations.en.metaDescription ??
+                  ''
+                }
               />
             </FormField>
           }
@@ -201,7 +209,11 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
                 name="translations.da.metaDescription"
                 className="admin-input admin-textarea"
                 rows={3}
-                defaultValue={profile.translations.da.metaDescription ?? ''}
+                defaultValue={
+                  v?.['translations.da.metaDescription'] ??
+                  profile.translations.da.metaDescription ??
+                  ''
+                }
               />
             </FormField>
           }
@@ -217,7 +229,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="verification.google"
               className="admin-input"
               type="text"
-              defaultValue={googleVerification}
+              defaultValue={v?.['verification.google'] ?? googleVerification}
             />
           </FormField>
           <FormField
@@ -230,7 +242,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="verification.bing"
               className="admin-input"
               type="text"
-              defaultValue={bingVerification}
+              defaultValue={v?.['verification.bing'] ?? bingVerification}
             />
           </FormField>
         </div>

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '../lib/errors';
+import { isRootRelativeAssetPath } from '../lib/links';
 
 export const localeSchema = z.enum(['en', 'da']);
 export const rangeSchema = z.enum(['24h', '7d', '30d']);
@@ -53,6 +54,16 @@ const nullableDate = z.union([
   z.null(),
 ]);
 
+export const assetPathSchema = z.string().refine(isRootRelativeAssetPath, {
+  message: 'Asset path must be a root-relative static file path',
+});
+
+const nullableAssetPath = z.union([
+  assetPathSchema,
+  z.literal('').transform(() => null),
+  z.null(),
+]);
+
 const translationFields = [
   'tagline',
   'intro',
@@ -91,8 +102,8 @@ export const profilePatchSchema = z.strictObject({
   name: requiredText.optional(),
   handle: requiredText.optional(),
   dob: nullableDate.optional(),
-  avatarPath: nullableText.optional(),
-  faviconPath: nullableText.optional(),
+  avatarPath: nullableAssetPath.optional(),
+  faviconPath: nullableAssetPath.optional(),
   sourceRepoUrl: clearableHttpUrl.optional(),
   enabledSections: z.array(z.string().trim().min(1)).optional(),
   designDirection: designDirectionSchema.optional(),
@@ -114,8 +125,8 @@ export const profileSnapshotSchema = z.strictObject({
   name: requiredText,
   handle: requiredText,
   dob: dateSchema.nullable(),
-  avatarPath: z.string().nullable(),
-  faviconPath: z.string().nullable(),
+  avatarPath: assetPathSchema.nullable(),
+  faviconPath: assetPathSchema.nullable(),
   sourceRepoUrl: httpUrlSchema.nullable(),
   enabledSections: z.array(z.string()),
   designDirection: designDirectionSchema,
@@ -234,7 +245,7 @@ export const experiencePatchSchema = z
     }
   });
 
-const skillLabelEn = z.strictObject({ label: requiredText.optional() });
+const skillLabelEn = z.strictObject({ label: nullableText.optional() });
 const skillLabelDa = z.strictObject({ label: nullableText.optional() });
 
 export const skillInputSchema = z.strictObject({

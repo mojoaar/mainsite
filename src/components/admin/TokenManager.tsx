@@ -107,17 +107,21 @@ export function TokenManager({
               <tbody>
                 {initialTokens.map((token) => (
                   <tr key={token.id} data-testid={`token-row-${token.id}`}>
-                    <td>{token.name}</td>
-                    <td>
+                    <td data-label="Name">{token.name}</td>
+                    <td data-label="Prefix">
                       <code>{token.prefix}</code>
                     </td>
-                    <td>{token.scope}</td>
-                    <td>{formatTimestamp(token.lastUsedAt)}</td>
-                    <td>{formatTimestamp(token.createdAt)}</td>
-                    <td data-testid="token-status">
+                    <td data-label="Scope">{token.scope}</td>
+                    <td data-label="Last used">
+                      {formatTimestamp(token.lastUsedAt)}
+                    </td>
+                    <td data-label="Created">
+                      {formatTimestamp(token.createdAt)}
+                    </td>
+                    <td data-label="Status" data-testid="token-status">
                       {token.revokedAt ? 'Revoked' : 'Active'}
                     </td>
-                    <td>
+                    <td data-label="Action">
                       {token.revokedAt ? (
                         <span className="admin-muted">-</span>
                       ) : (

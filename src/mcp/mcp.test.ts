@@ -274,12 +274,14 @@ describe('MCP /api/mcp', () => {
       };
       const unauthenticated = await POST(makeMcpRequest(null, body));
       expect(unauthenticated.status).toBe(401);
+      expect(unauthenticated.headers.get('x-robots-tag')).toBe('noindex');
       const errorBody = await unauthenticated.json();
       expect(errorBody.error.code).toBe('unauthorized');
 
       const response = await initialize(tokens.readToken);
       expect(response.status).toBe(200);
       expect(response.headers.get('mcp-session-id')).toBeNull();
+      expect(response.headers.get('x-robots-tag')).toBe('noindex');
     });
   });
 
@@ -493,6 +495,44 @@ describe('MCP /api/mcp', () => {
       })[0];
       expect(restoreRevision.actorType).toBe('token');
       expect(restoreRevision.actorId).toBe(String(tokens.writeId));
+    });
+  });
+
+  it('masks repoUrl for private projects to read tokens but keeps it for write tokens', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const created = await callTool(tokens.writeToken, 'create_project', {
+        slug: 'private-repo-mcp',
+        name: 'Private Repo MCP',
+        visibility: 'private',
+        repoUrl: 'https://example.test/mcp-private',
+        translations: { en: { description: 'Private EN' } },
+      });
+      expect(created.isError).toBe(false);
+      const projectId = created.structuredContent.id as number;
+      expect(created.structuredContent.url).toBeNull();
+      expect(created.structuredContent.repoUrl).toBe(
+        'https://example.test/mcp-private',
+      );
+
+      const readList = await callTool(tokens.readToken, 'list_projects', {});
+      const readProjects = readList.structuredContent.projects as {
+        slug: string;
+        url: string | null;
+        repoUrl: string | null;
+      }[];
+      const readItem = readProjects.find(
+        (project) => project.slug === 'private-repo-mcp',
+      );
+      expect(readItem).toMatchObject({ url: null, repoUrl: null });
+
+      const writeGet = await callTool(tokens.writeToken, 'get_project', {
+        id: projectId,
+      });
+      expect(writeGet.structuredContent.repoUrl).toBe(
+        'https://example.test/mcp-private',
+      );
     });
   });
 

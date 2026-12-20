@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UMAMI_FETCH_TIMEOUT_MS } from '../../../services/umami';
 import UmamiPanel from './UmamiPanel';
 
 const UMAMI_KEYS = [
@@ -141,5 +142,29 @@ describe('UmamiPanel', () => {
     expect(html).not.toContain('test-api-key');
     expect(html).not.toContain('analytics.example.test');
     expect(html).not.toContain('\u2014');
+  });
+
+  it('renders an unavailable message when a stalled fetch is aborted', async () => {
+    setApiEnv();
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      ),
+    );
+
+    const pending = UmamiPanel({ range: '24h' }).then((element) =>
+      renderToStaticMarkup(element),
+    );
+    await vi.advanceTimersByTimeAsync(UMAMI_FETCH_TIMEOUT_MS + 1000);
+    const html = await pending;
+    expect(html).toContain('Umami data is currently unavailable.');
+    vi.useRealTimers();
   });
 });

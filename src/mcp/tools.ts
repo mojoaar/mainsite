@@ -218,7 +218,7 @@ const experiencePatchInput = z
   })
   .superRefine(checkExperienceDates);
 
-const skillLabelEn = z.strictObject({ label: requiredText.optional() });
+const skillLabelEn = z.strictObject({ label: nullableText.optional() });
 const skillLabelDa = z.strictObject({ label: nullableText.optional() });
 
 const skillInput = z.strictObject({

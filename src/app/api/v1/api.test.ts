@@ -105,6 +105,7 @@ describe('API v1 health and auth', () => {
       const res = await healthGet();
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('x-robots-tag')).toBe('noindex');
       expect(res.headers.get('content-type')).toContain('application/json');
       expect(await res.json()).toEqual({
         status: 'ok',
@@ -119,6 +120,7 @@ describe('API v1 health and auth', () => {
 
       const missing = await profileGet(makeRequest('GET', '/api/v1/profile'));
       expect(missing.status).toBe(401);
+      expect(missing.headers.get('x-robots-tag')).toBe('noindex');
       const missingBody = await missing.json();
       expect(Object.keys(missingBody)).toEqual(['error']);
       expect(Object.keys(missingBody.error)).toEqual(['code', 'message']);
@@ -455,9 +457,90 @@ describe('API v1 profile', () => {
       expect((await readPatch.json()).error.code).toBe('forbidden');
     });
   });
+
+  it('rejects non-root-relative avatarPath and faviconPath with 422 and no revision', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const before = listRevisions({
+        entityType: 'profile',
+        entityId: 1,
+      }).length;
+
+      for (const field of ['avatarPath', 'faviconPath']) {
+        const res = await profilePatch(
+          makeRequest('PATCH', '/api/v1/profile', {
+            token: tokens.writeToken,
+            body: { [field]: 'https://evil.example/x.png' },
+          }),
+        );
+        expect(res.status).toBe(422);
+        expect((await res.json()).error.code).toBe('validation_error');
+      }
+
+      expect(
+        listRevisions({ entityType: 'profile', entityId: 1 }),
+      ).toHaveLength(before);
+      const allRes = await profileGet(
+        makeRequest('GET', '/api/v1/profile?locale=all', {
+          token: tokens.writeToken,
+        }),
+      );
+      const admin = await allRes.json();
+      expect(admin.avatarPath).toBe(content.profile.avatarPath);
+      expect(admin.faviconPath).toBe(content.profile.faviconPath);
+    });
+  });
 });
 
 describe('API v1 projects', () => {
+  it('masks url and repoUrl for private projects to read tokens but keeps repoUrl for write tokens', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const createdRes = await projectPost(
+        makeRequest('POST', '/api/v1/projects', {
+          token: tokens.writeToken,
+          body: {
+            slug: 'private-repo',
+            name: 'Private Repo',
+            visibility: 'private',
+            repoUrl: 'https://example.test/private-repo',
+            translations: { en: { description: 'Private EN' } },
+          },
+        }),
+      );
+      expect(createdRes.status).toBe(201);
+      const created = await createdRes.json();
+      expect(created.url).toBeNull();
+      expect(created.repoUrl).toBe('https://example.test/private-repo');
+
+      const readList = await (
+        await projectListGet(
+          makeRequest('GET', '/api/v1/projects', { token: tokens.readToken }),
+        )
+      ).json();
+      const readItem = readList.find(
+        (project: { slug: string }) => project.slug === 'private-repo',
+      );
+      expect(readItem).toMatchObject({
+        url: null,
+        repoUrl: null,
+        visibility: 'private',
+      });
+
+      const writeGet = await (
+        await projectGet(
+          makeRequest('GET', `/api/v1/projects/${created.id}`, {
+            token: tokens.writeToken,
+          }),
+          context(created.id),
+        )
+      ).json();
+      expect(writeGet.repoUrl).toBe('https://example.test/private-repo');
+      expect(writeGet.url).toBeNull();
+    });
+  });
+
   it('hides drafts from read tokens and supports CRUD, revisions, and reorder with token actors', async () => {
     await withTestDb(async (db) => {
       const tokens = await seedTokens();

@@ -266,6 +266,14 @@ export function applySkillSnapshot(
         { action: 'update', entity: current },
         actor,
       );
+    } else {
+      // Resurrecting a deleted item records a creation-style revision.
+      recordRevision(
+        'skill',
+        data.id,
+        { action: 'create', entity: data },
+        actor,
+      );
     }
     tx.insert(skills)
       .values({

@@ -114,6 +114,15 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
 }
 
+async function expectAdminTableFits(page: Page) {
+  const wraps = page.locator('.admin-table-wrap');
+  expect(await wraps.count()).toBeGreaterThan(0);
+  const allFit = await wraps.evaluateAll((elements) =>
+    elements.every((element) => element.scrollWidth <= element.clientWidth + 1),
+  );
+  expect(allFit).toBe(true);
+}
+
 async function publicProjectNames(page: Page): Promise<string[]> {
   const names = await page.locator('#projects article h3').allInnerTexts();
   return names.map((name) => name.trim());
@@ -301,6 +310,42 @@ test('projects: rejects javascript URL and saves nothing', async ({
   ).toBeUndefined();
 });
 
+test('projects: preserves typed translations and publish state after a validation error', async ({
+  browser,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/projects/new');
+  await page.getByLabel('Slug').fill('e2e-preserve');
+  await page.getByLabel('Name').fill('e2e preserve project');
+  await page.getByLabel('Public URL').fill('javascript:alert(1)');
+  await page.getByLabel('Description (EN)').fill('preserve en desc');
+  await page.getByRole('tab', { name: 'Dansk' }).click();
+  await page.getByLabel('Description (DA)').fill('preserve da desc');
+  await page.getByLabel('Published').uncheck();
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.locator('.admin-error')).toContainText(
+    'URL must use http or https',
+  );
+
+  await expect(page.getByLabel('Name')).toHaveValue('e2e preserve project');
+  await expect(page.getByLabel('Public URL')).toHaveValue(
+    'javascript:alert(1)',
+  );
+  await expect(page.getByLabel('Description (DA)')).toHaveValue(
+    'preserve da desc',
+  );
+  await page.getByRole('tab', { name: 'English' }).click();
+  await expect(page.getByLabel('Description (EN)')).toHaveValue(
+    'preserve en desc',
+  );
+  await expect(page.getByLabel('Published')).not.toBeChecked();
+
+  await page.getByLabel('Public URL').fill('https://example.com/e2e-preserve');
+  await page.getByLabel('Published').check();
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page).toHaveURL(/\/admin\/projects$/);
+});
+
 test('projects: reorder with up/down buttons and delete removes from public pages', async ({
   browser,
   request,
@@ -392,6 +437,52 @@ test('admin content pages fit a 390px viewport with 16px inputs', async ({
   await page.goto('/admin/profile');
   await expect(page.getByLabel('Tagline (EN)')).toBeVisible();
   await expect(page.getByLabel('Tagline (DA)')).toBeVisible();
+});
+
+test('admin list tables fit 390px and 320px without nested horizontal scroll', async ({
+  browser,
+}) => {
+  for (const width of [390, 320]) {
+    const page = await openAdminPage(browser, {
+      viewport: { width, height: 844 },
+    });
+    await page.goto('/admin/projects');
+    await expectAdminTableFits(page);
+    await expect(
+      page
+        .locator('[data-testid="project-row"]')
+        .first()
+        .getByRole('link', { name: /Edit/ }),
+    ).toBeVisible();
+
+    await page.goto('/admin/experience');
+    await expectAdminTableFits(page);
+    await expect(
+      page
+        .locator('[data-testid="experience-row"]')
+        .first()
+        .getByRole('link', { name: /Edit/ }),
+    ).toBeVisible();
+
+    await page.goto('/admin/skills');
+    await expectAdminTableFits(page);
+    await expect(
+      page
+        .locator('[data-testid="skill-row"]')
+        .first()
+        .getByRole('link', { name: /Edit/ }),
+    ).toBeVisible();
+
+    await page.goto('/admin/revisions');
+    await expectAdminTableFits(page);
+    await expect(
+      page
+        .locator('[data-testid="revision-row"]')
+        .first()
+        .getByRole('button', { name: 'Restore' }),
+    ).toBeVisible();
+    await page.close();
+  }
 });
 
 test('experience: validate dates, create with EN/DA roles, reorder, and delete', async ({

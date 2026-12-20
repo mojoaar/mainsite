@@ -5,11 +5,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dbPath = path.resolve(
-  root,
-  process.env.DATABASE_PATH ?? 'e2e/.data/site.db',
-);
-const dataDir = path.dirname(dbPath);
+// Preparation only ever touches the harness-owned database directory. Refuse
+// to run against any other DATABASE_PATH so a developer cannot wipe a dev DB.
+const dataDir = path.resolve(root, 'e2e', '.data');
+const dbPath = path.join(dataDir, 'site.db');
+const requested = process.env.DATABASE_PATH;
+if (
+  requested !== undefined &&
+  requested !== '' &&
+  path.resolve(root, requested) !== dbPath
+) {
+  console.error(
+    `e2e-prepare: DATABASE_PATH must be unset or ${path.relative(root, dbPath)}; ` +
+      `refusing to touch "${requested}".`,
+  );
+  process.exit(1);
+}
 
 rmSync(dataDir, { recursive: true, force: true });
 mkdirSync(dataDir, { recursive: true });

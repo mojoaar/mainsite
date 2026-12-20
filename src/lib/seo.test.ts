@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { getDb } from '../db/client';
 import { withTestDb } from '../db/test-db';
 import { getPublicProfile } from '../services/profile';
 import { listSkills } from '../services/skills';
@@ -130,6 +131,42 @@ describe('SEO helpers', () => {
         images: ['/da/opengraph-image'],
       });
       expect(metadata.icons).toBeTruthy();
+    });
+  });
+
+  it('renders metadata and JSON-LD safely for an empty database', async () => {
+    await withTestDb(() => {
+      const metadata = metadataForLocale('en');
+      expect(metadata.title).toBeTruthy();
+      expect(metadata.icons).toBeUndefined();
+
+      const profile = getPublicProfile('en');
+      const person = buildPersonJsonLd(profile, 'en');
+      expect(person['@type']).toBe('Person');
+      expect(person.sameAs).toEqual([]);
+      expect(person.knowsAbout).toEqual([]);
+      const website = buildWebsiteJsonLd(profile, 'da');
+      expect(website['@type']).toBe('WebSite');
+      expect(serializeJsonLd(person)).toContain('Person');
+    });
+  });
+
+  it('omits image and icons for a legacy invalid stored asset path', async () => {
+    await withTestDb(() => {
+      seedTestContent();
+      getDb()
+        .prepare(
+          'UPDATE profile SET avatar_path = ?, favicon_path = ? WHERE id = 1',
+        )
+        .run('https://', 'https://');
+
+      const profile = getPublicProfile('en');
+      const person = buildPersonJsonLd(profile, 'en');
+      expect(person.image).toBeUndefined();
+
+      const metadata = metadataForLocale('en');
+      expect(metadata.icons).toBeUndefined();
+      expect(() => serializeJsonLd(person)).not.toThrow();
     });
   });
 });

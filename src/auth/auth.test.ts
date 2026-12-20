@@ -36,7 +36,12 @@ import {
   sessionCookieOptions,
   verifySessionToken,
 } from './sessions';
-import { generateTotpSecret, totpUri, verifyTotpForLogin } from './totp';
+import {
+  generateTotpSecret,
+  totpUri,
+  verifyTotpCode,
+  verifyTotpForLogin,
+} from './totp';
 
 const ENV_KEYS = [
   'APP_URL',
@@ -284,6 +289,20 @@ describe('TOTP', () => {
     });
   });
 
+  it('accepts TOTP codes within the ±1 time step window and rejects those outside it', async () => {
+    freezeTime();
+    const secret = generateTotpSecret();
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const current = await generate({ secret, epoch: nowSeconds });
+    const plusOne = await generate({ secret, epoch: nowSeconds + 30 });
+    const minusOne = await generate({ secret, epoch: nowSeconds - 30 });
+    const twoAgo = await generate({ secret, epoch: nowSeconds - 60 });
+    expect((await verifyTotpCode(secret, current, null)).ok).toBe(true);
+    expect((await verifyTotpCode(secret, plusOne, null)).ok).toBe(true);
+    expect((await verifyTotpCode(secret, minusOne, null)).ok).toBe(true);
+    expect((await verifyTotpCode(secret, twoAgo, null)).ok).toBe(false);
+  });
+
   it('confirms enrollment with 8 hashed single-use recovery codes and rejects bad codes', async () => {
     await withAuthTest(async (db) => {
       freezeTime();
@@ -330,6 +349,46 @@ describe('TOTP', () => {
         false,
       );
       expect(await verifyAndConsumeRecoveryCode(admin.id, second)).toBe(true);
+    });
+  });
+
+  it('rejects a duplicate initial-enrollment confirmation without replacing recovery codes or state', async () => {
+    await withAuthTest(async (db) => {
+      freezeTime();
+      const admin = await seedAdmin();
+      const { secret, recoveryCodes: firstCodes } = await enableTotpFor(admin);
+
+      // Re-issue the still-valid code after MFA is already enabled.
+      const code = await generate({
+        secret,
+        epoch: Math.floor(Date.now() / 1000),
+      });
+      await expect(confirmTotpEnrollment(admin.id, code)).rejects.toMatchObject(
+        {
+          code: 'invalid_code',
+          status: 422,
+        },
+      );
+
+      const stored = getAdminRow(admin.id);
+      expect(stored.totpEnabled).toBe(true);
+      expect(stored.totpSecret).toBe(secret);
+      expect(stored.lastTotpStep).toBe(Math.floor(Date.now() / 1000 / 30));
+
+      // The previously issued recovery codes still work and were not replaced.
+      expect(await verifyAndConsumeRecoveryCode(admin.id, firstCodes[0])).toBe(
+        true,
+      );
+      expect(await verifyAndConsumeRecoveryCode(admin.id, firstCodes[1])).toBe(
+        true,
+      );
+      expect(
+        db
+          .select()
+          .from(recoveryCodes)
+          .where(eq(recoveryCodes.userId, admin.id))
+          .all(),
+      ).toHaveLength(8);
     });
   });
 

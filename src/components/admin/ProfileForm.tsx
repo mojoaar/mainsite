@@ -19,11 +19,13 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
     profile.socials.map(({ platform, url }) => ({ platform, url })),
   );
   const errors = state.fieldErrors;
+  const v = state.values;
 
   function translationFields(locale: Locale) {
     const suffix = locale.toUpperCase();
     const values = profile.translations[locale];
     const prefix = `profile-${locale}`;
+    const field = (name: string) => v?.[`translations.${locale}.${name}`];
     return (
       <div className="admin-form">
         <FormField
@@ -36,7 +38,7 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
             name={`translations.${locale}.tagline`}
             className="admin-input"
             type="text"
-            defaultValue={values.tagline ?? ''}
+            defaultValue={field('tagline') ?? values.tagline ?? ''}
           />
         </FormField>
         <FormField
@@ -49,7 +51,7 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
             name={`translations.${locale}.intro`}
             className="admin-input admin-textarea"
             rows={3}
-            defaultValue={values.intro ?? ''}
+            defaultValue={field('intro') ?? values.intro ?? ''}
           />
         </FormField>
         <FormField
@@ -62,7 +64,7 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
             name={`translations.${locale}.about`}
             className="admin-input admin-textarea"
             rows={5}
-            defaultValue={values.about ?? ''}
+            defaultValue={field('about') ?? values.about ?? ''}
           />
         </FormField>
         <FormField
@@ -75,7 +77,7 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
             name={`translations.${locale}.bio`}
             className="admin-input admin-textarea"
             rows={5}
-            defaultValue={values.bio ?? ''}
+            defaultValue={field('bio') ?? values.bio ?? ''}
           />
         </FormField>
         <FormField
@@ -88,7 +90,7 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
             name={`translations.${locale}.location`}
             className="admin-input"
             type="text"
-            defaultValue={values.location ?? ''}
+            defaultValue={field('location') ?? values.location ?? ''}
           />
         </FormField>
         <FormField
@@ -101,7 +103,7 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
             name={`translations.${locale}.footer`}
             className="admin-input"
             type="text"
-            defaultValue={values.footer ?? ''}
+            defaultValue={field('footer') ?? values.footer ?? ''}
           />
         </FormField>
       </div>

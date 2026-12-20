@@ -1,6 +1,8 @@
 import { ArrowUpRight, MapPin } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import Image from 'next/image';
 import type { HomeViewProps } from '../../../lib/design';
+import { isRootRelativeAssetPath } from '../../../lib/links';
 import { ThemeToggle } from '../../ThemeToggle';
 import {
   aboutParagraphs,
@@ -146,28 +148,29 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                   </ul>
                 )}
               </div>
-              {profile.avatarPath && (
-                <div className="or-hero__aside">
-                  <div className="or-avatar-frame">
-                    <div className="or-avatar-frame__bar" aria-hidden="true">
-                      <span className="or-dot" />
-                      <span>{profile.handle}</span>
+              {profile.avatarPath &&
+                isRootRelativeAssetPath(profile.avatarPath) && (
+                  <div className="or-hero__aside">
+                    <div className="or-avatar-frame">
+                      <div className="or-avatar-frame__bar" aria-hidden="true">
+                        <span className="or-dot" />
+                        <span>{profile.handle}</span>
+                      </div>
+                      <Image
+                        src={profile.avatarPath}
+                        alt={profile.name}
+                        width={360}
+                        height={360}
+                        sizes="(max-width: 800px) 100vw, 360px"
+                        priority
+                      />
                     </div>
-                    {/* Avatar path is DB-driven and served from public/. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={profile.avatarPath}
-                      alt={profile.name}
-                      width={360}
-                      height={360}
-                    />
+                    <p className="or-hero__caption">
+                      <span className="or-dot" aria-hidden="true" />
+                      {profile.handle}
+                    </p>
                   </div>
-                  <p className="or-hero__caption">
-                    <span className="or-dot" aria-hidden="true" />
-                    {profile.handle}
-                  </p>
-                </div>
-              )}
+                )}
             </div>
           </section>
         )}
@@ -273,10 +276,17 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                     <div className="or-timeline__top">
                       <h3>{item.role}</h3>
                       <span className="or-timeline__dates">
-                        {formatMonthYear(item.startDate, locale)} –{' '}
-                        {item.endDate
-                          ? formatMonthYear(item.endDate, locale)
-                          : t('experience.present')}
+                        <time dateTime={item.startDate}>
+                          {formatMonthYear(item.startDate, locale)}
+                        </time>
+                        {' – '}
+                        {item.endDate ? (
+                          <time dateTime={item.endDate}>
+                            {formatMonthYear(item.endDate, locale)}
+                          </time>
+                        ) : (
+                          t('experience.present')
+                        )}
                       </span>
                     </div>
                     <p className="or-timeline__company">{item.company}</p>

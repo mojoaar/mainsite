@@ -286,6 +286,26 @@ describe('admin content server actions', () => {
     });
   });
 
+  it('preserves submitted values on validation failure for form repopulation', async () => {
+    await withActionTest(async () => {
+      await signIn();
+      const result = await actions.createProjectAction(
+        { ok: false },
+        projectForm({ url: 'javascript:alert(1)' }),
+      );
+      expect(result.ok).toBe(false);
+      expect(result.values).toMatchObject({
+        slug: 'sample-project',
+        name: 'Sample project',
+        url: 'javascript:alert(1)',
+        published: 'true',
+        'translations.en.description': 'English description',
+        'translations.da.description': 'Dansk beskrivelse',
+      });
+      expect(listProjectsAdmin()).toHaveLength(0);
+    });
+  });
+
   it('creates a project with the session actor, revalidates, and redirects to the list', async () => {
     await withActionTest(async () => {
       const adminId = await signIn();
@@ -475,7 +495,7 @@ describe('admin content server actions', () => {
         { ok: false },
         experienceForm({ id: '999' }),
       );
-      expect(missing).toEqual({
+      expect(missing).toMatchObject({
         ok: false,
         error: 'Experience not found',
       });
@@ -551,7 +571,39 @@ describe('admin content server actions', () => {
         { ok: false },
         formData({ id: '999' }),
       );
-      expect(missing).toEqual({ ok: false, error: 'Skill not found' });
+      expect(missing).toMatchObject({ ok: false, error: 'Skill not found' });
+    });
+  });
+
+  it('manages the English skill label override with empty falling back to name', async () => {
+    await withActionTest(async () => {
+      await signIn();
+      try {
+        await actions.createSkillAction(
+          { ok: false },
+          skillForm({ 'translations.en.label': 'TS Override' }),
+        );
+      } catch (error) {
+        if (!(error instanceof mocks.RedirectSignal)) throw error;
+      }
+      expect(getSkillAdmin(1)).toMatchObject({
+        name: 'TypeScript',
+        translations: { en: 'TS Override', da: 'Dansk label' },
+      });
+
+      const cleared = await actions.updateSkillAction(
+        { ok: false },
+        skillForm({
+          id: '1',
+          'translations.en.label': '',
+          'translations.da.label': 'Dansk label',
+        }),
+      );
+      expect(cleared).toEqual({ ok: true });
+      expect(getSkillAdmin(1)?.translations).toEqual({
+        en: null,
+        da: 'Dansk label',
+      });
     });
   });
 

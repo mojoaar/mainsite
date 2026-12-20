@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { localePath } from '../i18n/locales';
 import { getEnv } from './env';
+import { isRootRelativeAssetPath } from './links';
 import { getAdminProfile, getPublicProfile } from '../services/profile';
 import { listSkills } from '../services/skills';
 import type { Locale, PublicProfile, SkillView } from '../services/types';
@@ -10,7 +11,7 @@ function siteBaseUrl(): string {
 }
 
 function absoluteAssetUrl(path: string | null): string | undefined {
-  if (!path) return undefined;
+  if (!path || !isRootRelativeAssetPath(path)) return undefined;
   return new URL(path, `${siteBaseUrl()}/`).toString();
 }
 
@@ -126,8 +127,11 @@ export function metadataForLocale(locale: Locale): Metadata {
       description: profile.metaDescription,
       images: [ogImage],
     },
-    icons: profile.faviconPath
-      ? { icon: profile.faviconPath, apple: profile.faviconPath }
+    icons: isRootRelativeAssetPath(profile.faviconPath)
+      ? {
+          icon: profile.faviconPath as string,
+          apple: profile.faviconPath as string,
+        }
       : undefined,
     verification,
   };

@@ -143,6 +143,38 @@ describe('profile service', () => {
     });
   });
 
+  it('rejects non-root-relative asset paths without writing a revision', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      const invalid = [
+        'https://example.com/a.png',
+        '//cdn.example.com/a.png',
+        '../secret.png',
+        '/a.png?x=1',
+        '/a b.png',
+        '/a\\b.png',
+        '/a\tb.png',
+      ];
+      for (const bad of invalid) {
+        expectAppError(
+          () => updateProfile({ avatarPath: bad }, actor),
+          'validation_error',
+          422,
+        );
+        expectAppError(
+          () => updateProfile({ faviconPath: bad }, actor),
+          'validation_error',
+          422,
+        );
+      }
+      expect(
+        listRevisions({ entityType: 'profile', entityId: 1 }),
+      ).toHaveLength(0);
+      expect(getAdminProfile().avatarPath).toBe('/avatar.jpg');
+      expect(getAdminProfile().faviconPath).toBe('/favicon.ico');
+    });
+  });
+
   it('validates social URLs and https/http only', async () => {
     await withTestDb(() => {
       seedBaseProfile();
@@ -192,6 +224,52 @@ describe('profile service', () => {
       );
       expect(revs[0].actorType).toBe('session');
       expect(revs[0].actorId).toBe('user-1');
+    });
+  });
+});
+
+describe('empty database profile', () => {
+  it('returns a generic empty admin and public profile without throwing', async () => {
+    await withTestDb(() => {
+      const admin = getAdminProfile();
+      expect(admin.siteName).toBe('Mainsite');
+      expect(admin.name).toBe('Site Owner');
+      expect(admin.socials).toEqual([]);
+      expect(admin.translations.en.tagline).toBeNull();
+      expect(admin.enabledSections).toContain('home');
+
+      const en = getPublicProfile('en');
+      expect(en.socials).toEqual([]);
+      expect(en.tagline).toBe('');
+      expect(en.enabledSections).toContain('projects');
+
+      const da = getPublicProfile('da');
+      expect(da.name).toBe('Site Owner');
+      expect(da.location).toBe('');
+    });
+  });
+
+  it('creates the singleton on first save and reflects it publicly with no bogus revision', async () => {
+    await withTestDb(() => {
+      expect(getDb().select().from(profile).all()).toHaveLength(0);
+
+      updateProfile(
+        {
+          siteName: 'New Site',
+          name: 'New Name',
+          translations: { en: { tagline: 'Hello' } },
+        },
+        actor,
+      );
+
+      expect(getDb().select().from(profile).all()).toHaveLength(1);
+      expect(getAdminProfile().siteName).toBe('New Site');
+      expect(getAdminProfile().name).toBe('New Name');
+      expect(getPublicProfile('en').tagline).toBe('Hello');
+      expect(getPublicProfile('da').tagline).toBe('Hello');
+      expect(
+        listRevisions({ entityType: 'profile', entityId: 1 }),
+      ).toHaveLength(0);
     });
   });
 });

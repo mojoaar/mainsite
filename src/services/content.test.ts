@@ -952,4 +952,78 @@ describe('content services', () => {
       expect(getSkillAdmin(first.id)?.name).toBe('TypeScript');
     });
   });
+
+  it('records a creation-style revision with the actor when restore resurrects a deleted item', async () => {
+    await withTestDb(() => {
+      const restoreActor: Actor = { type: 'session', id: 'user-restore' };
+
+      const project = createProject(baseProject, actor);
+      deleteProject(project.id, actor);
+      const projectBefore = listRevisions({
+        entityType: 'project',
+        entityId: project.id,
+      }).length;
+      restoreRevision(
+        listRevisions({ entityType: 'project', entityId: project.id })[0].id,
+        restoreActor,
+      );
+      const projectRevs = listRevisions({
+        entityType: 'project',
+        entityId: project.id,
+      });
+      expect(projectRevs).toHaveLength(projectBefore + 1);
+      expect(projectRevs[0].actorType).toBe('session');
+      expect(projectRevs[0].actorId).toBe('user-restore');
+      expect(JSON.parse(projectRevs[0].snapshot).action).toBe('create');
+      expect(JSON.parse(projectRevs[0].snapshot).entity.id).toBe(project.id);
+
+      const exp = createExperience(
+        {
+          company: 'Company',
+          startDate: '2020-01-01',
+          published: true,
+          translations: { en: { role: 'Dev' } },
+        },
+        actor,
+      );
+      deleteExperience(exp.id, actor);
+      const expBefore = listRevisions({
+        entityType: 'experience',
+        entityId: exp.id,
+      }).length;
+      restoreRevision(
+        listRevisions({ entityType: 'experience', entityId: exp.id })[0].id,
+        restoreActor,
+      );
+      const expRevs = listRevisions({
+        entityType: 'experience',
+        entityId: exp.id,
+      });
+      expect(expRevs).toHaveLength(expBefore + 1);
+      expect(expRevs[0].actorType).toBe('session');
+      expect(expRevs[0].actorId).toBe('user-restore');
+      expect(JSON.parse(expRevs[0].snapshot).action).toBe('create');
+      expect(JSON.parse(expRevs[0].snapshot).entity.id).toBe(exp.id);
+
+      const skill = createSkill({ name: 'Skill', published: true }, actor);
+      deleteSkill(skill.id, actor);
+      const skillBefore = listRevisions({
+        entityType: 'skill',
+        entityId: skill.id,
+      }).length;
+      restoreRevision(
+        listRevisions({ entityType: 'skill', entityId: skill.id })[0].id,
+        restoreActor,
+      );
+      const skillRevs = listRevisions({
+        entityType: 'skill',
+        entityId: skill.id,
+      });
+      expect(skillRevs).toHaveLength(skillBefore + 1);
+      expect(skillRevs[0].actorType).toBe('session');
+      expect(skillRevs[0].actorId).toBe('user-restore');
+      expect(JSON.parse(skillRevs[0].snapshot).action).toBe('create');
+      expect(JSON.parse(skillRevs[0].snapshot).entity.id).toBe(skill.id);
+    });
+  });
 });

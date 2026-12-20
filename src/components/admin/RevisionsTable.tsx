@@ -64,16 +64,16 @@ export function RevisionsTable({
                   data-testid="revision-row"
                   data-revision-id={row.id}
                 >
-                  <td>{row.id}</td>
-                  <td>
+                  <td data-label="ID">{row.id}</td>
+                  <td data-label="Entity">
                     {row.entityType} #{row.entityId}
                   </td>
-                  <td>{row.action}</td>
-                  <td>
+                  <td data-label="Action">{row.action}</td>
+                  <td data-label="Actor">
                     {row.actorType} {row.actorId}
                   </td>
-                  <td>{formatTimestamp(row.createdAt)}</td>
-                  <td>
+                  <td data-label="Created">{formatTimestamp(row.createdAt)}</td>
+                  <td data-label="Snapshot">
                     <details>
                       <summary>View snapshot</summary>
                       <pre className="admin-code admin-json">
@@ -81,7 +81,7 @@ export function RevisionsTable({
                       </pre>
                     </details>
                   </td>
-                  <td>
+                  <td data-label="Restore">
                     <form action={formAction}>
                       <input type="hidden" name="id" value={row.id} />
                       <button

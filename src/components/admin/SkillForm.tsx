@@ -18,6 +18,8 @@ export function SkillForm({ skill }: { skill?: AdminSkill }) {
     FormData
   >(skill ? updateSkillAction : createSkillAction, { ok: false });
   const errors = state.fieldErrors;
+  const v = state.values;
+  const published = v ? v.published === 'true' : skill ? skill.published : true;
 
   return (
     <form action={formAction} noValidate className="admin-form admin-card">
@@ -28,7 +30,23 @@ export function SkillForm({ skill }: { skill?: AdminSkill }) {
           name="name"
           className="admin-input"
           type="text"
-          defaultValue={skill?.name ?? ''}
+          defaultValue={v?.name ?? skill?.name ?? ''}
+        />
+      </FormField>
+      <FormField
+        id="skill-label-en"
+        label="Label (EN)"
+        hint="Optional. Falls back to the name when empty."
+        error={errors?.['translations.en.label']}
+      >
+        <input
+          id="skill-label-en"
+          name="translations.en.label"
+          className="admin-input"
+          type="text"
+          defaultValue={
+            v?.['translations.en.label'] ?? skill?.translations.en ?? ''
+          }
         />
       </FormField>
       <FormField
@@ -42,7 +60,9 @@ export function SkillForm({ skill }: { skill?: AdminSkill }) {
           name="translations.da.label"
           className="admin-input"
           type="text"
-          defaultValue={skill?.translations.da ?? ''}
+          defaultValue={
+            v?.['translations.da.label'] ?? skill?.translations.da ?? ''
+          }
         />
       </FormField>
       <label className="admin-check">
@@ -51,7 +71,7 @@ export function SkillForm({ skill }: { skill?: AdminSkill }) {
           type="checkbox"
           name="published"
           value="true"
-          defaultChecked={skill ? skill.published : true}
+          defaultChecked={published}
         />
         <span>Published</span>
       </label>

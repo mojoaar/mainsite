@@ -202,19 +202,36 @@ describe('resource measurements', () => {
     expect(dataVolumeFreeBytes()).toBeGreaterThanOrEqual(0);
   });
 
-  it('reports zero sizes and null free space when /data is missing', () => {
+  it('reports unavailable root and database and zero sidecars when /data is missing', () => {
     closeDb();
     const missing = join(root, 'missing-data');
     process.env.RESOURCE_DATA_PATH = missing;
     process.env.DATABASE_PATH = join(missing, 'site.db');
 
     const sample = readResourceSample(1000);
-    expect(sample.dataUsedBytes).toBe(0);
-    expect(sample.databaseBytes).toBe(0);
+    expect(sample.dataUsedBytes).toBeNull();
+    expect(sample.databaseBytes).toBeNull();
     expect(sample.walBytes).toBe(0);
     expect(sample.shmBytes).toBe(0);
-    expect(sample.otherDataBytes).toBe(0);
+    expect(sample.otherDataBytes).toBeNull();
     expect(dataVolumeFreeBytes()).toBeNull();
+  });
+
+  it('reports the database size and zero for absent WAL/SHM sidecars', () => {
+    closeDb();
+    const measured = join(root, 'measured-sidecars');
+    mkdirSync(measured, { recursive: true });
+    const databasePath = join(measured, 'site.db');
+    writeFileSync(databasePath, 'database');
+    process.env.RESOURCE_DATA_PATH = measured;
+    process.env.DATABASE_PATH = databasePath;
+
+    const sample = readResourceSample(1000);
+    expect(sample.databaseBytes).toBe(8);
+    expect(sample.walBytes).toBe(0);
+    expect(sample.shmBytes).toBe(0);
+    expect(sample.dataUsedBytes).toBe(8);
+    expect(sample.otherDataBytes).toBe(0);
   });
 });
 

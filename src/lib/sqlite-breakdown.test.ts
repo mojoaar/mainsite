@@ -21,6 +21,16 @@ describe('readStorageBreakdown', () => {
         breakdown!.items.find((item) => item.name === 'idx_resource_samples_ts')
           ?.kind,
       ).toBe('index');
+      // Unique indexes are named like `projects_slug_unique`, not `idx_*`.
+      expect(
+        breakdown!.items.find((item) => item.name === 'projects_slug_unique')
+          ?.kind,
+      ).toBe('index');
+      expect(
+        breakdown!.items.find(
+          (item) => item.name === 'sessions_token_hash_unique',
+        )?.kind,
+      ).toBe('index');
     });
   });
 

@@ -6,6 +6,7 @@ import {
   getUmamiScriptConfig,
   isUmamiApiConfigured,
   isUmamiScriptConfigured,
+  UMAMI_FETCH_TIMEOUT_MS,
 } from './umami';
 import { rangeMs } from './stats';
 
@@ -297,5 +298,28 @@ describe('Umami service', () => {
       status: 502,
       message: 'Umami is unavailable',
     });
+  });
+
+  it('aborts a stalled upstream fetch in bounded time as umami_unavailable', async () => {
+    vi.useFakeTimers();
+    setApiEnv();
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = getUmamiOverview('24h');
+    const assertion = expect(pending).rejects.toMatchObject({
+      code: 'umami_unavailable',
+      status: 502,
+    });
+    await vi.advanceTimersByTimeAsync(UMAMI_FETCH_TIMEOUT_MS + 1000);
+    await assertion;
+    expect(fetchMock).toHaveBeenCalled();
   });
 });

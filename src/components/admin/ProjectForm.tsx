@@ -23,6 +23,12 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
   );
   const [url, setUrl] = useState(project?.url ?? '');
   const errors = state.fieldErrors;
+  const v = state.values;
+  const published = v
+    ? v.published === 'true'
+    : project
+      ? project.published
+      : true;
 
   return (
     <form action={formAction} noValidate className="admin-form admin-card">
@@ -38,7 +44,7 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
           name="slug"
           className="admin-input"
           type="text"
-          defaultValue={project?.slug ?? ''}
+          defaultValue={v?.slug ?? project?.slug ?? ''}
         />
       </FormField>
       <FormField id="project-name" label="Name" error={errors?.name}>
@@ -47,7 +53,7 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
           name="name"
           className="admin-input"
           type="text"
-          defaultValue={project?.name ?? ''}
+          defaultValue={v?.name ?? project?.name ?? ''}
         />
       </FormField>
       <FormField
@@ -103,7 +109,7 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
           className="admin-input"
           type="text"
           inputMode="url"
-          defaultValue={project?.repoUrl ?? ''}
+          defaultValue={v?.repoUrl ?? project?.repoUrl ?? ''}
         />
       </FormField>
       <label className="admin-check">
@@ -112,7 +118,7 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
           type="checkbox"
           name="published"
           value="true"
-          defaultChecked={project ? project.published : true}
+          defaultChecked={published}
         />
         <span>Published</span>
       </label>
@@ -133,7 +139,11 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
               name="translations.en.description"
               className="admin-input admin-textarea"
               rows={5}
-              defaultValue={project?.translations.en ?? ''}
+              defaultValue={
+                v?.['translations.en.description'] ??
+                project?.translations.en ??
+                ''
+              }
             />
           </FormField>
         }
@@ -149,7 +159,11 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
               name="translations.da.description"
               className="admin-input admin-textarea"
               rows={5}
-              defaultValue={project?.translations.da ?? ''}
+              defaultValue={
+                v?.['translations.da.description'] ??
+                project?.translations.da ??
+                ''
+              }
             />
           </FormField>
         }

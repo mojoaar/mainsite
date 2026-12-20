@@ -32,4 +32,6 @@ export interface ContentFormState {
   ok: boolean;
   error?: string;
   fieldErrors?: Record<string, string>;
+  /** Submitted non-secret form values, preserved for repopulation on validation errors. */
+  values?: Record<string, string>;
 }

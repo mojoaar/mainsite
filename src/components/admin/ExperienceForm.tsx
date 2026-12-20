@@ -26,6 +26,12 @@ export function ExperienceForm({
     ok: false,
   });
   const errors = state.fieldErrors;
+  const v = state.values;
+  const published = v
+    ? v.published === 'true'
+    : experience
+      ? experience.published
+      : true;
 
   return (
     <form action={formAction} noValidate className="admin-form admin-card">
@@ -40,12 +46,12 @@ export function ExperienceForm({
           name="company"
           className="admin-input"
           type="text"
-          defaultValue={experience?.company ?? ''}
+          defaultValue={v?.company ?? experience?.company ?? ''}
         />
       </FormField>
       <DateRangeFields
-        startDefault={experience?.startDate ?? ''}
-        endDefault={experience?.endDate ?? ''}
+        startDefault={v?.startDate ?? experience?.startDate ?? ''}
+        endDefault={v?.endDate ?? experience?.endDate ?? ''}
         startError={errors?.startDate}
         endError={errors?.endDate}
       />
@@ -55,7 +61,7 @@ export function ExperienceForm({
           type="checkbox"
           name="published"
           value="true"
-          defaultChecked={experience ? experience.published : true}
+          defaultChecked={published}
         />
         <span>Published</span>
       </label>
@@ -76,7 +82,9 @@ export function ExperienceForm({
               name="translations.en.role"
               className="admin-input"
               type="text"
-              defaultValue={experience?.translations.en ?? ''}
+              defaultValue={
+                v?.['translations.en.role'] ?? experience?.translations.en ?? ''
+              }
             />
           </FormField>
         }
@@ -92,7 +100,9 @@ export function ExperienceForm({
               name="translations.da.role"
               className="admin-input"
               type="text"
-              defaultValue={experience?.translations.da ?? ''}
+              defaultValue={
+                v?.['translations.da.role'] ?? experience?.translations.da ?? ''
+              }
             />
           </FormField>
         }

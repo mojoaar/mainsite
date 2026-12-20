@@ -365,6 +365,14 @@ export function applyExperienceSnapshot(
         { action: 'update', entity: current },
         actor,
       );
+    } else {
+      // Resurrecting a deleted item records a creation-style revision.
+      recordRevision(
+        'experience',
+        data.id,
+        { action: 'create', entity: data },
+        actor,
+      );
     }
     tx.insert(experience)
       .values({
