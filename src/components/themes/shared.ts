@@ -2,7 +2,6 @@ import { DEFAULT_LOCALE, localePath } from '../../i18n/locales';
 import { calculateAge } from '../../lib/age';
 import { safeHttpUrl } from '../../lib/links';
 import type {
-  DesignDirection,
   Locale,
   ProjectView,
   PublicProfile,
@@ -58,13 +57,8 @@ export function githubUrl(profile: PublicProfile): string | null {
   );
 }
 
-export function languageHref(locale: Locale, preview?: DesignDirection) {
+export function languageHref(locale: Locale) {
   const otherLocale: Locale = locale === 'en' ? 'da' : 'en';
-  if (preview) {
-    return otherLocale === 'da'
-      ? `/preview/${preview}?lang=da`
-      : `/preview/${preview}`;
-  }
   // An explicit /en prefix lets next-intl update its locale cookie before redirecting to /.
   return otherLocale === DEFAULT_LOCALE
     ? `/${DEFAULT_LOCALE}`

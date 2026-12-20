@@ -8,11 +8,10 @@ const messageLoaders = {
   da: () => import('../../messages/da.json'),
 } as const;
 
-export default getRequestConfig(async ({ requestLocale }) => {
+export default getRequestConfig(async () => {
   const paramValue = await rootParams.locale();
-  const candidate = isLocale(paramValue) ? paramValue : await requestLocale;
-  if (!isLocale(candidate)) notFound();
-  const locale = candidate;
+  if (!isLocale(paramValue)) notFound();
+  const locale = paramValue;
   return {
     locale,
     messages: (await messageLoaders[locale]()).default,

@@ -1,6 +1,4 @@
 import type { ComponentType } from 'react';
-import { ConsoleHome } from '../components/themes/console/ConsoleHome';
-import { EditorialHome } from '../components/themes/editorial/EditorialHome';
 import { OriginalHome } from '../components/themes/original/OriginalHome';
 import type { HomeContent } from '../services/home';
 import type { DesignDirection, Locale } from '../services/types';
@@ -8,19 +6,23 @@ import type { DesignDirection, Locale } from '../services/types';
 export interface HomeViewProps {
   content: HomeContent;
   locale: Locale;
-  preview?: DesignDirection;
 }
 
 export type HomeComponent = ComponentType<HomeViewProps>;
 
-export const DESIGNS: Record<
-  DesignDirection,
-  { label: string; Component: HomeComponent }
-> = {
-  original: { label: 'Original', Component: OriginalHome },
-  editorial: { label: 'Editorial', Component: EditorialHome },
-  console: { label: 'Console', Component: ConsoleHome },
-};
+const ORIGINAL_DESIGN = {
+  label: 'Original',
+  Component: OriginalHome,
+} satisfies { label: string; Component: HomeComponent };
+
+export const DESIGNS: Partial<Record<DesignDirection, typeof ORIGINAL_DESIGN>> =
+  {
+    original: ORIGINAL_DESIGN,
+  };
+
+export function designFor(direction: DesignDirection | null | undefined) {
+  return (direction && DESIGNS[direction]) || ORIGINAL_DESIGN;
+}
 
 export function isDesignDirection(
   value: string | null | undefined,

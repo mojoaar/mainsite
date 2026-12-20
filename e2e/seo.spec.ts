@@ -116,7 +116,11 @@ test.describe('SEO', () => {
   });
 
   test('unknown paths return 404', async ({ request }) => {
-    for (const unknownPath of ['/does-not-exist', '/da/does-not-exist']) {
+    for (const unknownPath of [
+      '/does-not-exist',
+      '/da/does-not-exist',
+      '/preview/original',
+    ]) {
       const res = await request.get(unknownPath);
       expect(res.status()).toBe(404);
     }

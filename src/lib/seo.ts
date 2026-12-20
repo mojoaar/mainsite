@@ -88,7 +88,7 @@ function verificationMetadata(
 export function metadataForLocale(locale: Locale): Metadata {
   const profile = getPublicProfile(locale);
   const admin = getAdminProfile();
-  const siteTitle = `${profile.name} — ${profile.siteName}`;
+  const siteTitle = `${profile.name} - ${profile.siteName}`;
   const ogImage = localePath(locale, '/opengraph-image');
   const verification = verificationMetadata(admin.searchConsoleVerification);
 

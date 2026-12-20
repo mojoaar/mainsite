@@ -15,11 +15,7 @@ import {
   skillText,
 } from '../shared';
 
-export async function OriginalHome({
-  content,
-  locale,
-  preview,
-}: HomeViewProps) {
+export async function OriginalHome({ content, locale }: HomeViewProps) {
   const { profile, projects, experience, skills } = content;
   const t = await getTranslations({ locale });
   const enabled = new Set(profile.enabledSections);
@@ -57,7 +53,7 @@ export async function OriginalHome({
             <a
               className="lang-link or-lang"
               data-testid="language-link"
-              href={languageHref(locale, preview)}
+              href={languageHref(locale)}
               hrefLang={otherLocale}
               lang={otherLocale}
               aria-label={t('language.switch')}

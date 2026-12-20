@@ -1,6 +1,6 @@
 {
   "meta": {
-    "titleTemplate": "{name} — {siteName}"
+    "titleTemplate": "{name} - {siteName}"
   },
   "skip": "Skip to content",
   "nav": {
@@ -52,17 +52,6 @@
     "original": {
       "windowLabel": "Terminal",
       "aboutLabel": "Profile",
-      "bioLabel": "Summary"
-    },
-    "editorial": {
-      "issue": "Portfolio",
-      "profileLabel": "Profile",
-      "bioLabel": "In short"
-    },
-    "console": {
-      "status": "Systems nominal",
-      "overview": "Overview",
-      "network": "Network",
       "bioLabel": "Summary"
     }
   }

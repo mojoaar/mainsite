@@ -16,7 +16,10 @@ for (const { path, lang, otherPath, otherLang } of locales) {
       await expect(page.locator('h1')).toHaveCount(1);
       for (const id of ['home', 'projects', 'about', 'experience', 'skills']) {
         await expect(page.locator(`#${id}`)).toBeVisible();
+        await expect(page.locator(`header nav a[href="#${id}"]`)).toBeVisible();
       }
+      await page.locator('header nav a[href="#skills"]').click();
+      await expect(page.locator('#skills')).toBeInViewport();
 
       const projects = page.locator('#projects article');
       await expect(projects).toHaveCount(9);
