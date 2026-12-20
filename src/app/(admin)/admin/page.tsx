@@ -1,6 +1,15 @@
 import type { Metadata } from 'next';
 import { requireAdminOrRedirect } from '../../../auth/require-admin';
+import ResourceCards from '../../../components/admin/stats/ResourceCards';
+import ResourceCharts from '../../../components/admin/stats/ResourceCharts';
+import StoragePanel from '../../../components/admin/stats/StoragePanel';
 import { listRevisions } from '../../../services/revision-log';
+import {
+  containerTimezone,
+  getResourceStats,
+  statsRangeSchema,
+  type StatsRange,
+} from '../../../services/stats';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,14 +19,37 @@ function formatTimestamp(value: string): string {
   return `${value.slice(0, 16).replace('T', ' ')} UTC`;
 }
 
-export default async function AdminDashboardPage() {
+function firstParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? '';
+  return value ?? '';
+}
+
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const admin = await requireAdminOrRedirect();
+  const params = await searchParams;
+  const rawRange = firstParam(params.range).trim();
+  const parsedRange = statsRangeSchema.safeParse(rawRange || undefined);
+  const range: StatsRange = parsedRange.success ? parsedRange.data : '24h';
+  const timezone = containerTimezone();
+  const resources = getResourceStats(range);
   const revisions = listRevisions(undefined, 10);
 
   return (
     <div className="admin-page">
       <h1>Dashboard</h1>
       <p className="admin-muted">Signed in as {admin.username}.</p>
+
+      <ResourceCards resources={resources} timezone={timezone} />
+      <StoragePanel storage={resources.storage} />
+      <ResourceCharts
+        history={resources.history}
+        range={range}
+        timezone={timezone}
+      />
 
       <section
         className="admin-card"
@@ -41,11 +73,6 @@ export default async function AdminDashboardPage() {
             ))}
           </ul>
         )}
-      </section>
-
-      <section className="admin-card" aria-labelledby="overview-heading">
-        <h2 id="overview-heading">Overview</h2>
-        <p className="admin-muted">Site stats will appear here.</p>
       </section>
     </div>
   );

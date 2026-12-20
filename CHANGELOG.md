@@ -20,3 +20,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin editors for experience (roles, date ranges, reorder, delete) and skills (labels, reorder, delete), plus a revisions history page with filtering, snapshot details, and restore.
 - Versioned REST API v1 for health, profile, projects, experience, skills, and revisions with bearer-token auth, scope enforcement, and consistent error envelopes.
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` with bearer-token auth, scope-gated content and revision tools, structured JSON results, and actionable tool errors.
+- Built-in resource sampler (host/container CPU, memory, `/data` usage, network rates), SQLite dbstat storage breakdown, and admin dashboard stats sections with resource trend charts.
