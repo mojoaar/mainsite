@@ -1,0 +1,690 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { POST, GET, DELETE } from '../app/api/mcp/route';
+import { resetTestDb, withTestDb } from '../db/test-db';
+import content from '../seed/content.json';
+import { listRevisions } from '../services/revision-log';
+import { createApiToken } from '../services/tokens';
+import type { Actor } from '../services/types';
+import { seedTestContent } from '../test/seed';
+
+const adminActor: Actor = { type: 'session', id: '1' };
+const PROTOCOL_VERSION = '2025-11-25';
+const ACCEPT = 'application/json, text/event-stream';
+
+const CONTENT_TOOLS = [
+  'get_profile',
+  'update_profile',
+  'list_projects',
+  'get_project',
+  'create_project',
+  'update_project',
+  'delete_project',
+  'reorder_projects',
+  'list_experience',
+  'get_experience',
+  'create_experience',
+  'update_experience',
+  'delete_experience',
+  'reorder_experience',
+  'list_skills',
+  'get_skill',
+  'create_skill',
+  'update_skill',
+  'delete_skill',
+  'reorder_skills',
+  'list_revisions',
+  'restore_revision',
+];
+
+interface Tokens {
+  readToken: string;
+  readId: number;
+  writeToken: string;
+  writeId: number;
+}
+
+async function seedTokens(): Promise<Tokens> {
+  seedTestContent();
+  const read = await createApiToken(
+    { name: 'Reader', scope: 'read' },
+    adminActor,
+  );
+  const write = await createApiToken(
+    { name: 'Writer', scope: 'write' },
+    adminActor,
+  );
+  return {
+    readToken: read.token,
+    readId: read.record.id,
+    writeToken: write.token,
+    writeId: write.record.id,
+  };
+}
+
+interface RpcResponse {
+  jsonrpc?: string;
+  id?: number | string | null;
+  result?: Record<string, unknown>;
+  error?: { code: number; message: string };
+}
+
+async function readRpcResponse(response: Response): Promise<RpcResponse> {
+  const contentType = response.headers.get('content-type') ?? '';
+  if (contentType.includes('text/event-stream')) {
+    const text = await response.text();
+    const events = text
+      .split('\n\n')
+      .map((block) =>
+        block
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trimStart())
+          .join('\n'),
+      )
+      .filter((data) => data.length > 0);
+    const payload = events[events.length - 1];
+    if (!payload) throw new Error(`Empty SSE response: ${text}`);
+    return JSON.parse(payload) as RpcResponse;
+  }
+  return (await response.json()) as RpcResponse;
+}
+
+function makeMcpRequest(
+  token: string | null,
+  body: unknown,
+  options: { protocolVersion?: string | null } = {},
+): Request {
+  const headers: Record<string, string> = {
+    Accept: ACCEPT,
+    'Content-Type': 'application/json',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const version =
+    options.protocolVersion === undefined
+      ? PROTOCOL_VERSION
+      : options.protocolVersion;
+  if (version !== null) headers['MCP-Protocol-Version'] = version;
+  return new Request('http://localhost/api/mcp', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+async function rpc(
+  token: string | null,
+  method: string,
+  params?: unknown,
+  id = 1,
+): Promise<{ response: Response; message: RpcResponse }> {
+  const body: Record<string, unknown> = { jsonrpc: '2.0', id, method };
+  if (params !== undefined) body.params = params;
+  const response = await POST(makeMcpRequest(token, body));
+  const message = await readRpcResponse(response);
+  return { response, message };
+}
+
+async function initialize(token: string): Promise<Response> {
+  const { response, message } = await rpc(token, 'initialize', {
+    protocolVersion: PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: { name: 'vitest', version: '1.0.0' },
+  });
+  expect(message.error).toBeUndefined();
+  expect(message.result).toBeTruthy();
+  return response;
+}
+
+interface ToolListEntry {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+}
+
+async function listTools(token: string): Promise<ToolListEntry[]> {
+  const { response, message } = await rpc(token, 'tools/list', {});
+  expect(response.status).toBe(200);
+  expect(message.error).toBeUndefined();
+  return (message.result?.tools ?? []) as ToolListEntry[];
+}
+
+interface ToolCallResult {
+  response: Response;
+  isError: boolean;
+  text: string;
+  structuredContent: Record<string, unknown>;
+}
+
+async function callTool(
+  token: string,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<ToolCallResult> {
+  const { response, message } = await rpc(token, 'tools/call', {
+    name,
+    arguments: args,
+  });
+  expect(message.error).toBeUndefined();
+  const result = message.result as
+    | {
+        isError?: boolean;
+        content?: { type: string; text?: string }[];
+        structuredContent?: Record<string, unknown>;
+      }
+    | undefined;
+  const text = (result?.content ?? [])
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text ?? '')
+    .join('\n');
+  return {
+    response,
+    isError: result?.isError === true,
+    text,
+    structuredContent: result?.structuredContent ?? {},
+  };
+}
+
+function seedProject(slug: string) {
+  const project = content.projects.find((item) => item.slug === slug);
+  if (!project) throw new Error(`Missing seed project: ${slug}`);
+  return project;
+}
+
+afterEach(() => resetTestDb());
+
+describe('MCP /api/mcp', () => {
+  it('rejects requests without a bearer token and accepts read-token initialize', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const body = {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: PROTOCOL_VERSION,
+          capabilities: {},
+          clientInfo: { name: 'vitest', version: '1.0.0' },
+        },
+      };
+      const unauthenticated = await POST(makeMcpRequest(null, body));
+      expect(unauthenticated.status).toBe(401);
+      const errorBody = await unauthenticated.json();
+      expect(errorBody.error.code).toBe('unauthorized');
+
+      const response = await initialize(tokens.readToken);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('mcp-session-id')).toBeNull();
+    });
+  });
+
+  it('lists all content tools with actionable descriptions', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const tools = await listTools(tokens.readToken);
+      const names = tools.map((tool) => tool.name);
+      expect([...names].sort()).toEqual([...CONTENT_TOOLS].sort());
+      for (const tool of tools) {
+        expect(tool.description).toBeTruthy();
+      }
+      const byName = new Map(tools.map((tool) => [tool.name, tool]));
+      expect(byName.get('create_project')?.description).toMatch(/required/i);
+      expect(byName.get('create_experience')?.description).toMatch(
+        /YYYY-MM-DD/,
+      );
+      expect(byName.get('list_projects')?.description).toMatch(/locale/i);
+      expect(byName.get('reorder_projects')?.description).toMatch(/units/i);
+      expect(byName.get('update_profile')?.description).toMatch(/null/i);
+      expect(byName.get('list_revisions')?.description).toMatch(/write/i);
+    });
+  });
+
+  it('hides drafts from read tokens and shows them to write tokens in list_projects', async () => {
+    await withTestDb(async (db) => {
+      const tokens = await seedTokens();
+      db.prepare(
+        "UPDATE projects SET published = 0 WHERE slug = 'kanzo'",
+      ).run();
+      const kanzo = db
+        .prepare("SELECT id FROM projects WHERE slug = 'kanzo'")
+        .get() as { id: number };
+      const kanzoSeed = seedProject('kanzo');
+
+      const readResult = await callTool(tokens.readToken, 'list_projects', {});
+      expect(readResult.isError).toBe(false);
+      const readProjects = readResult.structuredContent.projects as {
+        slug: string;
+        translations?: unknown;
+      }[];
+      expect(readProjects).toHaveLength(8);
+      expect(readProjects.some((project) => project.slug === 'kanzo')).toBe(
+        false,
+      );
+      expect(readProjects[0].translations).toBeUndefined();
+
+      const daResult = await callTool(tokens.readToken, 'list_projects', {
+        locale: 'da',
+      });
+      expect(daResult.isError).toBe(false);
+
+      const writeResult = await callTool(
+        tokens.writeToken,
+        'list_projects',
+        {},
+      );
+      expect(writeResult.isError).toBe(false);
+      const writeProjects = writeResult.structuredContent.projects as {
+        slug: string;
+        published: boolean;
+        translations: unknown;
+      }[];
+      expect(writeProjects).toHaveLength(9);
+      const kanzoAdmin = writeProjects.find(
+        (project) => project.slug === 'kanzo',
+      );
+      expect(kanzoAdmin?.published).toBe(false);
+      expect(kanzoAdmin?.translations).toEqual({
+        en: kanzoSeed.description.en,
+        da: kanzoSeed.description.da,
+      });
+
+      const draftRead = await callTool(tokens.readToken, 'get_project', {
+        id: kanzo.id,
+      });
+      expect(draftRead.isError).toBe(true);
+      expect(draftRead.text).toMatch(/not found/i);
+
+      const draftWrite = await callTool(tokens.writeToken, 'get_project', {
+        id: kanzo.id,
+      });
+      expect(draftWrite.isError).toBe(false);
+      expect(draftWrite.structuredContent.id).toBe(kanzo.id);
+    });
+  });
+
+  it('enforces write scope and supports project create, update, delete, revisions, and restore', async () => {
+    await withTestDb(async (db) => {
+      const tokens = await seedTokens();
+      const countBefore = (
+        db.prepare('SELECT COUNT(*) AS count FROM projects').get() as {
+          count: number;
+        }
+      ).count;
+
+      const forbidden = await callTool(tokens.readToken, 'create_project', {
+        slug: 'mcp-nope',
+        name: 'MCP Nope',
+        translations: { en: { description: 'Nope' } },
+      });
+      expect(forbidden.isError).toBe(true);
+      expect(forbidden.text).toMatch(/forbidden/i);
+      expect(forbidden.text).toMatch(/write scope/i);
+      const countAfterForbidden = (
+        db.prepare('SELECT COUNT(*) AS count FROM projects').get() as {
+          count: number;
+        }
+      ).count;
+      expect(countAfterForbidden).toBe(countBefore);
+
+      const created = await callTool(tokens.writeToken, 'create_project', {
+        slug: 'mcp-project',
+        name: 'MCP Project',
+        url: 'https://example.test/mcp-project',
+        visibility: 'public',
+        published: true,
+        translations: {
+          en: { description: 'MCP project EN' },
+          da: { description: 'MCP project DA' },
+        },
+      });
+      expect(created.isError).toBe(false);
+      expect(created.response.status).toBe(200);
+      const projectId = created.structuredContent.id as number;
+      expect(projectId).toBeGreaterThan(0);
+      expect(created.structuredContent).toMatchObject({
+        slug: 'mcp-project',
+        name: 'MCP Project',
+        translations: { en: 'MCP project EN', da: 'MCP project DA' },
+      });
+      const createRevision = listRevisions({
+        entityType: 'project',
+        entityId: projectId,
+      })[0];
+      expect(createRevision.actorType).toBe('token');
+      expect(createRevision.actorId).toBe(String(tokens.writeId));
+
+      const updated = await callTool(tokens.writeToken, 'update_project', {
+        id: projectId,
+        translations: { en: { description: 'MCP project EN v2' } },
+      });
+      expect(updated.isError).toBe(false);
+      expect(updated.structuredContent.name).toBe('MCP Project');
+      expect(updated.structuredContent.translations).toEqual({
+        en: 'MCP project EN v2',
+        da: 'MCP project DA',
+      });
+
+      const invalidLink = await callTool(tokens.writeToken, 'update_project', {
+        id: projectId,
+        url: 'javascript:alert(1)',
+      });
+      expect(invalidLink.response.status).toBe(200);
+      expect(invalidLink.isError).toBe(true);
+      expect(invalidLink.text).toMatch(/http|url/i);
+
+      const deleted = await callTool(tokens.writeToken, 'delete_project', {
+        id: projectId,
+      });
+      expect(deleted.isError).toBe(false);
+      expect(deleted.structuredContent).toEqual({ ok: true });
+
+      const afterDelete = await callTool(tokens.writeToken, 'get_project', {
+        id: projectId,
+      });
+      expect(afterDelete.isError).toBe(true);
+
+      const readRevisions = await callTool(tokens.readToken, 'list_revisions', {
+        entityType: 'project',
+        entityId: projectId,
+      });
+      expect(readRevisions.isError).toBe(true);
+      expect(readRevisions.text).toMatch(/forbidden/i);
+
+      const revisionsResult = await callTool(
+        tokens.writeToken,
+        'list_revisions',
+        { entityType: 'project', entityId: projectId },
+      );
+      expect(revisionsResult.isError).toBe(false);
+      const revisions = revisionsResult.structuredContent.revisions as {
+        id: number;
+        snapshot: { action: string };
+      }[];
+      expect(revisions.map((revision) => revision.snapshot.action)).toEqual([
+        'delete',
+        'update',
+        'create',
+      ]);
+
+      const restored = await callTool(tokens.writeToken, 'restore_revision', {
+        id: revisions[0].id,
+      });
+      expect(restored.isError).toBe(false);
+      expect(restored.structuredContent).toEqual({
+        entityType: 'project',
+        entityId: projectId,
+      });
+
+      const restoredProject = await callTool(tokens.writeToken, 'get_project', {
+        id: projectId,
+      });
+      expect(restoredProject.isError).toBe(false);
+      expect(
+        (restoredProject.structuredContent.translations as { en: string }).en,
+      ).toBe('MCP project EN v2');
+      const restoreRevision = listRevisions({
+        entityType: 'project',
+        entityId: projectId,
+      })[0];
+      expect(restoreRevision.actorType).toBe('token');
+      expect(restoreRevision.actorId).toBe(String(tokens.writeId));
+    });
+  });
+
+  it('matches REST profile merge and null clear behavior', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const originalDa = content.profileTranslations.da.tagline;
+
+      const enProfile = await callTool(tokens.readToken, 'get_profile', {});
+      expect(enProfile.isError).toBe(false);
+      expect(enProfile.structuredContent.tagline).toBe(
+        content.profileTranslations.en.tagline,
+      );
+      expect(enProfile.structuredContent).not.toHaveProperty('translations');
+
+      const daProfile = await callTool(tokens.readToken, 'get_profile', {
+        locale: 'da',
+      });
+      expect(daProfile.structuredContent.tagline).toBe(
+        content.profileTranslations.da.tagline,
+      );
+
+      const allRead = await callTool(tokens.readToken, 'get_profile', {
+        locale: 'all',
+      });
+      expect(allRead.isError).toBe(true);
+      expect(allRead.text).toMatch(/forbidden/i);
+
+      const allWrite = await callTool(tokens.writeToken, 'get_profile', {
+        locale: 'all',
+      });
+      expect(allWrite.isError).toBe(false);
+      const allTranslations = allWrite.structuredContent.translations as {
+        en: { tagline: string };
+        da: { tagline: string };
+      };
+      expect(allTranslations.en.tagline).toBe(
+        content.profileTranslations.en.tagline,
+      );
+      expect(allTranslations.da.tagline).toBe(originalDa);
+
+      const readUpdate = await callTool(tokens.readToken, 'update_profile', {
+        translations: { en: { tagline: 'Nope' } },
+      });
+      expect(readUpdate.isError).toBe(true);
+      expect(readUpdate.text).toMatch(/forbidden/i);
+
+      const patchEn = await callTool(tokens.writeToken, 'update_profile', {
+        translations: { en: { tagline: 'MCP EN' } },
+      });
+      expect(patchEn.isError).toBe(false);
+      const patchEnTranslations = patchEn.structuredContent.translations as {
+        en: { tagline: string };
+        da: { tagline: string };
+      };
+      expect(patchEnTranslations.en.tagline).toBe('MCP EN');
+      expect(patchEnTranslations.da.tagline).toBe(originalDa);
+
+      const readEnAfter = await callTool(tokens.readToken, 'get_profile', {});
+      expect(readEnAfter.structuredContent.tagline).toBe('MCP EN');
+      const readDaAfter = await callTool(tokens.readToken, 'get_profile', {
+        locale: 'da',
+      });
+      expect(readDaAfter.structuredContent.tagline).toBe(originalDa);
+
+      const clearDa = await callTool(tokens.writeToken, 'update_profile', {
+        translations: { da: { tagline: null } },
+      });
+      expect(clearDa.isError).toBe(false);
+      const clearDaTranslations = clearDa.structuredContent.translations as {
+        da: { tagline: string | null };
+      };
+      expect(clearDaTranslations.da.tagline).toBeNull();
+
+      const fallbackDa = await callTool(tokens.readToken, 'get_profile', {
+        locale: 'da',
+      });
+      expect(fallbackDa.structuredContent.tagline).toBe('MCP EN');
+
+      const emptyEn = await callTool(tokens.writeToken, 'update_profile', {
+        translations: { en: { tagline: '' } },
+      });
+      expect(emptyEn.isError).toBe(true);
+
+      const profileRevision = listRevisions({
+        entityType: 'profile',
+        entityId: 1,
+      })[0];
+      expect(profileRevision.actorType).toBe('token');
+      expect(profileRevision.actorId).toBe(String(tokens.writeId));
+    });
+  });
+
+  it('returns tool errors for unknown ids and invalid arguments', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const missing = await callTool(tokens.writeToken, 'get_project', {
+        id: 999999,
+      });
+      expect(missing.response.status).toBe(200);
+      expect(missing.isError).toBe(true);
+      expect(missing.text).toMatch(/not found/i);
+
+      const badUrl = await callTool(tokens.writeToken, 'create_project', {
+        slug: 'mcp-bad-url',
+        name: 'MCP Bad URL',
+        url: 'javascript:alert(1)',
+        translations: { en: { description: 'Bad' } },
+      });
+      expect(badUrl.response.status).toBe(200);
+      expect(badUrl.isError).toBe(true);
+      expect(badUrl.text).toMatch(/http|url/i);
+    });
+  });
+
+  it('supports experience and skill tools with drafts, merges, and reorder', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const createdExperience = await callTool(
+        tokens.writeToken,
+        'create_experience',
+        {
+          company: 'MCP Co',
+          startDate: '2024-01-01',
+          endDate: null,
+          published: false,
+          translations: {
+            en: { role: 'MCP Engineer' },
+            da: { role: 'MCP Ingenioer' },
+          },
+        },
+      );
+      expect(createdExperience.isError).toBe(false);
+      const experienceId = createdExperience.structuredContent.id as number;
+
+      const readExperience = await callTool(
+        tokens.readToken,
+        'list_experience',
+        {},
+      );
+      const readExperienceItems = readExperience.structuredContent
+        .experience as { id: number }[];
+      expect(readExperienceItems).toHaveLength(8);
+      expect(readExperienceItems.some((item) => item.id === experienceId)).toBe(
+        false,
+      );
+
+      const writeExperience = await callTool(
+        tokens.writeToken,
+        'list_experience',
+        {},
+      );
+      const writeExperienceItems = writeExperience.structuredContent
+        .experience as { id: number }[];
+      expect(writeExperienceItems).toHaveLength(9);
+
+      const updatedExperience = await callTool(
+        tokens.writeToken,
+        'update_experience',
+        {
+          id: experienceId,
+          translations: { en: { role: 'MCP Engineer v2' } },
+        },
+      );
+      expect(updatedExperience.isError).toBe(false);
+      expect(updatedExperience.structuredContent.translations).toEqual({
+        en: 'MCP Engineer v2',
+        da: 'MCP Ingenioer',
+      });
+
+      const reversedExperienceIds = writeExperienceItems
+        .map((item) => item.id)
+        .reverse();
+      const reorderedExperience = await callTool(
+        tokens.writeToken,
+        'reorder_experience',
+        { ids: reversedExperienceIds },
+      );
+      expect(reorderedExperience.isError).toBe(false);
+      expect(
+        (
+          reorderedExperience.structuredContent.experience as { id: number }[]
+        ).map((item) => item.id),
+      ).toEqual(reversedExperienceIds);
+
+      const deletedExperience = await callTool(
+        tokens.writeToken,
+        'delete_experience',
+        { id: experienceId },
+      );
+      expect(deletedExperience.structuredContent).toEqual({ ok: true });
+
+      const createdSkill = await callTool(tokens.writeToken, 'create_skill', {
+        name: 'MCP Skill',
+        published: false,
+        translations: {
+          en: { label: 'MCP Skill EN' },
+          da: { label: 'MCP Skill DA' },
+        },
+      });
+      expect(createdSkill.isError).toBe(false);
+      const skillId = createdSkill.structuredContent.id as number;
+
+      const readSkills = await callTool(tokens.readToken, 'list_skills', {});
+      expect(
+        (readSkills.structuredContent.skills as { id: number }[]).some(
+          (item) => item.id === skillId,
+        ),
+      ).toBe(false);
+
+      const clearedSkill = await callTool(tokens.writeToken, 'update_skill', {
+        id: skillId,
+        published: true,
+        translations: { da: { label: null } },
+      });
+      expect(clearedSkill.isError).toBe(false);
+      expect(clearedSkill.structuredContent.translations).toEqual({
+        en: 'MCP Skill EN',
+        da: null,
+      });
+
+      const reusedSkill = await callTool(tokens.writeToken, 'delete_skill', {
+        id: skillId,
+      });
+      expect(reusedSkill.structuredContent).toEqual({ ok: true });
+    });
+  });
+
+  it('is stateless across successive requests and answers GET/DELETE with 405', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const first = await initialize(tokens.readToken);
+      const second = await initialize(tokens.writeToken);
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(first.headers.get('mcp-session-id')).toBeNull();
+      expect(second.headers.get('mcp-session-id')).toBeNull();
+
+      const listOne = await listTools(tokens.readToken);
+      const listTwo = await listTools(tokens.readToken);
+      expect(listOne.length).toBe(CONTENT_TOOLS.length);
+      expect(listTwo.length).toBe(CONTENT_TOOLS.length);
+
+      for (const method of ['GET', 'DELETE'] as const) {
+        const handler = method === 'GET' ? GET : DELETE;
+        const response = await handler(
+          new Request('http://localhost/api/mcp', {
+            method,
+            headers: { Authorization: `Bearer ${tokens.writeToken}` },
+          }),
+        );
+        expect(response.status).toBe(405);
+        expect(response.headers.get('allow')).toBe('POST');
+      }
+    });
+  });
+});
