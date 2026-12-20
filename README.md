@@ -1,16 +1,262 @@
 # mainsite
 
-Next.js App Router site powered by SQLite.
+A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwind CSS, and SQLite (Drizzle ORM). It serves a localized public profile in English and Danish, a versioned REST API, a stateless MCP endpoint for AI clients, and an admin area with TOTP MFA and API token management.
 
-## Development
+## Features
+
+- Localized public site (English at `/`, Danish at `/da`) with light/dark theme and responsive layout.
+- Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
+- Built-in site content management for profile, projects, experience, skills, and site settings.
+- Revision history for content changes, with snapshots and restore.
+- Admin authentication with argon2id passwords, TOTP MFA with replay protection, recovery codes, hashed sessions, CSRF checks, and rate limiting.
+- Versioned REST API under `/api/v1` with bearer tokens and `read`/`write` scopes.
+- Stateless Streamable HTTP MCP endpoint at `/api/mcp` exposing content, revision, and stats tools.
+- Built-in resource sampler (CPU, memory, data volume, network) and SQLite storage breakdown.
+- Optional Umami analytics script and admin stats panel.
+- Security headers including a runtime Content-Security-Policy, a non-root standalone Docker image, and a GHCR release workflow.
+
+## Local development
+
+Requirements: Node.js 26 and npm.
 
 ```bash
 npm ci
-cp .env.example .env.local
+cp .env.example .env
+# Edit .env and set SESSION_SECRET (openssl rand -hex 32) and admin bootstrap values.
+set -a; . ./.env; set +a
+npm run db:migrate
+npm run seed
 npm run dev
 ```
 
-## Checks
+The site runs at `http://localhost:3000` and the admin area at `http://localhost:3000/admin`.
+
+Scripts such as `db:migrate` and `seed` read environment variables from the shell, not from `.env` automatically. The last line above exports `.env` into the current shell before running them. `npm run dev` loads `.env` itself.
+
+## Environment variables
+
+| Variable                   | Required     | Description                                                                                                                                                                                                                          |
+| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `APP_URL`                  | Yes          | Public base URL used for canonical links, sitemap, cookies, and CSRF origin checks. Example: `https://johansen.foo`.                                                                                                                 |
+| `DATABASE_PATH`            | Yes          | SQLite database file path. Local default `./data/site.db`; container default `/data/site.db`.                                                                                                                                        |
+| `SESSION_SECRET`           | Yes          | Secret used to sign sessions and tokens. At least 32 characters; generate with `openssl rand -hex 32`.                                                                                                                               |
+| `ADMIN_BOOTSTRAP_USERNAME` | No           | Initial admin username, used only when no admin user exists yet.                                                                                                                                                                     |
+| `ADMIN_BOOTSTRAP_PASSWORD` | No           | Initial admin password, used only when no admin user exists yet.                                                                                                                                                                     |
+| `TRUSTED_PROXY_HOPS`       | No           | Number of reverse proxy hops trusted for `X-Forwarded-For` client IPs. Default `1` behind one proxy.                                                                                                                                 |
+| `UMAMI_SCRIPT_URL`         | No           | Umami tracking script URL, for example `https://cloud.umami.is/script.js` or your self-hosted instance script. Its origin is added to the CSP at runtime.                                                                            |
+| `UMAMI_WEBSITE_ID`         | No           | Umami website ID. The tracking script is enabled only when both script URL and website ID are set.                                                                                                                                   |
+| `UMAMI_API_URL`            | No           | Umami API base for the admin stats panel: instance origin (for example `https://analytics.example.com`), or an explicit `.../api` or `.../v1` base. For Umami Cloud use `https://api.umami.is/v1` (the bare cloud base needs `/v1`). |
+| `UMAMI_API_KEY`            | No           | Umami API key for the admin stats panel. The API panel is enabled only when `UMAMI_API_URL`, `UMAMI_API_KEY`, and `UMAMI_WEBSITE_ID` are set.                                                                                        |
+| `RESOURCE_CGROUP_PATH`     | No           | Override for the cgroup path read by the resource sampler. Default `/sys/fs/cgroup`.                                                                                                                                                 |
+| `RESOURCE_DATA_PATH`       | No           | Override for the data directory whose size and free space are reported. Default `/data`.                                                                                                                                             |
+| `RESOURCE_NET_PATH`        | No           | Override for the network statistics file. Default `/proc/net/dev`.                                                                                                                                                                   |
+| `TZ`                       | No           | Optional timezone for admin stats display. Defaults to UTC.                                                                                                                                                                          |
+| `NEW_ADMIN_PASSWORD`       | Command only | New password for `npm run admin:reset` / `docker compose exec -e NEW_ADMIN_PASSWORD=... app npm run admin:reset`. Do not store in `.env`.                                                                                            |
+
+See `.env.example` for a ready-to-copy template.
+
+## Admin, MFA, and lockout reset
+
+1. Set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` before first start. When no admin exists, startup creates one with an argon2id password hash. Later value changes are ignored.
+2. Sign in at `/admin/login`. First login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the recovery codes shown once.
+3. Create REST/MCP API tokens at `/admin/tokens`. Tokens are shown in plaintext once; only a hash and prefix are stored. Choose `read` or `write` scope and revoke tokens you no longer need.
+4. Change the password, sign out other sessions, and use recovery codes at `/admin/account`.
+
+Repeated failed logins are rate limited and can lock out the account. To recover access (or reset a lost password/TOTP), run the reset command. It sets a new password and clears TOTP, recovery codes, and all sessions:
+
+```bash
+# Local
+NEW_ADMIN_PASSWORD='choose-a-strong-password' npm run admin:reset
+
+# Docker Compose
+docker compose exec -e NEW_ADMIN_PASSWORD='choose-a-strong-password' app npm run admin:reset
+```
+
+The command prints a confirmation on success and exits non-zero if no admin or more than one admin exists.
+
+## Database and migrations
+
+SQLite is used with Drizzle ORM in WAL mode. Schema changes go through generated SQL migrations committed in `drizzle/`:
+
+```bash
+npm run db:generate
+npm run db:migrate
+```
+
+New containers run `drizzle/` migrations automatically at startup before serving requests (through `src/instrumentation.ts`). The database file and its `-wal`/`-shm` companions live in the `/data` volume in Docker.
+
+### Backups
+
+Because SQLite runs in WAL mode, do not copy only `site.db` from a running container: recent writes may still be in the WAL file. Take an online consistent backup with SQLite's backup API, or stop the app and checkpoint first.
+
+Online backup from the running container:
+
+```bash
+docker compose exec app node -e "const D=require('better-sqlite3');const db=new D(process.env.DATABASE_PATH);db.backup('/data/site-backup.db').then(()=>db.close())"
+docker compose cp app:/data/site-backup.db ./site-backup.db
+docker compose exec app rm -f /data/site-backup.db
+```
+
+Offline copy (checkpoint and stop first):
+
+```bash
+docker compose stop app
+docker compose run --rm app node -e "const D=require('better-sqlite3');const db=new D(process.env.DATABASE_PATH);db.pragma('wal_checkpoint(TRUNCATE)');db.close()"
+docker compose cp app:/data/site.db ./site.db
+docker compose start app
+```
+
+For host-local development, `sqlite3 data/site.db ".backup 'site-backup.db'"` produces a consistent copy.
+
+## REST API
+
+Base path: `/api/v1`. Responses are JSON with `Cache-Control: no-store`.
+
+- `GET /api/v1/health` is public and returns `{ "status": "ok", "version": "1.0.0" }`.
+- All other endpoints require `Authorization: Bearer mst_...` with an API token created in the admin area.
+- `read` tokens can read public content and stats. `write` tokens can also create, update, delete, reorder, restore revisions, and read admin views. Admin views: `GET /api/v1/profile?locale=all`, and list endpoints return admin fields for write tokens.
+- Public reads accept `?locale=en` or `?locale=da` (default `en`).
+
+| Method             | Path                                  | Scope        | Purpose                                                                                                          |
+| ------------------ | ------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| GET                | `/health`                             | Public       | Liveness check and app version.                                                                                  |
+| GET, PATCH         | `/profile`                            | read / write | Public profile (`?locale=en\|da`), admin profile (`?locale=all`, write only), or patch profile and translations. |
+| GET, POST          | `/projects`                           | read / write | List projects or create one.                                                                                     |
+| GET, PATCH, DELETE | `/projects/{id}`                      | read / write | Read, update, or delete a project.                                                                               |
+| POST               | `/projects/reorder`                   | write        | Reorder projects by ID list.                                                                                     |
+| GET, POST          | `/experience`                         | read / write | List experience or create one.                                                                                   |
+| GET, PATCH, DELETE | `/experience/{id}`                    | read / write | Read, update, or delete an experience entry.                                                                     |
+| POST               | `/experience/reorder`                 | write        | Reorder experience entries by ID list.                                                                           |
+| GET, POST          | `/skills`                             | read / write | List skills or create one.                                                                                       |
+| GET, PATCH, DELETE | `/skills/{id}`                        | read / write | Read, update, or delete a skill.                                                                                 |
+| POST               | `/skills/reorder`                     | write        | Reorder skills by ID list.                                                                                       |
+| GET                | `/revisions`                          | write        | List revisions, optionally filtered by `entityType` and `entityId`.                                              |
+| POST               | `/revisions/{id}/restore`             | write        | Restore a revision snapshot.                                                                                     |
+| GET                | `/stats/resources?range=24h\|7d\|30d` | read         | Built-in resource and storage stats.                                                                             |
+| GET                | `/stats/storage`                      | read         | SQLite storage breakdown and data volume free space.                                                             |
+| GET                | `/stats/overview?range=24h\|7d\|30d`  | read         | Umami overview (requires Umami API config).                                                                      |
+| GET                | `/stats/pages?range=24h\|7d\|30d`     | read         | Umami top pages and referrers (requires Umami API config).                                                       |
+
+Errors use a consistent envelope:
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "Validation failed",
+    "details": []
+  }
+}
+```
+
+`details` is omitted when absent. Common status codes: `401 unauthorized`, `403 forbidden`, `404 not_found`, `422 validation_error`, `500 internal_error`, `502 umami_unavailable`, `503 umami_not_configured`.
+
+Example:
+
+```bash
+curl -s https://johansen.foo/api/v1/health
+curl -s -H "Authorization: Bearer mst_..." \
+  "https://johansen.foo/api/v1/projects?locale=da"
+
+curl -s -X PATCH https://johansen.foo/api/v1/projects/1 \
+  -H "Authorization: Bearer mst_..." \
+  -H "Content-Type: application/json" \
+  -d '{"translations":{"en":{"description":"Updated description"}}}'
+```
+
+There is also a public unauthenticated profile summary at `GET /me` (supports `?lang=en|da`).
+
+## MCP endpoint
+
+`/api/mcp` serves a stateless Streamable HTTP MCP server authenticated with the same bearer tokens and scopes. Tools cover profile, projects, experience, skills, revisions, built-in resource/storage stats, and Umami stats. `read` tokens can call read tools and stats tools; write tools require a `write` token. Errors return actionable tool results with `isError: true`.
+
+Example opencode remote MCP configuration:
+
+```json
+{
+  "mcp": {
+    "mainsite": {
+      "type": "remote",
+      "url": "https://johansen.foo/api/mcp",
+      "headers": {
+        "Authorization": "Bearer mst_..."
+      }
+    }
+  }
+}
+```
+
+## Stats and analytics
+
+Built-in stats are always available in the admin dashboard and through `/api/v1/stats/resources` and `/api/v1/stats/storage`. The resource sampler records CPU, memory, data volume usage, and network rates every five minutes and keeps 30 days of samples. Paths can be adjusted with `RESOURCE_CGROUP_PATH`, `RESOURCE_DATA_PATH`, and `RESOURCE_NET_PATH`.
+
+Umami analytics is optional:
+
+- Set `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID` to load the Umami script on public pages. The script origin is added to `script-src` and `connect-src` in the runtime CSP.
+- Set `UMAMI_API_URL` and `UMAMI_API_KEY` (plus `UMAMI_WEBSITE_ID`) to enable the admin Umami panel and `/api/v1/stats/overview` and `/api/v1/stats/pages`.
+- For Umami Cloud, `UMAMI_API_URL=https://api.umami.is/v1`; for self-hosted Umami, the instance origin (or an explicit `.../api` base) works.
+
+## Docker Compose and Nginx Proxy Manager
+
+The image is published to `ghcr.io/mojoaar/mainsite` for `linux/amd64` as a standalone Next.js server running as the non-root `node` user, with `/data` as the persistent SQLite volume.
+
+```bash
+cp .env.example .env
+# Fill APP_URL, SESSION_SECRET, and admin bootstrap values in .env.
+docker compose pull
+docker compose up -d
+# Optional first-run seed of the initial profile/projects/experience/skills:
+docker compose exec app npm run seed
+```
+
+Migrations and bootstrap-admin creation run automatically when the container starts. `npm run seed` only inserts content when the profile table is empty, so it is safe to skip or rerun.
+
+`docker-compose.yml` runs service `app` with image `ghcr.io/mojoaar/mainsite:${IMAGE_TAG:-latest}`, loads `.env`, sets `DATABASE_PATH=/data/site.db`, mounts the named volume `site-data` at `/data`, restarts unless stopped, and joins the external proxy network `${PROXY_NETWORK:-npm_default}`. It publishes no host ports.
+
+Nginx Proxy Manager setup:
+
+1. Put NPM and the app on the same Docker network (default name `npm_default`; override with `PROXY_NETWORK` if your NPM network differs).
+2. Create a Proxy Host pointing to hostname `app`, port `3000`, scheme `http`.
+3. Enable **Websockets Support**.
+4. Configure the SSL certificate and enable Force SSL in NPM. SSL/TLS and HSTS stay at NPM; do not publish port 3000 on the host.
+5. Add a www to apex redirect in NPM (for example a Custom Redirect or a separate proxy host).
+
+Health check: the image defines a `HEALTHCHECK` against `/api/v1/health`. You can also check manually:
+
+```bash
+docker compose ps
+docker compose exec app node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>r.json()).then(console.log)"
+```
+
+Compose also reads `${IMAGE_TAG:-latest}` and `${PROXY_NETWORK:-npm_default}` from `.env` or the shell.
+
+Security headers are applied by the app: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and a `Content-Security-Policy` built per request (including the Umami script origin when configured). CSP allows `'unsafe-inline'` for the theme no-flash script, JSON-LD blocks, Next.js hydration inline scripts, and inline style attributes; production does not allow `'unsafe-eval'`.
+
+Local image build without publishing:
+
+```bash
+docker build -t mainsite:local .
+```
+
+## Releases and versioning
+
+`package.json` is the source of truth for the app version; `/api/v1/health`, `/api/mcp` server metadata, and the admin footer show it. The repository follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and SemVer. `CHANGELOG.md` keeps an empty `## [Unreleased]` section at the top.
+
+Release process:
+
+1. Bump the version in `package.json` and `package-lock.json` (for example `npm version 1.1.0 --no-git-tag-version`).
+2. Move `[Unreleased]` entries under a new `## [1.1.0] - YYYY-MM-DD` section in `CHANGELOG.md`.
+3. Verify locally: `node scripts/check-version.mjs v1.1.0` (checks the tag matches `v<package.json version>` and that `CHANGELOG.md` has `## [<version>]`). Running the script without a tag argument only checks the changelog.
+4. Commit, then tag after merging: `git tag v1.1.0 && git push origin v1.1.0`.
+
+`.github/workflows/release.yml` runs on tags `v*` and on pushes to `main`:
+
+- On tags, it verifies the version/changelog, runs tests and build, then publishes `ghcr.io/mojoaar/mainsite` with tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`.
+- On `main`, it runs tests and build, then publishes tags `edge` and `sha-<commit>`.
+
+The first release is `v1.0.0`; create that tag after merging.
+
+## Tests and checks
 
 ```bash
 npm run typecheck
@@ -18,4 +264,14 @@ npm run lint
 npm run format:check
 npm test
 npm run build
+npm run e2e
+node scripts/check-version.mjs v1.0.0
 ```
+
+`npm run e2e` uses Playwright; install browsers once with `npx playwright install chromium`. The Playwright dev server uses port 3100 by default.
+
+## Branding
+
+The app source contains no personal name or domain strings outside `src/seed/`; `src/branding.test.ts` enforces this. The seed content in `src/seed/content.json` is separate demo/personal data and is only inserted by `npm run seed` when the profile table is empty.
+
+To rebrand a deployment, edit Site and Profile settings in the admin UI (or via the REST API / MCP tools): site name, name, handle, translations, social links, and content. For a fresh repository fork, replace seed content and keep personal strings out of `src/` outside `src/seed/`.

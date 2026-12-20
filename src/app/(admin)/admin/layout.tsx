@@ -7,6 +7,7 @@ import {
 } from '../../../auth/sessions';
 import { AdminShell } from '../../../components/admin/AdminShell';
 import { themeInitScript } from '../../../lib/theme-script';
+import { apiVersion } from '../../../lib/version';
 import '../../globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +38,7 @@ export default async function AdminRootLayout({
         >
           {children}
         </AdminShell>
+        <footer className="admin-footer">{`v${apiVersion}`}</footer>
       </body>
     </html>
   );

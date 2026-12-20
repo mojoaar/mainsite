@@ -12,6 +12,9 @@ playwright-report
 test-results
 .env
 .env.*
-!.env.example
 *.tsbuildinfo
 .DS_Store
+**/._*
+.github
+e2e
+playwright.config.ts

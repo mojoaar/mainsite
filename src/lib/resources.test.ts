@@ -273,4 +273,30 @@ describe('resource retention and sampler lifecycle', () => {
       getDb().prepare('SELECT COUNT(*) AS count FROM resource_samples').get(),
     ).toEqual({ count: 2 });
   });
+
+  it('shares sampler state across separately evaluated module instances', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_700_000_000_000);
+
+    startResourceSampler();
+    vi.resetModules();
+    const secondCopy = await import('./resources');
+
+    expect(secondCopy.getResourceSamplerStatus()).toEqual({
+      enabled: true,
+      running: true,
+      lastSuccessTs: 1_700_000_000_000,
+      lastError: null,
+    });
+    expect(
+      getDb().prepare('SELECT COUNT(*) AS count FROM resource_samples').get(),
+    ).toEqual({ count: 1 });
+    expect(secondCopy.startResourceSampler()).toBeNull();
+
+    secondCopy.stopResourceSampler();
+    vi.advanceTimersByTime(FIVE_MINUTES_MS);
+    expect(
+      getDb().prepare('SELECT COUNT(*) AS count FROM resource_samples').get(),
+    ).toEqual({ count: 1 });
+  });
 });

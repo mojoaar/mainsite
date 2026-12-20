@@ -536,6 +536,9 @@ test('skills: create with optional DA label, reorder, and delete', async ({
     .locator('[data-testid="skill-row"]', { hasText: skillName })
     .getByRole('button', { name: `Move ${skillName} up` })
     .click();
+  await expect(page.locator('[data-testid="skill-row"]').nth(29)).toContainText(
+    skillName,
+  );
   await page.goto('/da');
   const skillTexts = (await page.locator('#skills li').allInnerTexts()).map(
     (text) =>
@@ -676,6 +679,22 @@ test('revisions: restore a deleted project reappears on public site and /me', as
     url: restoreProjectUrl,
     description: restoreProjectEn,
   });
+
+  await page.goto('/admin/projects');
+  const restoredRow = page.locator('[data-testid="project-row"]', {
+    hasText: restoreProjectName,
+  });
+  await restoredRow
+    .getByRole('button', { name: `Delete ${restoreProjectName}` })
+    .click();
+  await restoredRow
+    .getByRole('button', { name: `Confirm delete ${restoreProjectName}` })
+    .click();
+  await expect(
+    page.locator('[data-testid="project-row"]', {
+      hasText: restoreProjectName,
+    }),
+  ).toHaveCount(0);
 });
 
 test('revisions: newest-first list, entity filter, invalid filters, and mobile layout', async ({

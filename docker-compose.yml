@@ -1,0 +1,30 @@
+services:
+  app:
+    image: ghcr.io/mojoaar/mainsite:${IMAGE_TAG:-latest}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_PATH: /data/site.db
+    volumes:
+      - site-data:/data
+    restart: unless-stopped
+    networks:
+      - proxy
+    # Healthcheck is inherited from the image. No host ports are published:
+    # Nginx Proxy Manager reaches this service over the proxy network.
+    #
+    # Nginx Proxy Manager setup:
+    # - Proxy host: app, port 3000, scheme http
+    # - Enable Websockets support
+    # - SSL certificate and Force SSL on the proxy host (HSTS/SSL stay at NPM)
+    # - Redirect www to apex with a separate Custom Redirect or proxy host
+    # - Join NPM to the same Docker network as this service (default npm_default)
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-npm_default}
+
+volumes:
+  site-data:

@@ -1559,6 +1559,16 @@ button {
   margin: 0;
 }
 
+.admin-footer {
+  padding-block: 0.75rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
 .admin-icon-button {
   display: inline-flex;
   align-items: center;

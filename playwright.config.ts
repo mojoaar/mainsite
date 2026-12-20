@@ -5,6 +5,7 @@ const APP_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: ['**/._*'],
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

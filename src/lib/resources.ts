@@ -46,11 +46,26 @@ interface NetworkSample {
   nowMs: number;
 }
 
-let samplerTimer: ReturnType<typeof setInterval> | null = null;
-let lastCpuSample: CpuSample | null = null;
-let lastNetworkSample: NetworkSample | null = null;
-let lastSuccessTs: number | null = null;
-let lastError: string | null = null;
+interface SamplerState {
+  timer: ReturnType<typeof setInterval> | null;
+  lastCpuSample: CpuSample | null;
+  lastNetworkSample: NetworkSample | null;
+  lastSuccessTs: number | null;
+  lastError: string | null;
+}
+
+// Standalone builds can evaluate this module once per route bundle; keep the
+// timer and sample state on globalThis so duplicate timers never start.
+const globalSampler = globalThis as typeof globalThis & {
+  __mainsiteResourceSampler?: SamplerState;
+};
+const sampler: SamplerState = (globalSampler.__mainsiteResourceSampler ??= {
+  timer: null,
+  lastCpuSample: null,
+  lastNetworkSample: null,
+  lastSuccessTs: null,
+  lastError: null,
+});
 
 function samplerEnabled(): boolean {
   return process.env.NODE_ENV !== 'test';
@@ -124,8 +139,8 @@ function cpuMeasurement(nowMs: number): number | null {
   }
   if (usage === null) return null;
   const current = { path: root, usage, nowMs };
-  const previous = lastCpuSample;
-  lastCpuSample = current;
+  const previous = sampler.lastCpuSample;
+  sampler.lastCpuSample = current;
   if (
     !previous ||
     previous.path !== root ||
@@ -206,8 +221,8 @@ function networkMeasurement(
   const current = totals
     ? { path, rxBytes: totals.rxBytes, txBytes: totals.txBytes, nowMs }
     : null;
-  const previous = lastNetworkSample;
-  if (current) lastNetworkSample = current;
+  const previous = sampler.lastNetworkSample;
+  if (current) sampler.lastNetworkSample = current;
   if (
     !current ||
     !previous ||
@@ -351,31 +366,31 @@ function saveResourceSample(): void {
   const sample = readResourceSample();
   insertResourceSample(sample);
   pruneResourceSamples(sample.ts);
-  lastSuccessTs = sample.ts;
-  lastError = null;
+  sampler.lastSuccessTs = sample.ts;
+  sampler.lastError = null;
 }
 
 export function stopResourceSampler(): void {
-  if (samplerTimer) clearInterval(samplerTimer);
-  samplerTimer = null;
-  lastCpuSample = null;
-  lastNetworkSample = null;
-  lastSuccessTs = null;
-  lastError = null;
+  if (sampler.timer) clearInterval(sampler.timer);
+  sampler.timer = null;
+  sampler.lastCpuSample = null;
+  sampler.lastNetworkSample = null;
+  sampler.lastSuccessTs = null;
+  sampler.lastError = null;
 }
 
 export function startResourceSampler(): (() => void) | null {
   if (!samplerEnabled()) {
-    if (samplerTimer) stopResourceSampler();
+    if (sampler.timer) stopResourceSampler();
     return null;
   }
-  if (samplerTimer) return null;
+  if (sampler.timer) return null;
   try {
     saveResourceSample();
   } catch {
-    lastError = 'sample_failed';
+    sampler.lastError = 'sample_failed';
   }
-  samplerTimer = setInterval(() => {
+  sampler.timer = setInterval(() => {
     if (!samplerEnabled()) {
       stopResourceSampler();
       return;
@@ -383,22 +398,22 @@ export function startResourceSampler(): (() => void) | null {
     try {
       saveResourceSample();
     } catch {
-      lastError = 'sample_failed';
+      sampler.lastError = 'sample_failed';
     }
   }, FIVE_MINUTES_MS);
   return stopResourceSampler;
 }
 
 export function getResourceSamplerStatus(): ResourceSamplerStatus {
-  if (samplerEnabled() && samplerTimer === null) {
+  if (samplerEnabled() && sampler.timer === null) {
     startResourceSampler();
-  } else if (!samplerEnabled() && samplerTimer) {
+  } else if (!samplerEnabled() && sampler.timer) {
     stopResourceSampler();
   }
   return {
     enabled: samplerEnabled(),
-    running: samplerTimer !== null,
-    lastSuccessTs,
-    lastError,
+    running: sampler.timer !== null,
+    lastSuccessTs: sampler.lastSuccessTs,
+    lastError: sampler.lastError,
   };
 }
