@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Release workflow now creates or updates a GitHub Release from the matching `CHANGELOG.md` section on version tags.
 
+### Changed
+
+- Rebranded the favicon with the Mint Terminal palette (`#0d1014` background, `#5eead4` mark), including a multi-size ICO, SVG source, and 180x180 Apple touch icon.
+
 ## [1.0.1] - 2026-12-20
 
 ### Changed

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Mint Terminal favicon">
+  <rect width="64" height="64" rx="14" fill="#0d1014"/>
+  <circle cx="25" cy="13" r="4.2" fill="#5eead4"/>
+  <path d="M25 23v19c0 7-4 10-11 10" fill="none" stroke="#5eead4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="40" y="41" width="11" height="11" rx="2" fill="#5eead4"/>
+</svg>

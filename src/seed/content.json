@@ -5,7 +5,7 @@
     "handle": "mojoaar",
     "dob": "1980-08-13",
     "avatarPath": "/avatar-2024.png",
-    "faviconPath": "/favicon.ico",
+    "faviconPath": "/favicon-mint.ico",
     "sourceRepoUrl": "https://github.com/mojoaar/mainsite",
     "enabledSections": ["home", "projects", "about", "experience", "skills"],
     "designDirection": "original"
