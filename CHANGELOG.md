@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-20
+
+### Changed
+
+- Docker Compose declares all application environment variables explicitly in `environment`, with fail-fast `APP_URL` and `SESSION_SECRET` interpolation while `.env` remains the substitution source.
+- Updated `.env.example`, README, and `/docs` to document the explicit Compose environment setup.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added
