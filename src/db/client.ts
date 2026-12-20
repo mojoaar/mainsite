@@ -1,0 +1,48 @@
+import Database from 'better-sqlite3';
+import {
+  drizzle,
+  type BetterSQLite3Database,
+} from 'drizzle-orm/better-sqlite3';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { getEnv } from '../lib/env';
+import * as schema from './schema';
+
+export type DrizzleDb = BetterSQLite3Database<typeof schema> & {
+  $client: Database.Database;
+};
+export type Db = DrizzleDb & Omit<Database.Database, 'transaction'>;
+
+let db: Db | null = null;
+
+function createDb(): Db {
+  const { DATABASE_PATH } = getEnv();
+  if (DATABASE_PATH !== ':memory:') {
+    mkdirSync(path.dirname(path.resolve(DATABASE_PATH)), { recursive: true });
+  }
+  const raw = new Database(DATABASE_PATH);
+  raw.pragma('journal_mode = WAL');
+  raw.pragma('foreign_keys = ON');
+  raw.pragma('busy_timeout = 5000');
+  const drizzleDb = drizzle(raw, { schema });
+  return new Proxy(drizzleDb, {
+    get(target, prop, receiver) {
+      if (prop in target) return Reflect.get(target, prop, receiver);
+      const value = Reflect.get(raw, prop, raw);
+      return typeof value === 'function' ? value.bind(raw) : value;
+    },
+  }) as unknown as Db;
+}
+
+export function getDb(): Db {
+  if (!db) db = createDb();
+  return db;
+}
+
+export function closeDb(): void {
+  if (!db) return;
+  if (db.$client.open) db.$client.close();
+  db = null;
+}
+
+export { runMigrations } from './migrate';

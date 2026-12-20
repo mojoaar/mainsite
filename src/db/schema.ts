@@ -1,0 +1,214 @@
+import { sql } from 'drizzle-orm';
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+} from 'drizzle-orm/sqlite-core';
+
+export const profile = sqliteTable('profile', {
+  id: integer('id').primaryKey().default(1),
+  siteName: text('site_name').notNull(),
+  handle: text('handle').notNull(),
+  name: text('name').notNull(),
+  dob: text('dob'),
+  avatarPath: text('avatar_path'),
+  faviconPath: text('favicon_path'),
+  sourceRepoUrl: text('source_repo_url'),
+  enabledSections: text('enabled_sections', { mode: 'json' })
+    .$type<string[]>()
+    .default(['home', 'projects', 'about', 'experience', 'skills']),
+  designDirection: text('design_direction').default('original'),
+  searchConsoleVerification: text('search_console_verification', {
+    mode: 'json',
+  }).$type<Record<string, string> | null>(),
+  updatedAt: text('updated_at'),
+});
+
+export const profileTranslations = sqliteTable(
+  'profile_translations',
+  {
+    profileId: integer('profile_id')
+      .notNull()
+      .references(() => profile.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    tagline: text('tagline'),
+    intro: text('intro'),
+    about: text('about'),
+    bio: text('bio'),
+    metaDescription: text('meta_description'),
+    location: text('location'),
+    footer: text('footer'),
+  },
+  (table) => [primaryKey({ columns: [table.profileId, table.locale] })],
+);
+
+export const socials = sqliteTable('socials', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  platform: text('platform').notNull(),
+  url: text('url').notNull(),
+  sortOrder: integer('sort_order').notNull(),
+});
+
+export const projects = sqliteTable('projects', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  url: text('url'),
+  repoUrl: text('repo_url'),
+  visibility: text('visibility', { enum: ['public', 'private'] })
+    .notNull()
+    .default('public'),
+  sortOrder: integer('sort_order').notNull(),
+  published: integer('published', { mode: 'boolean' })
+    .notNull()
+    .default(sql`1`),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const projectTranslations = sqliteTable(
+  'project_translations',
+  {
+    projectId: integer('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    description: text('description'),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.locale] })],
+);
+
+export const experience = sqliteTable('experience', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  company: text('company').notNull(),
+  startDate: text('start_date').notNull(),
+  endDate: text('end_date'),
+  sortOrder: integer('sort_order').notNull(),
+  published: integer('published', { mode: 'boolean' }).default(sql`1`),
+  createdAt: text('created_at'),
+  updatedAt: text('updated_at'),
+});
+
+export const experienceTranslations = sqliteTable(
+  'experience_translations',
+  {
+    experienceId: integer('experience_id')
+      .notNull()
+      .references(() => experience.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    role: text('role'),
+  },
+  (table) => [primaryKey({ columns: [table.experienceId, table.locale] })],
+);
+
+export const skills = sqliteTable('skills', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull(),
+  published: integer('published', { mode: 'boolean' }).default(sql`1`),
+  createdAt: text('created_at'),
+  updatedAt: text('updated_at'),
+});
+
+export const skillTranslations = sqliteTable(
+  'skill_translations',
+  {
+    skillId: integer('skill_id')
+      .notNull()
+      .references(() => skills.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    label: text('label'),
+  },
+  (table) => [primaryKey({ columns: [table.skillId, table.locale] })],
+);
+
+export const revisions = sqliteTable(
+  'revisions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    entityType: text('entity_type').notNull(),
+    entityId: integer('entity_id').notNull(),
+    snapshot: text('snapshot', { mode: 'json' }).notNull(),
+    actorType: text('actor_type', {
+      enum: ['session', 'token', 'seed'],
+    }).notNull(),
+    actorId: text('actor_id').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_revisions_entity_type_entity_id_created_at').on(
+      table.entityType,
+      table.entityId,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const adminUsers = sqliteTable('admin_users', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  username: text('username').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  totpSecret: text('totp_secret'),
+  totpEnabled: integer('totp_enabled', { mode: 'boolean' }).default(sql`0`),
+  lastTotpStep: integer('last_totp_step'),
+  createdAt: text('created_at'),
+  updatedAt: text('updated_at'),
+});
+
+export const recoveryCodes = sqliteTable('recovery_codes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => adminUsers.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  usedAt: text('used_at'),
+});
+
+export const sessions = sqliteTable('sessions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tokenHash: text('token_hash').notNull().unique(),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => adminUsers.id, { onDelete: 'cascade' }),
+  pending: integer('pending', { mode: 'boolean' })
+    .notNull()
+    .default(sql`0`),
+  createdAt: text('created_at'),
+  lastSeenAt: text('last_seen_at'),
+  expiresAt: text('expires_at').notNull(),
+});
+
+export const apiTokens = sqliteTable('api_tokens', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  prefix: text('prefix').notNull(),
+  scope: text('scope', { enum: ['read', 'write'] }).notNull(),
+  lastUsedAt: text('last_used_at'),
+  revokedAt: text('revoked_at'),
+  createdBy: text('created_by').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+export const resourceSamples = sqliteTable(
+  'resource_samples',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ts: integer('ts').notNull(),
+    cpuPercent: real('cpu_percent'),
+    memoryUsedBytes: integer('memory_used_bytes'),
+    memoryLimitBytes: integer('memory_limit_bytes'),
+    dataUsedBytes: integer('data_used_bytes'),
+    databaseBytes: integer('database_bytes'),
+    walBytes: integer('wal_bytes'),
+    shmBytes: integer('shm_bytes'),
+    otherDataBytes: integer('other_data_bytes'),
+    uptimeSeconds: integer('uptime_seconds'),
+    networkIngressBps: real('network_ingress_bps'),
+    networkEgressBps: real('network_egress_bps'),
+  },
+  (table) => [index('idx_resource_samples_ts').on(table.ts)],
+);

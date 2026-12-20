@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { closeDb, getDb } from './client';
+import { resetTestDb, withTestDb } from './test-db';
+
+afterEach(() => resetTestDb());
+
+describe('database', () => {
+  it('opts into WAL, foreign keys, and applies all tables', async () => {
+    await withTestDb((db) => {
+      expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
+      expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
+      const names = (
+        db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+          .all() as { name: string }[]
+      ).map((r) => r.name);
+      for (const table of [
+        'profile',
+        'profile_translations',
+        'socials',
+        'projects',
+        'project_translations',
+        'experience',
+        'experience_translations',
+        'skills',
+        'skill_translations',
+        'revisions',
+        'admin_users',
+        'recovery_codes',
+        'sessions',
+        'api_tokens',
+        'resource_samples',
+      ]) {
+        expect(names).toContain(table);
+      }
+      const indexes = (
+        db
+          .prepare("SELECT name FROM sqlite_master WHERE type='index'")
+          .all() as { name: string }[]
+      ).map((r) => r.name);
+      expect(indexes).toContain('idx_resource_samples_ts');
+    });
+  });
+  it('enforces unique project slug and foreign keys', async () => {
+    await withTestDb((db) => {
+      db.prepare(
+        "INSERT INTO projects (slug, name, visibility, sort_order, published, created_at, updated_at) VALUES ('a','A','public',0,1,'t','t')",
+      ).run();
+      expect(() =>
+        db
+          .prepare(
+            "INSERT INTO projects (slug, name, visibility, sort_order, published, created_at, updated_at) VALUES ('a','B','public',1,1,'t','t')",
+          )
+          .run(),
+      ).toThrow();
+      expect(() =>
+        db
+          .prepare(
+            "INSERT INTO project_translations (project_id, locale, description) VALUES (999,'en','x')",
+          )
+          .run(),
+      ).toThrow();
+    });
+  });
+});
