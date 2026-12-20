@@ -13,6 +13,10 @@ for (const { path, lang, otherPath, otherLang } of locales) {
     }) => {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-direction',
+        'original',
+      );
       await expect(page.locator('h1')).toHaveCount(1);
       for (const id of ['home', 'projects', 'about', 'experience', 'skills']) {
         await expect(page.locator(`#${id}`)).toBeVisible();

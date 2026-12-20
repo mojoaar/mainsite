@@ -11,9 +11,14 @@ export interface HomeViewProps {
 export type HomeComponent = ComponentType<HomeViewProps>;
 
 const ORIGINAL_DESIGN = {
+  direction: 'original' as const,
   label: 'Original',
   Component: OriginalHome,
-} satisfies { label: string; Component: HomeComponent };
+} satisfies {
+  direction: DesignDirection;
+  label: string;
+  Component: HomeComponent;
+};
 
 export const DESIGNS: Partial<Record<DesignDirection, typeof ORIGINAL_DESIGN>> =
   {

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { isLocale } from '../../../i18n/locales';
+import { designFor } from '../../../lib/design';
 import {
   buildPersonJsonLd,
   buildWebsiteJsonLd,
@@ -53,7 +54,7 @@ export default async function SiteLayout({
           dangerouslySetInnerHTML={{ __html: websiteJsonLd }}
         />
       </head>
-      <body data-direction={profile.designDirection}>
+      <body data-direction={designFor(profile.designDirection).direction}>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>

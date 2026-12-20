@@ -9,5 +9,5 @@ export default createMiddleware({
 
 export const config = {
   matcher:
-    '/((?!api(?:/|$)|admin(?:/|$)|me(?:/|$)|preview(?:/|$)|(?:da/)?opengraph-image(?:/|$)|_next|_vercel|.*\\..*).*)',
+    '/((?!api(?:/|$)|admin(?:/|$)|me(?:/|$)|(?:da/)?opengraph-image(?:/|$)|_next|_vercel|.*\\..*).*)',
 };

@@ -14,11 +14,11 @@
     "en": {
       "tagline": "// enterprise it leader & open-source tinkerer",
       "intro": "Building and running complex infrastructure & cloud environments for 18+ years. Spent the last 5 leading global ops @ JYSK - 15 people, real budgets, and the quiet satisfaction of systems that heal themselves. Automation, architecture, and a few hard-earned lessons hold it all together. Father, husband, open-source tinkerer by night, with the occasional side project that scratches an itch.",
-      "about": "Two decades in IT — from Lance Corporal to global ops leader. I've sat on both sides of every ticket, outage, and migration. What I've learned: good infrastructure is boring by design, automation is cheaper than burnout, and the best IT leaders still remember what it felt like to be on call at 3 AM.\n\nProcess that serves people, not the other way around. Clarity beats chaos every time.",
-      "bio": "Enterprise IT leader with 18 years of experience designing and operating complex systems across hybrid environments. I lead a global team, operate cloud infrastructure, and automate everything I can — Terraform, OpenTofu, Python, Go, PowerShell. Passionate about ITSM/ESM done right and making technology invisible so people can do their best work.",
+      "about": "Two decades in IT - from Lance Corporal to global ops leader. I've sat on both sides of every ticket, outage, and migration. What I've learned: good infrastructure is boring by design, automation is cheaper than burnout, and the best IT leaders still remember what it felt like to be on call at 3 AM.\n\nProcess that serves people, not the other way around. Clarity beats chaos every time.",
+      "bio": "Enterprise IT leader with 18 years of experience designing and operating complex systems across hybrid environments. I lead a global team, operate cloud infrastructure, and automate everything I can - Terraform, OpenTofu, Python, Go, PowerShell. Passionate about ITSM/ESM done right and making technology invisible so people can do their best work.",
       "metaDescription": "Morten Johansen - Building and running complex infrastructure & cloud environments for 18+ years. Global ops leader, open-source tinkerer, and automation enthusiast.",
       "location": "Denmark",
-      "footer": "johansen.foo — query GET /me for JSON — github.com/mojoaar"
+      "footer": "johansen.foo - query GET /me for JSON - github.com/mojoaar"
     },
     "da": {
       "tagline": "// enterprise IT-leder & open source-tænker",
@@ -27,7 +27,7 @@
       "bio": "Enterprise IT-leder med 18 års erfaring med at designe og drive komplekse systemer på tværs af hybride miljøer. Jeg leder et globalt team, driver cloud-infrastruktur og automatiserer alt, hvad jeg kan – Terraform, OpenTofu, Python, Go, PowerShell. Brænder for ITSM/ESM, når det gøres rigtigt, og for at gøre teknologi usynlig, så folk kan gøre deres bedste arbejde.",
       "metaDescription": "Morten Johansen - Bygger og driver kompleks infrastruktur & cloud-miljøer i 18+ år. Global ops-leder, open source-tænker og automation-entusiast.",
       "location": "Danmark",
-      "footer": "johansen.foo — spørg GET /me for JSON — github.com/mojoaar"
+      "footer": "johansen.foo - spørg GET /me for JSON - github.com/mojoaar"
     }
   },
   "socials": [
@@ -71,8 +71,8 @@
       "repoUrl": null,
       "visibility": "public",
       "description": {
-        "en": "Cross-platform desktop AI chat — multi-provider streaming, markdown, file attachments, web fetching, 8 themes, and i18n. Tauri v2 + SvelteKit.",
-        "da": "Platformsuafhængig desktop-AI-chat — streaming fra flere udbydere, markdown, filvedhæftninger, webhentning, 8 temaer og i18n. Tauri v2 + SvelteKit."
+        "en": "Cross-platform desktop AI chat - multi-provider streaming, markdown, file attachments, web fetching, 8 themes, and i18n. Tauri v2 + SvelteKit.",
+        "da": "Platformsuafhængig desktop-AI-chat - streaming fra flere udbydere, markdown, filvedhæftninger, webhentning, 8 temaer og i18n. Tauri v2 + SvelteKit."
       }
     },
     {
@@ -82,8 +82,8 @@
       "repoUrl": null,
       "visibility": "public",
       "description": {
-        "en": "What you look like from the internet's perspective — WAN IP, ISP, location, timezone and more. No server. No tracking. Pure client-side.",
-        "da": "Sådan ser du ud fra internettets perspektiv — WAN-IP, udbyder, placering, tidszone og mere. Ingen server. Ingen sporing. Helt klientside."
+        "en": "What you look like from the internet's perspective - WAN IP, ISP, location, timezone and more. No server. No tracking. Pure client-side.",
+        "da": "Sådan ser du ud fra internettets perspektiv - WAN-IP, udbyder, placering, tidszone og mere. Ingen server. Ingen sporing. Helt klientside."
       }
     },
     {
@@ -104,8 +104,8 @@
       "repoUrl": null,
       "visibility": "public",
       "description": {
-        "en": "IMAP rules engine for iCloud Mail — AND/OR logic, 13 operators, auto-reply, webhooks, dry-run, and MCP server. Go + HTMX.",
-        "da": "IMAP-regelmotor til iCloud Mail — AND/OR-logik, 13 operatorer, auto-svar, webhooks, dry-run og MCP-server. Go + HTMX."
+        "en": "IMAP rules engine for iCloud Mail - AND/OR logic, 13 operators, auto-reply, webhooks, dry-run, and MCP server. Go + HTMX.",
+        "da": "IMAP-regelmotor til iCloud Mail - AND/OR-logik, 13 operatorer, auto-svar, webhooks, dry-run og MCP-server. Go + HTMX."
       }
     },
     {
@@ -115,8 +115,8 @@
       "repoUrl": null,
       "visibility": "public",
       "description": {
-        "en": "Provisioning with a heartbeat — AI-guided conversational interviews that generate project specs, agent guides, implementation plans, and READMEs. Wails desktop GUI.",
-        "da": "Provisionering med en puls — AI-guidede samtaleinterviews, der genererer projektspecifikationer, agentguider, implementeringsplaner og README'er. Wails desktop-GUI."
+        "en": "Provisioning with a heartbeat - AI-guided conversational interviews that generate project specs, agent guides, implementation plans, and READMEs. Wails desktop GUI.",
+        "da": "Provisionering med en puls - AI-guidede samtaleinterviews, der genererer projektspecifikationer, agentguider, implementeringsplaner og README'er. Wails desktop-GUI."
       }
     },
     {
