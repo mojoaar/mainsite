@@ -5,7 +5,6 @@ const APP_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: 'e2e',
-  globalSetup: './e2e/global-setup.ts',
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
@@ -22,7 +21,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run dev -- --port ${PORT}`,
+    command: `node scripts/e2e-prepare.mjs && npm run dev -- --port ${PORT}`,
     url: APP_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
