@@ -47,7 +47,14 @@ import {
   reorderSkills,
   updateSkill,
 } from '../services/skills';
+import {
+  getResourceStats,
+  getStorageStats,
+  statsRangeSchema,
+  type StatsRange,
+} from '../services/stats';
 import type { Locale } from '../services/types';
+import { getUmamiOverview, getUmamiPages } from '../services/umami';
 
 const requiredText = z.string().trim().min(1);
 const nullableText = z.string().nullable();
@@ -244,6 +251,8 @@ const revisionFilterInput = z.strictObject({
 const idInput = z.strictObject({ id: positiveId });
 const idLocaleInput = z.strictObject({ id: positiveId, locale: localeInput });
 const listInput = z.strictObject({ locale: localeInput });
+const statsInput = z.strictObject({ range: statsRangeSchema });
+const emptyInput = z.strictObject({});
 
 function errorResult(message: string): CallToolResult {
   return {
@@ -682,5 +691,51 @@ export function registerTools(
       requireWrite(principal, 'restore_revision');
       return restoreRevision(args.id, actor);
     }),
+  );
+
+  server.registerTool(
+    'get_resource_stats',
+    {
+      description:
+        'Read built-in host/container resource stats. Required: none. Optional range: 24h (default), 7d, or 30d. Returns current sample, sampler status, newest-first history capped at 1000 samples, SQLite storage breakdown, and free data volume bytes. Read scope.',
+      inputSchema: statsInput,
+    },
+    runTool((args: { range?: StatsRange }) =>
+      getResourceStats(args.range ?? '24h'),
+    ),
+  );
+
+  server.registerTool(
+    'get_storage_stats',
+    {
+      description:
+        'Read built-in SQLite storage breakdown and free data volume bytes. Required: none. Returns storage (or null if unavailable) and volumeFreeBytes. Read scope.',
+      inputSchema: emptyInput,
+    },
+    runTool(() => getStorageStats()),
+  );
+
+  server.registerTool(
+    'get_stats_overview',
+    {
+      description:
+        'Read optional Umami analytics overview for a range. Required: none. Optional range: 24h (default), 7d, or 30d. Returns pageviews, visitors, visits, bounces, totaltime, and topPages as [{ label, count }]. Read scope. Returns a tool error when Umami API settings are absent or the upstream is unavailable.',
+      inputSchema: statsInput,
+    },
+    runTool((args: { range?: StatsRange }) =>
+      getUmamiOverview(args.range ?? '24h'),
+    ),
+  );
+
+  server.registerTool(
+    'get_stats_pages',
+    {
+      description:
+        'Read optional Umami top pages and referrers for a range. Required: none. Optional range: 24h (default), 7d, or 30d. Returns topPages and referrers as arrays of { label, count }. Read scope. Returns a tool error when Umami API settings are absent or the upstream is unavailable.',
+      inputSchema: statsInput,
+    },
+    runTool((args: { range?: StatsRange }) =>
+      getUmamiPages(args.range ?? '24h'),
+    ),
   );
 }

@@ -2349,3 +2349,39 @@ button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.admin-umami-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+  margin-top: 0.5rem;
+  min-width: 0;
+}
+
+.admin-umami-list-card {
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.admin-umami-list-card h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.admin-umami-list-card .admin-list {
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .admin-umami-lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

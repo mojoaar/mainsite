@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST, GET, DELETE } from '../app/api/mcp/route';
 import { resetTestDb, withTestDb } from '../db/test-db';
+import { insertResourceSample } from '../lib/resources';
 import content from '../seed/content.json';
 import { listRevisions } from '../services/revision-log';
 import { createApiToken } from '../services/tokens';
@@ -34,6 +35,10 @@ const CONTENT_TOOLS = [
   'reorder_skills',
   'list_revisions',
   'restore_revision',
+  'get_resource_stats',
+  'get_storage_stats',
+  'get_stats_overview',
+  'get_stats_pages',
 ];
 
 interface Tokens {
@@ -190,7 +195,67 @@ function seedProject(slug: string) {
   return project;
 }
 
-afterEach(() => resetTestDb());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  resetTestDb();
+});
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function mockUmamiFetch() {
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL): Promise<Response> => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/stats')) {
+        return jsonResponse({
+          pageviews: 15171,
+          visitors: 4415,
+          visits: 5680,
+          bounces: 3567,
+          totaltime: 809968,
+          comparison: {
+            pageviews: 38675,
+            visitors: 10568,
+            visits: 14595,
+            bounces: 9364,
+            totaltime: 2182387,
+          },
+        });
+      }
+      if (url.pathname.endsWith('/metrics')) {
+        if (url.searchParams.get('type') === 'path') {
+          return jsonResponse([{ t: 'path', x: '/', y: 120 }]);
+        }
+        if (url.searchParams.get('type') === 'referrer') {
+          return jsonResponse([
+            { t: 'referrer', x: 'https://news.example', y: 30 },
+          ]);
+        }
+      }
+      return jsonResponse({ error: 'not found' }, 404);
+    },
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function stubUmamiApi(): void {
+  vi.stubEnv('UMAMI_API_URL', 'https://analytics.example.test');
+  vi.stubEnv('UMAMI_API_KEY', 'test-api-key');
+  vi.stubEnv('UMAMI_WEBSITE_ID', 'site-123');
+}
+
+function stubUmamiAbsent(): void {
+  vi.stubEnv('UMAMI_API_URL', '');
+  vi.stubEnv('UMAMI_API_KEY', '');
+  vi.stubEnv('UMAMI_WEBSITE_ID', '');
+}
 
 describe('MCP /api/mcp', () => {
   it('rejects requests without a bearer token and accepts read-token initialize', async () => {
@@ -655,6 +720,103 @@ describe('MCP /api/mcp', () => {
         id: skillId,
       });
       expect(reusedSkill.structuredContent).toEqual({ ok: true });
+    });
+  });
+
+  it('serves built-in stats tools with read tokens and validates range input', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const now = Date.now();
+      insertResourceSample({
+        ts: now,
+        cpuPercent: 3,
+        memoryUsedBytes: 2048,
+        memoryLimitBytes: 4096,
+        dataUsedBytes: 4096,
+        databaseBytes: 2048,
+        walBytes: 1024,
+        shmBytes: 1024,
+        otherDataBytes: 0,
+        uptimeSeconds: 100,
+        networkIngressBps: 100,
+        networkEgressBps: 50,
+      });
+
+      const resources = await callTool(tokens.readToken, 'get_resource_stats', {
+        range: '24h',
+      });
+      expect(resources.isError).toBe(false);
+      expect(resources.structuredContent.current).toMatchObject({ ts: now });
+      expect(resources.structuredContent.history).toHaveLength(1);
+      expect(resources.structuredContent).toHaveProperty('sampler');
+      expect(resources.structuredContent).toHaveProperty('storage');
+      expect(resources.structuredContent).toHaveProperty('volumeFreeBytes');
+
+      const defaults = await callTool(
+        tokens.readToken,
+        'get_resource_stats',
+        {},
+      );
+      expect(defaults.isError).toBe(false);
+
+      const invalid = await callTool(tokens.readToken, 'get_resource_stats', {
+        range: '1y',
+      });
+      expect(invalid.isError).toBe(true);
+      expect(invalid.text).toMatch(/validation/i);
+
+      const storage = await callTool(tokens.readToken, 'get_storage_stats', {});
+      expect(storage.isError).toBe(false);
+      expect(storage.structuredContent.storage).not.toBeNull();
+      expect(
+        storage.structuredContent.volumeFreeBytes === null ||
+          Number(storage.structuredContent.volumeFreeBytes) >= 0,
+      ).toBe(true);
+    });
+  });
+
+  it('returns Umami tool errors when unconfigured and normalized data when configured', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      stubUmamiAbsent();
+
+      const overviewAbsent = await callTool(
+        tokens.readToken,
+        'get_stats_overview',
+        {},
+      );
+      expect(overviewAbsent.isError).toBe(true);
+      expect(overviewAbsent.text).toMatch(/Umami is not configured/i);
+
+      const pagesAbsent = await callTool(tokens.readToken, 'get_stats_pages', {
+        range: '7d',
+      });
+      expect(pagesAbsent.isError).toBe(true);
+      expect(pagesAbsent.text).toMatch(/Umami is not configured/i);
+
+      stubUmamiApi();
+      const fetchMock = mockUmamiFetch();
+
+      const overview = await callTool(tokens.readToken, 'get_stats_overview', {
+        range: '7d',
+      });
+      expect(overview.isError).toBe(false);
+      expect(overview.structuredContent).toEqual({
+        pageviews: 15171,
+        visitors: 4415,
+        visits: 5680,
+        bounces: 3567,
+        totaltime: 809968,
+        topPages: [{ label: '/', count: 120 }],
+      });
+
+      const pages = await callTool(tokens.readToken, 'get_stats_pages', {});
+      expect(pages.isError).toBe(false);
+      expect(pages.structuredContent).toEqual({
+        topPages: [{ label: '/', count: 120 }],
+        referrers: [{ label: 'https://news.example', count: 30 }],
+      });
+      expect(fetchMock).toHaveBeenCalled();
     });
   });
 

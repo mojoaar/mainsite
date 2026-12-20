@@ -3,6 +3,7 @@ import { requireAdminOrRedirect } from '../../../auth/require-admin';
 import ResourceCards from '../../../components/admin/stats/ResourceCards';
 import ResourceCharts from '../../../components/admin/stats/ResourceCharts';
 import StoragePanel from '../../../components/admin/stats/StoragePanel';
+import UmamiPanel from '../../../components/admin/stats/UmamiPanel';
 import { listRevisions } from '../../../services/revision-log';
 import {
   containerTimezone,
@@ -50,6 +51,7 @@ export default async function AdminDashboardPage({
         range={range}
         timezone={timezone}
       />
+      <UmamiPanel range={range} />
 
       <section
         className="admin-card"

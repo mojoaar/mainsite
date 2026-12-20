@@ -21,3 +21,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Versioned REST API v1 for health, profile, projects, experience, skills, and revisions with bearer-token auth, scope enforcement, and consistent error envelopes.
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` with bearer-token auth, scope-gated content and revision tools, structured JSON results, and actionable tool errors.
 - Built-in resource sampler (host/container CPU, memory, `/data` usage, network rates), SQLite dbstat storage breakdown, and admin dashboard stats sections with resource trend charts.
+- REST and MCP stats endpoints, optional Umami analytics script and admin panel, and a verified Umami API adapter.
