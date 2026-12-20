@@ -31,8 +31,17 @@ export function jsonError(
   return jsonResponse({ error }, { status });
 }
 
+const PUBLIC_5XX_CODES = new Set(['umami_not_configured', 'umami_unavailable']);
+
+function isPassThroughAppError(error: unknown): error is AppError {
+  return (
+    error instanceof AppError &&
+    (error.status < 500 || PUBLIC_5XX_CODES.has(error.code))
+  );
+}
+
 function toErrorResponse(error: unknown): Response {
-  if (error instanceof AppError) {
+  if (isPassThroughAppError(error)) {
     return jsonError(error.status, error.code, error.message, error.details);
   }
   if (error instanceof ZodError) {
@@ -55,7 +64,7 @@ export async function route(
     return await handler();
   } catch (error) {
     const response = toErrorResponse(error);
-    if (!(error instanceof AppError) && !(error instanceof ZodError)) {
+    if (!isPassThroughAppError(error) && !(error instanceof ZodError)) {
       console.error(
         JSON.stringify({
           category: 'internal_error',

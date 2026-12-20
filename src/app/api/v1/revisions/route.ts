@@ -25,7 +25,7 @@ function parseSnapshot(snapshot: string): unknown {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  return withApiAuth(request, 'read', () => {
+  return withApiAuth(request, 'write', () => {
     const searchParams = new URL(request.url).searchParams;
     const raw: Record<string, string> = {};
     const entityType = searchParams.get('entityType');

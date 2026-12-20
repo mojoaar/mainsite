@@ -3,6 +3,7 @@ import packageJson from '../../../../package.json';
 import { ADMIN_SESSION_COOKIE, createSession } from '../../../auth/sessions';
 import { adminUsers } from '../../../db/schema';
 import { resetTestDb, withTestDb } from '../../../db/test-db';
+import { AppError } from '../../../lib/errors';
 import { withApiAuth } from '../../../lib/http';
 import content from '../../../seed/content.json';
 import { listRevisions, recordRevision } from '../../../services/revision-log';
@@ -235,6 +236,66 @@ describe('API v1 health and auth', () => {
           status: 500,
           durationMs: expect.any(Number),
         });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  it('maps non-allowlisted 5xx AppErrors to generic 500 with safe logging and passes allowlisted 5xx codes through', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const serverError = await withApiAuth(
+          makeRequest('GET', '/api/v1/profile', { token: tokens.readToken }),
+          'read',
+          () => {
+            throw new AppError(
+              'profile_missing',
+              500,
+              'Profile is not initialized',
+            );
+          },
+        );
+        expect(serverError.status).toBe(500);
+        expect(await serverError.json()).toEqual({
+          error: {
+            code: 'internal_error',
+            message: 'Internal server error',
+          },
+        });
+        expect(spy).toHaveBeenCalledTimes(1);
+        const logged = String(spy.mock.calls[0][0]);
+        expect(logged).not.toContain('profile_missing');
+        expect(logged).not.toContain('Profile is not initialized');
+        expect(JSON.parse(logged)).toEqual({
+          category: 'internal_error',
+          route: '/api/v1/profile',
+          status: 500,
+          durationMs: expect.any(Number),
+        });
+
+        spy.mockClear();
+        const allowlisted = await withApiAuth(
+          makeRequest('GET', '/api/v1/profile', { token: tokens.readToken }),
+          'read',
+          () => {
+            throw new AppError(
+              'umami_not_configured',
+              503,
+              'Umami not configured',
+            );
+          },
+        );
+        expect(allowlisted.status).toBe(503);
+        expect(await allowlisted.json()).toEqual({
+          error: {
+            code: 'umami_not_configured',
+            message: 'Umami not configured',
+          },
+        });
+        expect(spy).not.toHaveBeenCalled();
       } finally {
         spy.mockRestore();
       }
@@ -590,7 +651,7 @@ describe('API v1 projects', () => {
         makeRequest(
           'GET',
           `/api/v1/revisions?entityType=project&entityId=${created.id}`,
-          { token: tokens.readToken },
+          { token: tokens.writeToken },
         ),
       );
       expect(revsRes.status).toBe(200);
@@ -801,7 +862,7 @@ describe('API v1 experience', () => {
           makeRequest(
             'GET',
             `/api/v1/revisions?entityType=experience&entityId=${created.id}`,
-            { token: tokens.readToken },
+            { token: tokens.writeToken },
           ),
         )
       ).json();
@@ -981,7 +1042,7 @@ describe('API v1 skills', () => {
           makeRequest(
             'GET',
             `/api/v1/revisions?entityType=skill&entityId=${created.id}`,
-            { token: tokens.readToken },
+            { token: tokens.writeToken },
           ),
         )
       ).json();
@@ -1033,6 +1094,33 @@ describe('API v1 skills', () => {
 });
 
 describe('API v1 revisions', () => {
+  it('requires write scope for listing revisions', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const unauthenticated = await revisionsGet(
+        makeRequest('GET', '/api/v1/revisions'),
+      );
+      expect(unauthenticated.status).toBe(401);
+      expect((await unauthenticated.json()).error.code).toBe('unauthorized');
+
+      const readRes = await revisionsGet(
+        makeRequest('GET', '/api/v1/revisions', { token: tokens.readToken }),
+      );
+      expect(readRes.status).toBe(403);
+      const readBody = await readRes.json();
+      expect(Object.keys(readBody)).toEqual(['error']);
+      expect(Object.keys(readBody.error)).toEqual(['code', 'message']);
+      expect(readBody.error.code).toBe('forbidden');
+
+      const writeRes = await revisionsGet(
+        makeRequest('GET', '/api/v1/revisions', { token: tokens.writeToken }),
+      );
+      expect(writeRes.status).toBe(200);
+      expect(Array.isArray(await writeRes.json())).toBe(true);
+    });
+  });
+
   it('filters newest-first with parsed snapshots and rejects invalid filters', async () => {
     await withTestDb(async () => {
       const tokens = await seedTokens();
@@ -1067,7 +1155,7 @@ describe('API v1 revisions', () => {
         makeRequest(
           'GET',
           `/api/v1/revisions?entityType=project&entityId=${created.id}`,
-          { token: tokens.readToken },
+          { token: tokens.writeToken },
         ),
       );
       expect(filteredRes.status).toBe(200);
@@ -1086,7 +1174,7 @@ describe('API v1 revisions', () => {
       }
 
       const allRes = await revisionsGet(
-        makeRequest('GET', '/api/v1/revisions', { token: tokens.readToken }),
+        makeRequest('GET', '/api/v1/revisions', { token: tokens.writeToken }),
       );
       expect(allRes.status).toBe(200);
       const all = await allRes.json();
@@ -1113,7 +1201,7 @@ describe('API v1 revisions', () => {
       ]) {
         const res = await revisionsGet(
           makeRequest('GET', `/api/v1/revisions?${query}`, {
-            token: tokens.readToken,
+            token: tokens.writeToken,
           }),
         );
         expect(res.status).toBe(422);
