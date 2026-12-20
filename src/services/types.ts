@@ -1,0 +1,86 @@
+export type Locale = 'en' | 'da';
+export type Actor = { type: 'session' | 'token' | 'seed'; id: string };
+export type Visibility = 'public' | 'private';
+export type TokenScope = 'read' | 'write';
+export type Range = '24h' | '7d' | '30d';
+export type DesignDirection = 'original' | 'editorial' | 'console';
+
+export interface LocalizedField {
+  en: string | null;
+  da: string | null;
+}
+
+export interface SocialLink {
+  platform: string;
+  url: string;
+  sortOrder: number;
+}
+
+export interface ProfileTranslation {
+  tagline: string | null;
+  intro: string | null;
+  about: string | null;
+  bio: string | null;
+  metaDescription: string | null;
+  location: string | null;
+  footer: string | null;
+}
+
+export interface AdminProfile {
+  siteName: string;
+  name: string;
+  handle: string;
+  dob: string | null;
+  avatarPath: string | null;
+  faviconPath: string | null;
+  sourceRepoUrl: string | null;
+  enabledSections: string[];
+  designDirection: DesignDirection;
+  searchConsoleVerification: Record<string, string> | null;
+  socials: SocialLink[];
+  translations: Record<Locale, ProfileTranslation>;
+  updatedAt: string;
+}
+
+export interface PublicProfile {
+  siteName: string;
+  name: string;
+  handle: string;
+  dob: string | null;
+  avatarPath: string | null;
+  faviconPath: string | null;
+  sourceRepoUrl: string | null;
+  enabledSections: string[];
+  designDirection: DesignDirection;
+  metaDescription: string;
+  tagline: string;
+  intro: string;
+  about: string;
+  bio: string;
+  location: string;
+  footer: string;
+  socials: { platform: string; url: string }[];
+}
+
+export type ProfilePatch = Partial<
+  Omit<AdminProfile, 'translations' | 'updatedAt' | 'socials'>
+> & {
+  socials?: { platform: string; url: string }[];
+  translations?: Partial<
+    Record<
+      Locale,
+      Partial<
+        Record<
+          | 'tagline'
+          | 'intro'
+          | 'about'
+          | 'bio'
+          | 'metaDescription'
+          | 'location'
+          | 'footer',
+          string | null
+        >
+      >
+    >
+  >;
+};
