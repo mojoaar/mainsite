@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Initial project scaffold with Next.js App Router, TypeScript, Tailwind CSS, Vitest, Playwright, and CI baseline.
+- Seed script with current site content in English and Danish, plus branding guard tests.
