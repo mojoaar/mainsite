@@ -953,7 +953,10 @@ docker compose exec app npm run seed`}</code>
             check on tags. Tags publish version tags <code>X.Y.Z</code>,{' '}
             <code>X.Y</code>, <code>latest</code>, and a commit sha tag for
             linux/amd64 to GHCR; main publishes <code>edge</code> and a commit
-            sha tag. Only the publish job has package write permission.
+            sha tag. On tags, a separate job creates or updates the GitHub
+            Release using the matching <code>CHANGELOG.md</code> section. The
+            publish job has package write permission and the release job has
+            contents write permission.
           </p>
         </section>
 
@@ -1022,7 +1025,9 @@ npm run e2e`}</code>
             Keep a Changelog in <code>CHANGELOG.md</code>. Before tagging, bump
             the version, move changelog entries under the new heading, and
             verify with <code>node scripts/check-version.mjs vX.Y.Z</code>. Tag{' '}
-            <code>vX.Y.Z</code> must match the package version.
+            <code>vX.Y.Z</code> must match the package version. The release
+            workflow publishes a GitHub Release whose notes come from that
+            changelog section.
           </p>
         </section>
       </article>

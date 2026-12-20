@@ -261,9 +261,9 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull
 
 `.github/workflows/release.yml` runs on tags `v*` and on pushes to `main`:
 
-- On tags, it checks the version/changelog, runs typecheck, lint, format check, tests, build, and Playwright e2e, then publishes `ghcr.io/mojoaar/mainsite` with tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`.
+- On tags, it checks the version/changelog, runs typecheck, lint, format check, tests, build, and Playwright e2e, publishes `ghcr.io/mojoaar/mainsite` with tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`, then creates or updates the GitHub Release with notes from the matching `CHANGELOG.md` section.
 - On `main`, it runs the same verification suite, then publishes tags `edge` and `sha-<commit>`.
-- The publish job has `packages: write`; verify jobs only have `contents: read`.
+- The publish job has `packages: write`; the release job has `contents: write` to create GitHub Releases; other jobs only have `contents: read`.
 
 The first release is `v1.0.0`; create that tag after committing and pushing the release commit.
 

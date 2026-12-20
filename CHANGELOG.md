@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Release workflow now creates or updates a GitHub Release from the matching `CHANGELOG.md` section on version tags.
+
 ## [1.0.1] - 2026-12-20
 
 ### Changed
