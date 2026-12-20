@@ -1,0 +1,42 @@
+import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import type { ReactNode } from 'react';
+import {
+  ADMIN_SESSION_COOKIE,
+  verifySessionToken,
+} from '../../../auth/sessions';
+import { AdminShell } from '../../../components/admin/AdminShell';
+import { themeInitScript } from '../../../lib/theme-script';
+import '../../globals.css';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: { default: 'Admin', template: '%s - Admin' },
+  robots: { index: false, follow: false },
+};
+
+export default async function AdminRootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+  const session = verifySessionToken(token);
+  const fullSession = session && !session.pending ? session : null;
+
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="admin-body">
+        {fullSession ? (
+          <AdminShell username={fullSession.username}>{children}</AdminShell>
+        ) : (
+          children
+        )}
+      </body>
+    </html>
+  );
+}

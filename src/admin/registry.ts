@@ -1,0 +1,23 @@
+export interface AdminNavEntry {
+  type: string;
+  label: string;
+  href: string;
+}
+
+export const contentRegistryEntries: AdminNavEntry[] = [
+  { type: 'project', label: 'Projects', href: '/admin/projects' },
+  { type: 'experience', label: 'Experience', href: '/admin/experience' },
+  { type: 'skill', label: 'Skills', href: '/admin/skills' },
+];
+
+export const fixedNavEntries: AdminNavEntry[] = [
+  { type: 'dashboard', label: 'Dashboard', href: '/admin' },
+  { type: 'tokens', label: 'API Tokens', href: '/admin/tokens' },
+  { type: 'account', label: 'Account', href: '/admin/account' },
+];
+
+export const registryEntries: AdminNavEntry[] = [
+  fixedNavEntries[0],
+  ...contentRegistryEntries,
+  ...fixedNavEntries.slice(1),
+];

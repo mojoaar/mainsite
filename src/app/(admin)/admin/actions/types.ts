@@ -1,0 +1,29 @@
+import type { TokenSummary } from '../../../../services/tokens';
+
+export interface AuthFormState {
+  error?: string;
+  stage?: 'totp';
+}
+
+export interface EnrollmentFormState {
+  error?: string;
+  recoveryCodes?: string[];
+}
+
+export interface ReenrollStartState {
+  error?: string;
+  secret?: string;
+  uri?: string;
+  qrDataUrl?: string;
+}
+
+export interface RecoveryCodesState {
+  error?: string;
+  recoveryCodes?: string[];
+}
+
+export interface TokenFormState {
+  error?: string;
+  token?: string;
+  record?: TokenSummary;
+}
