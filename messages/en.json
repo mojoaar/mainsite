@@ -30,6 +30,7 @@
   "projects": {
     "title": "Projects",
     "private": "Private",
+    "public": "Public",
     "view": "View project",
     "repo": "Repository"
   },
@@ -46,5 +47,23 @@
   "footer": {
     "me": "GET /me",
     "github": "GitHub"
+  },
+  "themes": {
+    "original": {
+      "windowLabel": "Terminal",
+      "aboutLabel": "Profile",
+      "bioLabel": "Summary"
+    },
+    "editorial": {
+      "issue": "Portfolio",
+      "profileLabel": "Profile",
+      "bioLabel": "In short"
+    },
+    "console": {
+      "status": "Systems nominal",
+      "overview": "Overview",
+      "network": "Network",
+      "bioLabel": "Summary"
+    }
   }
 }

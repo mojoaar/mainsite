@@ -30,6 +30,7 @@
   "projects": {
     "title": "Projekter",
     "private": "Privat",
+    "public": "Offentlig",
     "view": "Se projekt",
     "repo": "Kildekode"
   },
@@ -46,5 +47,23 @@
   "footer": {
     "me": "GET /me",
     "github": "GitHub"
+  },
+  "themes": {
+    "original": {
+      "windowLabel": "Terminal",
+      "aboutLabel": "Profil",
+      "bioLabel": "Kort fortalt"
+    },
+    "editorial": {
+      "issue": "Portefølje",
+      "profileLabel": "Profil",
+      "bioLabel": "Kort fortalt"
+    },
+    "console": {
+      "status": "Alle systemer kører",
+      "overview": "Overblik",
+      "network": "Netværk",
+      "bioLabel": "Kort fortalt"
+    }
   }
 }

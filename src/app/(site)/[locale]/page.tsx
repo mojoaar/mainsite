@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import { OriginalHome } from '../../../components/public/OriginalHome';
 import { isLocale } from '../../../i18n/locales';
+import { DESIGNS } from '../../../lib/design';
 import { getHomeContent } from '../../../services/home';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +13,8 @@ export default async function HomePage({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const content = getHomeContent(locale);
+  const design = DESIGNS[content.profile.designDirection] ?? DESIGNS.original;
+  const Component = design.Component;
 
-  return <OriginalHome content={content} locale={locale} />;
+  return <Component content={content} locale={locale} />;
 }
