@@ -1,0 +1,134 @@
+import type { Metadata } from 'next';
+import { localePath } from '../i18n/locales';
+import { getEnv } from './env';
+import { getAdminProfile, getPublicProfile } from '../services/profile';
+import { listSkills } from '../services/skills';
+import type { Locale, PublicProfile, SkillView } from '../services/types';
+
+function siteBaseUrl(): string {
+  return getEnv().APP_URL.replace(/\/+$/, '');
+}
+
+function absoluteAssetUrl(path: string | null): string | undefined {
+  if (!path) return undefined;
+  return new URL(path, `${siteBaseUrl()}/`).toString();
+}
+
+export function canonicalUrl(locale: Locale, path = ''): string {
+  return `${siteBaseUrl()}${localePath(locale, path)}`;
+}
+
+export function localeAlternates(
+  path = '',
+): Record<'en' | 'da' | 'x-default', string> {
+  return {
+    en: canonicalUrl('en', path),
+    da: canonicalUrl('da', path),
+    'x-default': canonicalUrl('en', path),
+  };
+}
+
+export function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+export function buildPersonJsonLd(
+  profile: PublicProfile,
+  locale: Locale,
+  skills: Pick<SkillView, 'name'>[] = listSkills({ locale }),
+) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: profile.name,
+    url: canonicalUrl(locale),
+    image: absoluteAssetUrl(profile.avatarPath),
+    jobTitle: profile.tagline,
+    sameAs: profile.socials.map((social) => social.url),
+    knowsAbout: skills.map((skill) => skill.name),
+  };
+}
+
+export function buildWebsiteJsonLd(profile: PublicProfile, locale: Locale) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: profile.siteName,
+    url: canonicalUrl(locale),
+    inLanguage: locale,
+    description: profile.metaDescription,
+    publisher: {
+      '@type': 'Person',
+      name: profile.name,
+      url: canonicalUrl(locale),
+    },
+  };
+}
+
+function verificationMetadata(
+  values: Record<string, string> | null,
+): Metadata['verification'] {
+  if (!values || Object.keys(values).length === 0) return undefined;
+  const result: NonNullable<Metadata['verification']> = {};
+  const other: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    // Map friendly provider keys to the meta names Google and Bing expect.
+    if (key === 'google' || key === 'google-site-verification') {
+      result.google = value;
+    } else if (key === 'bing' || key === 'msvalidate.01') {
+      other['msvalidate.01'] = value;
+    } else {
+      other[key] = value;
+    }
+  }
+  if (Object.keys(other).length > 0) result.other = other;
+  return result;
+}
+
+export function metadataForLocale(locale: Locale): Metadata {
+  const profile = getPublicProfile(locale);
+  const admin = getAdminProfile();
+  const siteTitle = `${profile.name} — ${profile.siteName}`;
+  const ogImage = localePath(locale, '/opengraph-image');
+  const verification = verificationMetadata(admin.searchConsoleVerification);
+
+  return {
+    metadataBase: new URL(`${siteBaseUrl()}/`),
+    title: {
+      default: siteTitle,
+      template: `%s | ${profile.siteName}`,
+    },
+    description: profile.metaDescription,
+    applicationName: profile.siteName,
+    alternates: {
+      canonical: canonicalUrl(locale, '/'),
+      languages: localeAlternates('/'),
+    },
+    openGraph: {
+      type: 'website',
+      locale: locale === 'da' ? 'da_DK' : 'en_US',
+      siteName: profile.siteName,
+      title: siteTitle,
+      description: profile.metaDescription,
+      url: canonicalUrl(locale, '/'),
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: siteTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: siteTitle,
+      description: profile.metaDescription,
+      images: [ogImage],
+    },
+    icons: profile.faviconPath
+      ? { icon: profile.faviconPath, apple: profile.faviconPath }
+      : undefined,
+    verification,
+  };
+}

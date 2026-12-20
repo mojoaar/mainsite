@@ -3,8 +3,15 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { isLocale } from '../../../i18n/locales';
+import {
+  buildPersonJsonLd,
+  buildWebsiteJsonLd,
+  metadataForLocale,
+  serializeJsonLd,
+} from '../../../lib/seo';
 import { themeInitScript } from '../../../lib/theme-script';
 import { getPublicProfile } from '../../../services/profile';
+import { listSkills } from '../../../services/skills';
 import '../../globals.css';
 
 export async function generateMetadata({
@@ -14,12 +21,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  const profile = getPublicProfile(locale);
-  return {
-    title: profile.siteName,
-    description: profile.metaDescription,
-    icons: profile.faviconPath ? { icon: profile.faviconPath } : undefined,
-  };
+  return metadataForLocale(locale);
 }
 
 export default async function SiteLayout({
@@ -32,11 +34,24 @@ export default async function SiteLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const profile = getPublicProfile(locale);
+  const skills = listSkills({ locale });
+  const personJsonLd = serializeJsonLd(
+    buildPersonJsonLd(profile, locale, skills),
+  );
+  const websiteJsonLd = serializeJsonLd(buildWebsiteJsonLd(profile, locale));
 
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: personJsonLd }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: websiteJsonLd }}
+        />
       </head>
       <body data-direction={profile.designDirection}>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
