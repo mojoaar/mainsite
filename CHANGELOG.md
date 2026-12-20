@@ -14,3 +14,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Localized public site (English/Danish), light/dark theme toggle, `/me` JSON endpoint, and responsive Playwright e2e coverage.
 - Localized SEO metadata, Person/WebSite JSON-LD, dynamic Open Graph image, sitemap, and robots rules.
 - Polished "original" visual direction applied as the public home (fallback to Original for any stored design value); preview routes and experimental themes removed.
+- Admin auth core: argon2id passwords, TOTP MFA with replay protection, single-use recovery codes, hashed sliding sessions, rate limits, CSRF origin checks, and an `admin:reset` recovery script.
