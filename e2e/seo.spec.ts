@@ -9,10 +9,14 @@ test.describe('SEO', () => {
   for (const { path, lang, localePath } of locales) {
     test(`${path} exposes canonical, hreflang, description, and JSON-LD`, async ({
       page,
+      request,
     }) => {
       const baseURL = test.info().project.use.baseURL as string;
       const base = baseURL.replace(/\/+$/, '');
       const canonical = `${base}${localePath === '/' ? '/' : localePath}`;
+      const expectedImage = `${base}${
+        localePath === '/' ? '/opengraph-image' : '/da/opengraph-image'
+      }`;
       const normalize = (url: string | null) => url?.replace(/\/+$/, '');
 
       await page.goto(path);
@@ -36,6 +40,24 @@ test.describe('SEO', () => {
         .locator('meta[name="description"]')
         .getAttribute('content');
       expect(description?.trim()).toBeTruthy();
+
+      const ogImage = await page
+        .locator('meta[property="og:image"]')
+        .getAttribute('content');
+      const twitterImage = await page
+        .locator('meta[name="twitter:image"]')
+        .getAttribute('content');
+      expect(ogImage).toBe(expectedImage);
+      expect(twitterImage).toBe(expectedImage);
+      await expect(
+        page.locator('meta[property="og:image:alt"]'),
+      ).toHaveAttribute('content', await page.title());
+      for (const imageUrl of [ogImage, twitterImage]) {
+        const res = await request.get(imageUrl as string);
+        expect(res.status()).toBe(200);
+        expect(res.headers()['content-type']).toContain('image/png');
+        expect((await res.body()).byteLength).toBeGreaterThan(1000);
+      }
 
       const scripts = await page
         .locator('script[type="application/ld+json"]')

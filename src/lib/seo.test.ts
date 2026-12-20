@@ -115,7 +115,20 @@ describe('SEO helpers', () => {
         locale: 'da_DK',
         url: 'https://johansen.foo/da',
       });
-      expect(metadata.twitter).toMatchObject({ card: 'summary_large_image' });
+      expect(metadata.openGraph).toMatchObject({
+        images: [
+          {
+            url: '/da/opengraph-image',
+            width: 1200,
+            height: 630,
+            alt: expect.any(String),
+          },
+        ],
+      });
+      expect(metadata.twitter).toMatchObject({
+        card: 'summary_large_image',
+        images: ['/da/opengraph-image'],
+      });
       expect(metadata.icons).toBeTruthy();
     });
   });
