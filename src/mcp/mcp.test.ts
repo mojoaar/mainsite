@@ -310,12 +310,12 @@ describe('MCP /api/mcp', () => {
     await withTestDb(async (db) => {
       const tokens = await seedTokens();
       db.prepare(
-        "UPDATE projects SET published = 0 WHERE slug = 'kanzo'",
+        "UPDATE projects SET published = 0 WHERE slug = 'pillar'",
       ).run();
-      const kanzo = db
-        .prepare("SELECT id FROM projects WHERE slug = 'kanzo'")
+      const pillar = db
+        .prepare("SELECT id FROM projects WHERE slug = 'pillar'")
         .get() as { id: number };
-      const kanzoSeed = seedProject('kanzo');
+      const pillarSeed = seedProject('pillar');
 
       const readResult = await callTool(tokens.readToken, 'list_projects', {});
       expect(readResult.isError).toBe(false);
@@ -324,7 +324,7 @@ describe('MCP /api/mcp', () => {
         translations?: unknown;
       }[];
       expect(readProjects).toHaveLength(8);
-      expect(readProjects.some((project) => project.slug === 'kanzo')).toBe(
+      expect(readProjects.some((project) => project.slug === 'pillar')).toBe(
         false,
       );
       expect(readProjects[0].translations).toBeUndefined();
@@ -346,26 +346,26 @@ describe('MCP /api/mcp', () => {
         translations: unknown;
       }[];
       expect(writeProjects).toHaveLength(9);
-      const kanzoAdmin = writeProjects.find(
-        (project) => project.slug === 'kanzo',
+      const pillarAdmin = writeProjects.find(
+        (project) => project.slug === 'pillar',
       );
-      expect(kanzoAdmin?.published).toBe(false);
-      expect(kanzoAdmin?.translations).toEqual({
-        en: kanzoSeed.description.en,
-        da: kanzoSeed.description.da,
+      expect(pillarAdmin?.published).toBe(false);
+      expect(pillarAdmin?.translations).toEqual({
+        en: pillarSeed.description.en,
+        da: pillarSeed.description.da,
       });
 
       const draftRead = await callTool(tokens.readToken, 'get_project', {
-        id: kanzo.id,
+        id: pillar.id,
       });
       expect(draftRead.isError).toBe(true);
       expect(draftRead.text).toMatch(/not found/i);
 
       const draftWrite = await callTool(tokens.writeToken, 'get_project', {
-        id: kanzo.id,
+        id: pillar.id,
       });
       expect(draftWrite.isError).toBe(false);
-      expect(draftWrite.structuredContent.id).toBe(kanzo.id);
+      expect(draftWrite.structuredContent.id).toBe(pillar.id);
     });
   });
 
@@ -662,12 +662,15 @@ describe('MCP /api/mcp', () => {
           endDate: null,
           published: false,
           translations: {
-            en: { role: 'MCP Engineer' },
-            da: { role: 'MCP Ingenioer' },
+            en: { role: 'MCP Engineer', description: 'MCP builds things' },
+            da: { role: 'MCP Ingenioer', description: 'MCP bygger ting' },
           },
         },
       );
       expect(createdExperience.isError).toBe(false);
+      expect(createdExperience.structuredContent.description).toBe(
+        'MCP builds things',
+      );
       const experienceId = createdExperience.structuredContent.id as number;
 
       const readExperience = await callTool(
@@ -696,7 +699,9 @@ describe('MCP /api/mcp', () => {
         'update_experience',
         {
           id: experienceId,
-          translations: { en: { role: 'MCP Engineer v2' } },
+          translations: {
+            en: { role: 'MCP Engineer v2', description: 'MCP builds v2' },
+          },
         },
       );
       expect(updatedExperience.isError).toBe(false);
@@ -704,6 +709,9 @@ describe('MCP /api/mcp', () => {
         en: 'MCP Engineer v2',
         da: 'MCP Ingenioer',
       });
+      expect(updatedExperience.structuredContent.description).toBe(
+        'MCP builds v2',
+      );
 
       const reversedExperienceIds = writeExperienceItems
         .map((item) => item.id)

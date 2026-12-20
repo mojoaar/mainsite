@@ -100,6 +100,7 @@ export const experienceTranslations = sqliteTable(
       .references(() => experience.id, { onDelete: 'cascade' }),
     locale: text('locale').notNull(),
     role: text('role'),
+    description: text('description'),
   },
   (table) => [primaryKey({ columns: [table.experienceId, table.locale] })],
 );
@@ -192,6 +193,12 @@ export const apiTokens = sqliteTable('api_tokens', {
   revokedAt: text('revoked_at'),
   createdBy: text('created_by').notNull(),
   createdAt: text('created_at').notNull(),
+});
+
+export const githubCache = sqliteTable('github_cache', {
+  cacheKey: text('cache_key').primaryKey(),
+  payload: text('payload').notNull(),
+  fetchedAt: text('fetched_at').notNull(),
 });
 
 export const resourceSamples = sqliteTable(

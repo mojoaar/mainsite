@@ -82,7 +82,7 @@ export function ChangePasswordForm() {
   );
 }
 
-export function TotpReenrollForm() {
+export function TotpReenrollForm({ enabled }: { enabled: boolean }) {
   const [startState, startAction, startPending] = useActionState<
     ReenrollStartState,
     FormData
@@ -97,8 +97,9 @@ export function TotpReenrollForm() {
     return (
       <div className="admin-form">
         <p className="admin-muted">
-          Two-factor authentication is updated. Save these new recovery codes;
-          older recovery codes no longer work.
+          {enabled
+            ? 'Two-factor authentication is updated. Save these new recovery codes; older recovery codes no longer work.'
+            : 'Two-factor authentication is enabled. Save these recovery codes; they are shown only once.'}
         </p>
         <ul className="admin-codes" data-testid="reenroll-recovery-codes">
           {confirmState.recoveryCodes.map((code) => (
@@ -159,7 +160,11 @@ export function TotpReenrollForm() {
               className="admin-btn admin-btn--primary"
               disabled={confirmPending}
             >
-              {confirmPending ? 'Verifying...' : 'Confirm new authenticator'}
+              {confirmPending
+                ? 'Verifying...'
+                : enabled
+                  ? 'Confirm new authenticator'
+                  : 'Verify and enable'}
             </button>
           </div>
         </form>
@@ -170,8 +175,9 @@ export function TotpReenrollForm() {
   return (
     <form action={startAction} className="admin-form">
       <p className="admin-muted">
-        Re-enrolling replaces your authenticator secret and recovery codes.
-        Confirm this with your current password first.
+        {enabled
+          ? 'Re-enrolling replaces your authenticator secret and recovery codes. Confirm this with your current password first.'
+          : 'Two-factor authentication is optional. Set it up with your current password first.'}
       </p>
       <div className="admin-field">
         <label className="admin-label" htmlFor="reenroll-password">
@@ -197,7 +203,11 @@ export function TotpReenrollForm() {
           className="admin-btn admin-btn--primary"
           disabled={startPending}
         >
-          {startPending ? 'Starting...' : 'Start TOTP re-enrollment'}
+          {startPending
+            ? 'Starting...'
+            : enabled
+              ? 'Start TOTP re-enrollment'
+              : 'Set up two-factor authentication'}
         </button>
       </div>
     </form>

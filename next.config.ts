@@ -3,6 +3,9 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // shortcut: no image disk cache because AppleDouble volumes can expose ._
+  // sidecars first in cache dirs; upgrade if the filesystem is always clean.
+  images: { maximumDiskCacheSize: 0 },
   async rewrites() {
     return [
       { source: '/opengraph-image', destination: '/api/og/en' },

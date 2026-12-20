@@ -27,14 +27,42 @@ for (const { path, lang, otherPath, otherLang } of locales) {
 
       const projects = page.locator('#projects article');
       await expect(projects).toHaveCount(9);
-      await expect(page.locator('#projects a[href]')).toHaveCount(8);
-      const privateProject = projects.filter({ hasText: 'homelab' });
-      await expect(privateProject).toHaveCount(1);
-      await expect(privateProject.locator('a[href]')).toHaveCount(0);
-      await expect(privateProject).toContainText(/private|privat/i);
+      await expect(page.locator('#projects a[href]')).toHaveCount(11);
+      const echoProject = projects.filter({ hasText: 'echo' });
+      await expect(echoProject).toHaveCount(1);
+      await expect(
+        echoProject.locator('a[href="https://echo.johansen.foo"]'),
+      ).toHaveCount(1);
+      await expect(
+        echoProject.locator('a[href="https://github.com/mojoaar/echo"]'),
+      ).toHaveCount(1);
+      const mindmatrixProject = projects.filter({ hasText: 'mindmatrix' });
+      await expect(mindmatrixProject).toHaveCount(1);
+      await expect(
+        mindmatrixProject.locator('a[href="https://mindmatrix.johansen.foo"]'),
+      ).toHaveCount(1);
+      await expect(
+        mindmatrixProject.locator(
+          'a[href="https://github.com/mojoaar/mindmatrix"]',
+        ),
+      ).toHaveCount(1);
+      const viewLabel = lang === 'en' ? 'View project' : 'Se projekt';
+      const repoLabel = lang === 'en' ? 'Repository' : 'Kildekode';
+      await expect(echoProject.locator('.or-card__action')).toContainText(
+        viewLabel,
+      );
+      const atlascmdbProject = projects.filter({ hasText: 'atlascmdb' });
+      await expect(atlascmdbProject.locator('.or-card__action')).toContainText(
+        repoLabel,
+      );
+      const rtopProject = projects.filter({ hasText: 'rtop' });
+      await expect(rtopProject).toHaveCount(1);
+      await expect(
+        rtopProject.locator('a[href="https://github.com/mojoaar/rtop"]'),
+      ).toHaveCount(1);
 
       await expect(page.getByTestId('experience-row')).toHaveCount(8);
-      await expect(page.locator('#skills li')).toHaveCount(30);
+      await expect(page.locator('#skills li')).toHaveCount(36);
 
       const expectedAge = calculateAge('1980-08-13', new Date());
       await expect(page.getByTestId('age')).toContainText(String(expectedAge));
@@ -130,9 +158,9 @@ test('/me returns the JSON contract with headers', async ({ request }) => {
   expect(body.projects).toHaveLength(9);
   expect(Object.keys(body.projects[0])).toEqual(['name', 'url', 'description']);
   expect(
-    body.projects.find((p: { name: string }) => p.name === 'homelab').url,
-  ).toBeNull();
-  expect(body.skills).toHaveLength(30);
+    body.projects.find((p: { name: string }) => p.name === 'rtop').url,
+  ).toBe('https://github.com/mojoaar/rtop');
+  expect(body.skills).toHaveLength(36);
 
   const daRes = await request.get('/me', {
     headers: { 'Accept-Language': 'da-DK,da;q=0.9,en;q=0.8' },

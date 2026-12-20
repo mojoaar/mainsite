@@ -198,8 +198,14 @@ export const projectPatchSchema = z
     }
   });
 
-const experienceRoleEn = z.strictObject({ role: requiredText });
-const experienceRoleDa = z.strictObject({ role: nullableText.optional() });
+const experienceRoleEn = z.strictObject({
+  role: requiredText,
+  description: nullableText.optional(),
+});
+const experienceRoleDa = z.strictObject({
+  role: nullableText.optional(),
+  description: nullableText.optional(),
+});
 
 export const experienceInputSchema = z
   .strictObject({
@@ -314,10 +320,17 @@ export const experienceSnapshotSchema = z.strictObject({
   sortOrder: z.number().int().min(0),
   published: z.boolean(),
   role: z.string(),
+  description: z.string().nullable().optional(),
   translations: z.strictObject({
     en: requiredText,
     da: nullableText,
   }),
+  descriptionTranslations: z
+    .strictObject({
+      en: nullableText,
+      da: nullableText,
+    })
+    .optional(),
   ...snapshotMeta,
 });
 

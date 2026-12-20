@@ -11,6 +11,7 @@ import {
 } from '../../../../auth/sessions';
 import { totpUri } from '../../../../auth/totp';
 import { EnrollForm } from '../../../../components/admin/EnrollForm';
+import { getEnv } from '../../../../lib/env';
 import { getAdminProfile } from '../../../../services/profile';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,9 @@ export default async function AdminEnrollPage() {
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   const session = verifySessionToken(token);
   if (!session) redirect('/admin/login');
+  if (!getEnv().ADMIN_MFA_REQUIRED) {
+    redirect(session.pending ? '/admin/login' : '/admin/account');
+  }
   const revealConfirmed = cookieStore.get(ENROLL_REVEAL_COOKIE)?.value === '1';
   if (!session.pending && !revealConfirmed) redirect('/admin');
 

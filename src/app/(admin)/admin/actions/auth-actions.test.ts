@@ -66,6 +66,7 @@ const originalEnv = {
   APP_URL: process.env.APP_URL,
   DATABASE_PATH: process.env.DATABASE_PATH,
   SESSION_SECRET: process.env.SESSION_SECRET,
+  ADMIN_MFA_REQUIRED: process.env.ADMIN_MFA_REQUIRED,
 };
 
 let cachedAdminHash: Promise<string> | null = null;
@@ -85,6 +86,7 @@ function formData(entries: Record<string, string>): FormData {
 async function withActionTest<T>(fn: () => Promise<T> | T): Promise<T> {
   return withTestDb(async () => {
     process.env.APP_URL = 'http://localhost:3000';
+    delete process.env.ADMIN_MFA_REQUIRED;
     mocks.cookieMap.clear();
     mocks.cookieStore.set.mockClear();
     mocks.cookieStore.delete.mockClear();
@@ -169,6 +171,11 @@ afterEach(() => {
   } else {
     process.env.SESSION_SECRET = originalEnv.SESSION_SECRET;
   }
+  if (originalEnv.ADMIN_MFA_REQUIRED === undefined) {
+    delete process.env.ADMIN_MFA_REQUIRED;
+  } else {
+    process.env.ADMIN_MFA_REQUIRED = originalEnv.ADMIN_MFA_REQUIRED;
+  }
 });
 
 describe('admin auth server actions', () => {
@@ -243,6 +250,46 @@ describe('admin auth server actions', () => {
         path: '/admin/enroll',
         httpOnly: false,
       });
+    });
+  });
+
+  it('signs in with a full session when admin MFA is optional and can enable TOTP later', async () => {
+    await withActionTest(async () => {
+      process.env.ADMIN_MFA_REQUIRED = 'false';
+      const admin = await seedAdmin();
+      let redirectUrl: string | null = null;
+      try {
+        await authActions.loginPasswordAction(
+          {},
+          formData({ username: 'admin', password: 'admin-password' }),
+        );
+      } catch (error) {
+        if (error instanceof mocks.RedirectSignal) redirectUrl = error.url;
+        else throw error;
+      }
+      expect(redirectUrl).toBe('/admin');
+      const token = mocks.cookieMap.get(ADMIN_SESSION_COOKIE);
+      expect(token).toBeTruthy();
+      expect(verifySessionToken(token)).toMatchObject({
+        userId: admin.id,
+        pending: false,
+      });
+
+      const started = await authActions.startTotpReenrollAction(
+        {},
+        formData({ currentPassword: 'admin-password' }),
+      );
+      expect(started.secret).toBeTruthy();
+      const code = await generate({
+        secret: started.secret as string,
+        epoch: Math.floor(Date.now() / 1000),
+      });
+      const confirmed = await authActions.confirmTotpReenrollAction(
+        {},
+        formData({ code }),
+      );
+      expect(confirmed.recoveryCodes).toHaveLength(8);
+      expect(getAdminRow(admin.id).totpEnabled).toBe(true);
     });
   });
 

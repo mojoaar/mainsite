@@ -106,6 +106,8 @@ function experienceForm(overrides: Record<string, string> = {}): FormData {
     published: 'true',
     'translations.en.role': 'Developer',
     'translations.da.role': 'Udvikler',
+    'translations.en.description': 'English description',
+    'translations.da.description': 'Dansk beskrivelse',
     ...overrides,
   });
 }
@@ -451,6 +453,11 @@ describe('admin content server actions', () => {
         startDate: '2020-01-01',
         endDate: '2022-12-31',
         translations: { en: 'Developer', da: 'Udvikler' },
+        descriptionTranslations: {
+          en: 'English description',
+          da: 'Dansk beskrivelse',
+        },
+        description: 'English description',
       });
       expect(
         listRevisions({ entityType: 'experience', entityId: 1 })[0],

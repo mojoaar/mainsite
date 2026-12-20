@@ -174,8 +174,14 @@ const projectPatchInput = z
     }
   });
 
-const experienceRoleEn = z.strictObject({ role: requiredText });
-const experienceRoleDa = z.strictObject({ role: nullableText.optional() });
+const experienceRoleEn = z.strictObject({
+  role: requiredText,
+  description: nullableText.optional(),
+});
+const experienceRoleDa = z.strictObject({
+  role: nullableText.optional(),
+  description: nullableText.optional(),
+});
 
 function checkExperienceDates(
   value: { startDate?: string; endDate?: string | null },
@@ -516,7 +522,7 @@ export function registerTools(
     'create_experience',
     {
       description:
-        'Create an experience entry. Required: company, startDate (YYYY-MM-DD date units), translations.en.role. Optional: endDate (YYYY-MM-DD or null; must not be before startDate), published boolean (default true), translations.da.role. Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
+        'Create an experience entry. Required: company, startDate (YYYY-MM-DD date units), translations.en.role. Optional: endDate (YYYY-MM-DD or null; must not be before startDate), published boolean (default true), translations.da.role, and translations.en.description / translations.da.description (nullable text). Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
       inputSchema: experienceInput,
     },
     runTool((args: z.infer<typeof experienceInput>) => {
@@ -532,7 +538,7 @@ export function registerTools(
     'update_experience',
     {
       description:
-        'Update an experience entry with merge semantics. Required: id (positive integer). Optional fields: company, startDate and endDate (YYYY-MM-DD date units), published, translations. Omitted fields and locales stay unchanged; partial translations update only given locales; null clears a DA role (public falls back to EN); empty required EN text is rejected. Requires write scope. endDate must not be before startDate.',
+        'Update an experience entry with merge semantics. Required: id (positive integer). Optional fields: company, startDate and endDate (YYYY-MM-DD date units), published, translations (role and description). Omitted fields and locales stay unchanged; partial translations update only given fields/locales; null clears a DA role or description (public falls back to EN); empty required EN role is rejected. Requires write scope. endDate must not be before startDate.',
       inputSchema: experiencePatchInput.extend({ id: positiveId }),
     },
     runTool((args: z.infer<typeof experiencePatchInput> & { id: number }) => {

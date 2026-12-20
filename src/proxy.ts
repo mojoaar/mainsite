@@ -17,7 +17,7 @@ const intlMiddleware = createMiddleware({
 
 // Paths next-intl handles; everything else still gets security headers below.
 const INTL_PATHS =
-  /^\/(?!api(?:\/|$)|admin(?:\/|$)|me(?:\/|$)|(?:da\/)?opengraph-image(?:\/|$)|_next|_vercel|.*\..*).*/;
+  /^\/(?!api(?:\/|$)|admin(?:\/|$)|me(?:\/|$)|docs(?:\/|$)|(?:da\/)?opengraph-image(?:\/|$)|_next|_vercel|.*\..*).*/;
 
 export function proxy(request: NextRequest) {
   const response = INTL_PATHS.test(request.nextUrl.pathname)

@@ -74,7 +74,7 @@ describe('SEO helpers', () => {
         profile.socials.map((social) => social.url),
       );
       expect(jsonLd.sameAs).toHaveLength(4);
-      expect(jsonLd.knowsAbout).toHaveLength(30);
+      expect(jsonLd.knowsAbout).toHaveLength(36);
       expect(jsonLd.knowsAbout).toEqual(skills.map((skill) => skill.name));
     });
   });

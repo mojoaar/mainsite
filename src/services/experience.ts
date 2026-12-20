@@ -19,6 +19,10 @@ const LOCALES: Locale[] = ['en', 'da'];
 
 type ExperienceRow = typeof experience.$inferSelect;
 type TranslationMap = Record<Locale, string | null>;
+interface ExperienceTranslations {
+  role: TranslationMap;
+  description: TranslationMap;
+}
 interface ValidationIssue {
   path: string[];
   message: string;
@@ -63,9 +67,16 @@ function dateRangeIssues(
   return issues;
 }
 
+function emptyTranslations(): ExperienceTranslations {
+  return {
+    role: { en: null, da: null },
+    description: { en: null, da: null },
+  };
+}
+
 function toAdminExperience(
   row: ExperienceRow,
-  tr: TranslationMap,
+  tr: ExperienceTranslations,
 ): AdminExperience {
   return {
     id: row.id,
@@ -74,8 +85,13 @@ function toAdminExperience(
     endDate: row.endDate ?? null,
     sortOrder: row.sortOrder,
     published: row.published ?? true,
-    role: tr.en ?? '',
-    translations: { en: tr.en, da: tr.da },
+    role: tr.role.en ?? '',
+    description: tr.description.en,
+    translations: { en: tr.role.en, da: tr.role.da },
+    descriptionTranslations: {
+      en: tr.description.en,
+      da: tr.description.da,
+    },
     createdAt: row.createdAt ?? '',
     updatedAt: row.updatedAt ?? '',
   };
@@ -93,11 +109,15 @@ function toExperienceView(
     sortOrder: admin.sortOrder,
     published: admin.published,
     role: admin.translations[locale] ?? admin.translations.en ?? '',
+    description:
+      admin.descriptionTranslations[locale] ??
+      admin.descriptionTranslations.en ??
+      null,
   };
 }
 
-function getTranslations(id: number): TranslationMap {
-  const result: TranslationMap = { en: null, da: null };
+function getTranslations(id: number): ExperienceTranslations {
+  const result = emptyTranslations();
   const rows = getDb()
     .select()
     .from(experienceTranslations)
@@ -105,7 +125,8 @@ function getTranslations(id: number): TranslationMap {
     .all();
   for (const row of rows) {
     if (row.locale === 'en' || row.locale === 'da') {
-      result[row.locale] = row.role ?? null;
+      result.role[row.locale] = row.role ?? null;
+      result.description[row.locale] = row.description ?? null;
     }
   }
   return result;
@@ -138,16 +159,17 @@ export function listExperienceAdmin(): AdminExperience[] {
     .from(experience)
     .orderBy(asc(experience.sortOrder), asc(experience.id))
     .all();
-  const byId = new Map<number, TranslationMap>();
-  for (const row of rows) byId.set(row.id, { en: null, da: null });
+  const byId = new Map<number, ExperienceTranslations>();
+  for (const row of rows) byId.set(row.id, emptyTranslations());
   for (const tr of db.select().from(experienceTranslations).all()) {
     const target = byId.get(tr.experienceId);
     if (target && (tr.locale === 'en' || tr.locale === 'da')) {
-      target[tr.locale] = tr.role ?? null;
+      target.role[tr.locale] = tr.role ?? null;
+      target.description[tr.locale] = tr.description ?? null;
     }
   }
   return rows.map((row) =>
-    toAdminExperience(row, byId.get(row.id) ?? { en: null, da: null }),
+    toAdminExperience(row, byId.get(row.id) ?? emptyTranslations()),
   );
 }
 
@@ -207,11 +229,13 @@ export function createExperience(
           experienceId: id,
           locale: 'en',
           role: parsed.translations.en.role,
+          description: parsed.translations.en.description ?? null,
         },
         {
           experienceId: id,
           locale: 'da',
           role: parsed.translations.da?.role ?? null,
+          description: parsed.translations.da?.description ?? null,
         },
       ])
       .run();
@@ -238,12 +262,22 @@ export function updateExperience(
   if (issues.length > 0) {
     throw new AppError('validation_error', 422, 'Validation failed', issues);
   }
-  const translations: TranslationMap = {
+  const roleTranslations: TranslationMap = {
     en: parsed.translations?.en?.role ?? current.translations.en,
     da:
       parsed.translations?.da?.role !== undefined
         ? parsed.translations.da.role
         : current.translations.da,
+  };
+  const descriptionTranslations: TranslationMap = {
+    en:
+      parsed.translations?.en?.description !== undefined
+        ? parsed.translations.en.description
+        : current.descriptionTranslations.en,
+    da:
+      parsed.translations?.da?.description !== undefined
+        ? parsed.translations.da.description
+        : current.descriptionTranslations.da,
   };
   const now = new Date().toISOString();
 
@@ -266,13 +300,21 @@ export function updateExperience(
       .run();
     for (const locale of LOCALES) {
       tx.insert(experienceTranslations)
-        .values({ experienceId: id, locale, role: translations[locale] })
+        .values({
+          experienceId: id,
+          locale,
+          role: roleTranslations[locale],
+          description: descriptionTranslations[locale],
+        })
         .onConflictDoUpdate({
           target: [
             experienceTranslations.experienceId,
             experienceTranslations.locale,
           ],
-          set: { role: translations[locale] },
+          set: {
+            role: roleTranslations[locale],
+            description: descriptionTranslations[locale],
+          },
         })
         .run();
     }
@@ -400,17 +442,23 @@ export function applyExperienceSnapshot(
     tx.delete(experienceTranslations)
       .where(eq(experienceTranslations.experienceId, data.id))
       .run();
+    const descriptionTranslations = data.descriptionTranslations ?? {
+      en: data.description ?? null,
+      da: null,
+    };
     tx.insert(experienceTranslations)
       .values([
         {
           experienceId: data.id,
           locale: 'en',
           role: data.translations.en,
+          description: descriptionTranslations.en,
         },
         {
           experienceId: data.id,
           locale: 'da',
           role: data.translations.da,
+          description: descriptionTranslations.da,
         },
       ])
       .run();

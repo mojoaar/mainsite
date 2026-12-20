@@ -14,6 +14,13 @@
   "theme": {
     "label": "Toggle light/dark theme"
   },
+  "backToTop": {
+    "label": "Back to top"
+  },
+  "seasonal": {
+    "turnOff": "Turn December effects off",
+    "turnOn": "Turn December effects on"
+  },
   "language": {
     "switch": "Switch to Danish"
   },
@@ -32,7 +39,8 @@
     "private": "Private",
     "public": "Public",
     "view": "View project",
-    "repo": "Repository"
+    "repo": "Repository",
+    "stars": "{count, plural, one {# GitHub star} other {# GitHub stars}}"
   },
   "about": {
     "title": "About"
@@ -44,15 +52,41 @@
   "skills": {
     "title": "Skills"
   },
+  "github": {
+    "title": "GitHub activity",
+    "intro": "Public activity for @{login} over the last 12 months.",
+    "contributions": "Contributions",
+    "commits": "Commits",
+    "pullRequests": "Pull requests",
+    "issues": "Issues",
+    "reviews": "Reviews",
+    "streak": "Current streak",
+    "followers": "Followers",
+    "repositories": "Public repos",
+    "topLanguages": "Top languages",
+    "recentRepositories": "Recent repositories",
+    "calendarLabel": "{count} contributions in the last 12 months",
+    "less": "Less",
+    "more": "More",
+    "stars": "{count, plural, one {# star} other {# stars}}",
+    "updated": "Updated {date}",
+    "viewProfile": "View GitHub profile",
+    "noLanguages": "No language data yet."
+  },
   "footer": {
     "me": "GET /me",
-    "github": "GitHub"
+    "github": "GitHub",
+    "version": "Version {version}"
   },
   "themes": {
     "original": {
       "windowLabel": "Terminal",
       "aboutLabel": "Profile",
-      "bioLabel": "Summary"
+      "bioLabel": "Summary",
+      "terminalRole": "role",
+      "terminalBased": "based",
+      "terminalStack": "stack",
+      "terminalStackValue": "People / Infrastructure / Cloud / Development / AI / ESM / ITIL"
     }
   }
 }

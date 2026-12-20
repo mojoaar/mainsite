@@ -545,12 +545,12 @@ describe('API v1 projects', () => {
     await withTestDb(async (db) => {
       const tokens = await seedTokens();
       db.prepare(
-        "UPDATE projects SET published = 0 WHERE slug = 'kanzo'",
+        "UPDATE projects SET published = 0 WHERE slug = 'pillar'",
       ).run();
-      const kanzo = db
-        .prepare("SELECT id FROM projects WHERE slug = 'kanzo'")
+      const pillar = db
+        .prepare("SELECT id FROM projects WHERE slug = 'pillar'")
         .get() as { id: number };
-      const kanzoSeed = seedProject('kanzo');
+      const pillarSeed = seedProject('pillar');
 
       const readListRes = await projectListGet(
         makeRequest('GET', '/api/v1/projects', { token: tokens.readToken }),
@@ -559,7 +559,7 @@ describe('API v1 projects', () => {
       const readList = await readListRes.json();
       expect(readList).toHaveLength(8);
       expect(
-        readList.some((project: { slug: string }) => project.slug === 'kanzo'),
+        readList.some((project: { slug: string }) => project.slug === 'pillar'),
       ).toBe(false);
       expect(readList[0]).not.toHaveProperty('translations');
       expect(readList[0].description).toBe(content.projects[0].description.en);
@@ -579,33 +579,33 @@ describe('API v1 projects', () => {
       expect(writeListRes.status).toBe(200);
       const writeList = await writeListRes.json();
       expect(writeList).toHaveLength(9);
-      const kanzoAdmin = writeList.find(
-        (project: { slug: string }) => project.slug === 'kanzo',
+      const pillarAdmin = writeList.find(
+        (project: { slug: string }) => project.slug === 'pillar',
       );
-      expect(kanzoAdmin.published).toBe(false);
-      expect(kanzoAdmin.translations).toEqual({
-        en: kanzoSeed.description.en,
-        da: kanzoSeed.description.da,
+      expect(pillarAdmin.published).toBe(false);
+      expect(pillarAdmin.translations).toEqual({
+        en: pillarSeed.description.en,
+        da: pillarSeed.description.da,
       });
 
       const draftRead = await projectGet(
-        makeRequest('GET', `/api/v1/projects/${kanzo.id}`, {
+        makeRequest('GET', `/api/v1/projects/${pillar.id}`, {
           token: tokens.readToken,
         }),
-        context(kanzo.id),
+        context(pillar.id),
       );
       expect(draftRead.status).toBe(404);
       expect((await draftRead.json()).error.code).toBe('not_found');
 
       const draftWrite = await projectGet(
-        makeRequest('GET', `/api/v1/projects/${kanzo.id}`, {
+        makeRequest('GET', `/api/v1/projects/${pillar.id}`, {
           token: tokens.writeToken,
         }),
-        context(kanzo.id),
+        context(pillar.id),
       );
       expect(draftWrite.status).toBe(200);
       expect((await draftWrite.json()).translations.da).toBe(
-        kanzoSeed.description.da,
+        pillarSeed.description.da,
       );
 
       for (const badId of ['abc', '0', '-1', '1.5']) {
@@ -831,13 +831,20 @@ describe('API v1 experience', () => {
       expect(readList).toHaveLength(8);
       expect(readList[0]).not.toHaveProperty('translations');
       expect(readList[0].role).toBe(content.experience[0].role.en);
+      expect(readList[0].description).toBe(
+        content.experience[0].description.en,
+      );
 
       const daList = await experienceListGet(
         makeRequest('GET', '/api/v1/experience?locale=da', {
           token: tokens.readToken,
         }),
       );
-      expect((await daList.json())[0].role).toBe(content.experience[0].role.da);
+      const daExperience = await daList.json();
+      expect(daExperience[0].role).toBe(content.experience[0].role.da);
+      expect(daExperience[0].description).toBe(
+        content.experience[0].description.da,
+      );
 
       const writeList = await (
         await experienceListGet(
@@ -858,8 +865,8 @@ describe('API v1 experience', () => {
             endDate: null,
             published: false,
             translations: {
-              en: { role: 'API Engineer' },
-              da: { role: 'API Ingeniør' },
+              en: { role: 'API Engineer', description: 'API builds things' },
+              da: { role: 'API Ingeniør', description: 'API bygger ting' },
             },
           },
         }),
@@ -870,6 +877,11 @@ describe('API v1 experience', () => {
         company: 'API Co',
         published: false,
         translations: { en: 'API Engineer', da: 'API Ingeniør' },
+        descriptionTranslations: {
+          en: 'API builds things',
+          da: 'API bygger ting',
+        },
+        description: 'API builds things',
       });
 
       const readAfterCreate = await (
@@ -906,19 +918,31 @@ describe('API v1 experience', () => {
         context(created.id),
       );
       expect(draftWrite.status).toBe(200);
-      expect((await draftWrite.json()).translations.da).toBe('API Ingeniør');
+      const draftBody = await draftWrite.json();
+      expect(draftBody.translations.da).toBe('API Ingeniør');
+      expect(draftBody.descriptionTranslations.da).toBe('API bygger ting');
 
       const patchedRes = await experiencePatch(
         makeRequest('PATCH', `/api/v1/experience/${created.id}`, {
           token: tokens.writeToken,
-          body: { translations: { en: { role: 'API Engineer v2' } } },
+          body: {
+            translations: {
+              en: { role: 'API Engineer v2', description: 'API builds v2' },
+              da: { description: null },
+            },
+          },
         }),
         context(created.id),
       );
       expect(patchedRes.status).toBe(200);
-      expect((await patchedRes.json()).translations).toEqual({
+      const patched = await patchedRes.json();
+      expect(patched.translations).toEqual({
         en: 'API Engineer v2',
         da: 'API Ingeniør',
+      });
+      expect(patched.descriptionTranslations).toEqual({
+        en: 'API builds v2',
+        da: null,
       });
 
       const badDates = await experiencePatch(
@@ -1008,7 +1032,7 @@ describe('API v1 skills', () => {
       );
       expect(readListRes.status).toBe(200);
       const readList = await readListRes.json();
-      expect(readList).toHaveLength(30);
+      expect(readList).toHaveLength(36);
       expect(readList[0]).not.toHaveProperty('translations');
       expect(readList[0].name).toBe(content.skills[0].name);
 
@@ -1017,7 +1041,7 @@ describe('API v1 skills', () => {
           makeRequest('GET', '/api/v1/skills', { token: tokens.writeToken }),
         )
       ).json();
-      expect(writeList).toHaveLength(30);
+      expect(writeList).toHaveLength(36);
       expect(writeList[0]).toHaveProperty('translations');
 
       const createdRes = await skillPost(
@@ -1046,13 +1070,13 @@ describe('API v1 skills', () => {
           makeRequest('GET', '/api/v1/skills', { token: tokens.readToken }),
         )
       ).json();
-      expect(readAfterCreate).toHaveLength(30);
+      expect(readAfterCreate).toHaveLength(36);
       const writeAfterCreate = await (
         await skillListGet(
           makeRequest('GET', '/api/v1/skills', { token: tokens.writeToken }),
         )
       ).json();
-      expect(writeAfterCreate).toHaveLength(31);
+      expect(writeAfterCreate).toHaveLength(37);
 
       const draftRead = await skillGet(
         makeRequest('GET', `/api/v1/skills/${created.id}`, {
@@ -1151,7 +1175,7 @@ describe('API v1 skills', () => {
       const allIds = (await allRes.json()).map(
         (item: { id: number }) => item.id,
       );
-      expect(allIds).toHaveLength(31);
+      expect(allIds).toHaveLength(37);
       const reversed = [...allIds].reverse();
       const reorderRes = await skillReorderPost(
         makeRequest('POST', '/api/v1/skills/reorder', {

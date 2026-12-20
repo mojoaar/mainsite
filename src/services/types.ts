@@ -111,10 +111,12 @@ export interface ExperienceView {
   sortOrder: number;
   published: boolean;
   role: string;
+  description: string | null;
 }
 
 export interface AdminExperience extends ExperienceView {
   translations: LocalizedField;
+  descriptionTranslations: LocalizedField;
   createdAt: string;
   updatedAt: string;
 }

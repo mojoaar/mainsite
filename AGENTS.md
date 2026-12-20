@@ -15,3 +15,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project conventions
+
+- Read `README.md` and the in-app docs page (`src/app/(docs)/docs/page.tsx`, served at `/docs`) before changing behavior, APIs, auth, or deployment. Update both when routes, env vars, or conventions change.
+- Keep `src/` brand-neutral outside `src/seed/`: do not add personal names, handles, or domains to source, package metadata, or templates. `src/branding.test.ts` enforces this. Personal copy belongs in `src/seed/content.json` or the database.
+- Public UI strings live in `messages/en.json` and `messages/da.json`; admin UI is English only. Use a plain hyphen (`-`), not an em dash, in authored copy, docs, and comments.
+- Content rules live in `src/services/` and are shared by admin actions, REST, and MCP. Enforce validation, scope checks, revision logging, and localized PATCH merge semantics there, not separately per surface.
+- Schema changes: update `src/db/schema.ts`, run `npm run db:generate`, commit the generated files in `drizzle/`, then apply with `npm run db:migrate`.
+- Verify with `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run build`, and `npm run e2e` (Playwright). Scripts read environment variables from the shell; `npm run dev` loads `.env` itself.
+- Releases: keep `package.json`, `package-lock.json`, and `CHANGELOG.md` in sync. Run `node scripts/check-version.mjs vX.Y.Z` before tagging; the tag `vX.Y.Z` must match the package version and changelog heading.
+- Optional integrations (`GITHUB_TOKEN`, Umami, built-in resource stats) must fail soft: never let a missing credential or unavailable upstream break public pages or the admin dashboard.
+- Admin MFA is required by default but can be disabled with `ADMIN_MFA_REQUIRED=false`; keep login, enrollment, session, CSRF, and reset flows secure in either mode.

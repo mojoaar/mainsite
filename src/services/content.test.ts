@@ -691,8 +691,8 @@ describe('content services', () => {
           endDate: '2020-12-31',
           published: true,
           translations: {
-            en: { role: 'Developer' },
-            da: { role: 'Udvikler' },
+            en: { role: 'Developer', description: 'Builds things' },
+            da: { role: 'Udvikler', description: 'Bygger ting' },
           },
         },
         actor,
@@ -703,7 +703,7 @@ describe('content services', () => {
           startDate: '2021-01-01',
           endDate: null,
           published: false,
-          translations: { en: { role: 'Lead' } },
+          translations: { en: { role: 'Lead', description: 'Leads things' } },
         },
         actor,
       );
@@ -712,16 +712,32 @@ describe('content services', () => {
         en: 'Developer',
         da: 'Udvikler',
       });
+      expect(first.descriptionTranslations).toEqual({
+        en: 'Builds things',
+        da: 'Bygger ting',
+      });
+      expect(first.description).toBe('Builds things');
       expect(second.translations).toEqual({ en: 'Lead', da: null });
+      expect(second.descriptionTranslations).toEqual({
+        en: 'Leads things',
+        da: null,
+      });
       expect(getExperience(first.id, { locale: 'en' })).toMatchObject({
         company: 'Company One',
         role: 'Developer',
+        description: 'Builds things',
         startDate: '2018-01-01',
         endDate: '2020-12-31',
         sortOrder: 0,
         published: true,
       });
-      expect(getExperience(first.id, { locale: 'da' })?.role).toBe('Udvikler');
+      expect(getExperience(first.id, { locale: 'da' })).toMatchObject({
+        role: 'Udvikler',
+        description: 'Bygger ting',
+      });
+      expect(
+        getExperience(second.id, { locale: 'da', includeDrafts: true }),
+      ).toMatchObject({ role: 'Lead', description: 'Leads things' });
       expect(getExperience(second.id, { locale: 'en' })).toBeNull();
       expect(listExperience({ locale: 'en' }).map((e) => e.id)).toEqual([
         first.id,
@@ -743,10 +759,30 @@ describe('content services', () => {
         actor,
       );
       expect(getExperience(first.id, { locale: 'da' })?.role).toBe('Developer');
+      expect(getExperience(first.id, { locale: 'da' })?.description).toBe(
+        'Bygger ting',
+      );
       expect(getExperienceAdmin(first.id)?.translations).toEqual({
         en: 'Developer',
         da: null,
       });
+      updateExperience(
+        first.id,
+        {
+          translations: {
+            en: { role: 'Developer', description: 'Builds better things' },
+            da: { description: null },
+          },
+        },
+        actor,
+      );
+      expect(getExperienceAdmin(first.id)?.descriptionTranslations).toEqual({
+        en: 'Builds better things',
+        da: null,
+      });
+      expect(getExperience(first.id, { locale: 'da' })?.description).toBe(
+        'Builds better things',
+      );
       expect(
         getExperience(second.id, { locale: 'da', includeDrafts: true })?.role,
       ).toBe('Lead');
@@ -797,6 +833,10 @@ describe('content services', () => {
       expect(
         getExperience(second.id, { locale: 'da', includeDrafts: true })?.role,
       ).toBe('Lead');
+      expect(getExperienceAdmin(second.id)?.descriptionTranslations).toEqual({
+        en: 'Leads things',
+        da: null,
+      });
 
       recordRevision(
         'experience',

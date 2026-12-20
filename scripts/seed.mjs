@@ -72,7 +72,7 @@ try {
       )
     `);
     const insertExperienceTranslation = sqlite.prepare(
-      'INSERT INTO experience_translations (experience_id, locale, role) VALUES (@experienceId, @locale, @role)',
+      'INSERT INTO experience_translations (experience_id, locale, role, description) VALUES (@experienceId, @locale, @role, @description)',
     );
     const insertSkill = sqlite.prepare(
       'INSERT INTO skills (name, sort_order, published, created_at, updated_at) VALUES (@name, @sortOrder, 1, @now, @now)',
@@ -127,6 +127,7 @@ try {
             experienceId: info.lastInsertRowid,
             locale,
             role: text,
+            description: role.description?.[locale] ?? null,
           });
         }
       });

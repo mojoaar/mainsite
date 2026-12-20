@@ -1,9 +1,22 @@
-import { ArrowUpRight, MapPin } from 'lucide-react';
+import { ArrowUpRight, MapPin, Star } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
 import type { HomeViewProps } from '../../../lib/design';
-import { isRootRelativeAssetPath } from '../../../lib/links';
+import { getEnv } from '../../../lib/env';
+import { isRootRelativeAssetPath, safeHttpUrl } from '../../../lib/links';
+import { apiVersion } from '../../../lib/version';
+import {
+  getGithubActivity,
+  getGithubStars,
+  githubRepoFromUrl,
+} from '../../../services/github';
+import { BackToTop } from '../../BackToTop';
+import { GitHubIcon } from '../../GitHubIcon';
+import { SeasonalEffect } from '../../SeasonalEffect';
+import { SeasonalToggle } from '../../SeasonalToggle';
 import { ThemeToggle } from '../../ThemeToggle';
+import { TypewriterText } from '../../TypewriterText';
+import { GithubSection } from './GithubSection';
 import {
   aboutParagraphs,
   brandHref,
@@ -20,19 +33,52 @@ import {
 export async function OriginalHome({ content, locale }: HomeViewProps) {
   const { profile, projects, experience, skills } = content;
   const t = await getTranslations({ locale });
+  const currentYear = new Date().getFullYear();
   const enabled = new Set(profile.enabledSections);
   const nav = enabledNav(profile);
   const socials = safeSocials(profile);
   const age = profileAge(profile);
+  const seasonalDefault = getEnv().SEASONAL_EFFECTS_DEFAULT;
   const paragraphs = aboutParagraphs(profile.about);
   const otherLocale = locale === 'en' ? 'da' : 'en';
   const github = githubUrl(profile);
+  const sourceRepo = safeHttpUrl(profile.sourceRepoUrl);
+  const releaseUrl = sourceRepo
+    ? `${sourceRepo.replace(/\/+$/, '').replace(/\.git$/i, '')}/releases/tag/v${encodeURIComponent(apiVersion)}`
+    : null;
+  const projectRepoNames = projects.flatMap((project) => {
+    if (project.visibility !== 'public') return [];
+    const repo =
+      githubRepoFromUrl(project.url) ?? githubRepoFromUrl(project.repoUrl);
+    return repo ? [repo] : [];
+  });
+  const [githubActivity, githubStars] = await Promise.all([
+    getGithubActivity(profile.handle),
+    getGithubStars(projectRepoNames),
+  ]);
+  const currentRole =
+    experience.find((item) => item.endDate === null) ?? experience[0];
+  const terminalFacts = [
+    currentRole && {
+      label: t('themes.original.terminalRole'),
+      value: `${currentRole.role} @ ${currentRole.company}`,
+    },
+    profile.location && {
+      label: t('themes.original.terminalBased'),
+      value: profile.location,
+    },
+    {
+      label: t('themes.original.terminalStack'),
+      value: t('themes.original.terminalStackValue'),
+    },
+  ].filter((fact): fact is { label: string; value: string } => Boolean(fact));
 
   return (
     <div className="site or-site" data-locale={locale}>
       <a className="skip-link" href="#main">
         {t('skip')}
       </a>
+      <SeasonalEffect active defaultEnabled={seasonalDefault} />
       <header className="or-header">
         <div className="or-container or-header__inner">
           <a className="or-brand" href={brandHref(locale)}>
@@ -51,6 +97,7 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
             </ul>
           </nav>
           <div className="or-header__actions">
+            <SeasonalToggle defaultEnabled={seasonalDefault} />
             <ThemeToggle />
             <a
               className="lang-link or-lang"
@@ -70,11 +117,13 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
         {enabled.has('home') && (
           <section id="home" className="or-hero">
             <div className="or-container or-hero__grid">
-              <div className="or-hero__copy">
+              <div className="or-hero__top">
                 <p className="or-eyebrow">
                   <span aria-hidden="true">{'//'}</span> {t('home.eyebrow')}
                 </p>
                 <h1 className="or-hero__name">{profile.name}</h1>
+              </div>
+              <div className="or-hero__body">
                 {profile.tagline && (
                   <div
                     className="or-terminal"
@@ -95,11 +144,18 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                       <span className="or-terminal__prompt" aria-hidden="true">
                         $
                       </span>
-                      <span className="or-terminal__text">
-                        {profile.tagline}
-                      </span>
-                      <span className="or-terminal__caret" aria-hidden="true" />
+                      <TypewriterText text={profile.tagline} />
                     </p>
+                    {terminalFacts.length > 0 && (
+                      <dl className="or-terminal__output">
+                        {terminalFacts.map((fact) => (
+                          <div key={fact.label}>
+                            <dt>{fact.label}</dt>
+                            <dd>{fact.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
                   </div>
                 )}
                 {profile.intro && (
@@ -152,8 +208,27 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                 isRootRelativeAssetPath(profile.avatarPath) && (
                   <div className="or-hero__aside">
                     <div className="or-avatar-frame">
-                      <div className="or-avatar-frame__bar" aria-hidden="true">
-                        <span className="or-dot" />
+                      <div className="or-avatar-frame__bar">
+                        {github ? (
+                          <a
+                            className="or-avatar-frame__link"
+                            href={github}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={t('github.viewProfile')}
+                            title={t('github.viewProfile')}
+                          >
+                            <GitHubIcon
+                              size={14}
+                              className="or-avatar-frame__icon"
+                            />
+                          </a>
+                        ) : (
+                          <GitHubIcon
+                            size={14}
+                            className="or-avatar-frame__icon"
+                          />
+                        )}
                         <span>{profile.handle}</span>
                       </div>
                       <Image
@@ -165,10 +240,6 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                         priority
                       />
                     </div>
-                    <p className="or-hero__caption">
-                      <span className="or-dot" aria-hidden="true" />
-                      {profile.handle}
-                    </p>
                   </div>
                 )}
             </div>
@@ -192,6 +263,19 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                 {projects.map((project, index) => {
                   const href = projectHref(project);
                   const isPrivate = project.visibility === 'private';
+                  const repoUrl = isPrivate
+                    ? null
+                    : safeHttpUrl(project.repoUrl);
+                  const sourceHref =
+                    repoUrl && repoUrl !== href ? repoUrl : null;
+                  const repo = isPrivate
+                    ? null
+                    : (githubRepoFromUrl(project.url) ??
+                      githubRepoFromUrl(project.repoUrl));
+                  const stars = repo ? githubStars[repo] : undefined;
+                  const primaryIsRepo = href
+                    ? githubRepoFromUrl(href) !== null
+                    : false;
                   return (
                     <article
                       key={project.id}
@@ -202,10 +286,31 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                         <span className="or-card__index" aria-hidden="true">
                           {String(index + 1).padStart(2, '0')}
                         </span>
-                        <span className="or-tag">
-                          {isPrivate
-                            ? t('projects.private')
-                            : t('projects.public')}
+                        <span className="or-card__badges">
+                          {stars !== undefined && (
+                            <span
+                              className="or-card__stars"
+                              data-testid="project-stars"
+                              role="img"
+                              aria-label={t('projects.stars', {
+                                count: stars,
+                              })}
+                            >
+                              <GitHubIcon size={14} />
+                              <Star aria-hidden="true" size={12} />
+                              <span aria-hidden="true">
+                                {new Intl.NumberFormat(locale, {
+                                  notation: 'compact',
+                                  maximumFractionDigits: 1,
+                                }).format(stars)}
+                              </span>
+                            </span>
+                          )}
+                          <span className="or-tag">
+                            {isPrivate
+                              ? t('projects.private')
+                              : t('projects.public')}
+                          </span>
                         </span>
                       </div>
                       <h3 className="or-card__title">
@@ -223,11 +328,40 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                         )}
                       </h3>
                       <p className="or-card__desc">{project.description}</p>
-                      {href && (
-                        <span className="or-card__action" aria-hidden="true">
-                          {t('projects.view')}
-                          <span>→</span>
-                        </span>
+                      {(href || sourceHref) && (
+                        <div className="or-card__actions">
+                          {href && (
+                            <span
+                              className="or-card__action"
+                              aria-hidden="true"
+                            >
+                              {primaryIsRepo ? (
+                                <>
+                                  <GitHubIcon size={15} />
+                                  {t('projects.repo')}
+                                </>
+                              ) : (
+                                <>
+                                  {t('projects.view')}
+                                  <span>→</span>
+                                </>
+                              )}
+                            </span>
+                          )}
+                          {sourceHref && (
+                            <a
+                              className="or-card__repo"
+                              href={sourceHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-testid="project-repo"
+                              aria-label={`${t('projects.repo')}: ${project.name}`}
+                            >
+                              <GitHubIcon size={15} />
+                              <span>{t('projects.repo')}</span>
+                            </a>
+                          )}
+                        </div>
                       )}
                     </article>
                   );
@@ -279,7 +413,7 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                         <time dateTime={item.startDate}>
                           {formatMonthYear(item.startDate, locale)}
                         </time>
-                        {' – '}
+                        {' - '}
                         {item.endDate ? (
                           <time dateTime={item.endDate}>
                             {formatMonthYear(item.endDate, locale)}
@@ -290,6 +424,9 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                       </span>
                     </div>
                     <p className="or-timeline__company">{item.company}</p>
+                    {item.description && (
+                      <p className="or-timeline__desc">{item.description}</p>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -315,13 +452,21 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
             </div>
           </section>
         )}
+        {githubActivity && (
+          <GithubSection activity={githubActivity} locale={locale} />
+        )}
       </main>
 
       <footer className="or-footer">
         <div className="or-container or-footer__inner">
-          {profile.footer && (
-            <p className="or-footer__text">{profile.footer}</p>
-          )}
+          <div className="or-footer__copy">
+            {profile.footer && (
+              <p className="or-footer__text">{profile.footer}</p>
+            )}
+            <p className="or-footer__copyright" data-testid="footer-copyright">
+              {`© ${currentYear} ${profile.name}`}
+            </p>
+          </div>
           <ul className="or-footer__links">
             <li>
               {/* Route handler returns JSON, so a full document navigation is intended. */}
@@ -337,9 +482,23 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                 </a>
               </li>
             )}
+            <li
+              className="or-footer__version"
+              data-testid="footer-version"
+              aria-label={t('footer.version', { version: apiVersion })}
+            >
+              {releaseUrl ? (
+                <a href={releaseUrl} target="_blank" rel="noopener noreferrer">
+                  {`v${apiVersion}`}
+                </a>
+              ) : (
+                `v${apiVersion}`
+              )}
+            </li>
           </ul>
         </div>
       </footer>
+      <BackToTop />
     </div>
   );
 }

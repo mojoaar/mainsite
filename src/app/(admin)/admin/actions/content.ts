@@ -187,8 +187,14 @@ function experienceInputFromForm(formData: FormData): ExperienceInput {
     endDate: fieldString(formData, 'endDate').trim(),
     published: fieldString(formData, 'published') === 'true',
     translations: {
-      en: { role: fieldString(formData, 'translations.en.role') },
-      da: { role: fieldString(formData, 'translations.da.role') },
+      en: {
+        role: fieldString(formData, 'translations.en.role'),
+        description: fieldString(formData, 'translations.en.description'),
+      },
+      da: {
+        role: fieldString(formData, 'translations.da.role'),
+        description: fieldString(formData, 'translations.da.description'),
+      },
     },
   };
 }

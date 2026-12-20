@@ -15,6 +15,20 @@
       "when": 1797779767180,
       "tag": "0001_pending_totp_secret",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797787427202,
+      "tag": "0002_github_cache",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797788952833,
+      "tag": "0003_experience_description",
+      "breakpoints": true
     }
   ]
 }

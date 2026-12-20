@@ -24,7 +24,7 @@ function count(
 }
 
 describe('seed', () => {
-  it('seeds profile, 4 socials, 9 projects, 8 roles, 30 skills with EN+DA', async () => {
+  it('seeds profile, 4 socials, 9 projects, 8 roles, 36 skills with EN+DA', async () => {
     await withTestDb((db) => {
       runSeed(process.env.DATABASE_PATH!);
 
@@ -33,11 +33,11 @@ describe('seed', () => {
       expect(count(db, 'socials')).toBe(4);
       expect(count(db, 'projects')).toBe(9);
       expect(count(db, 'project_translations')).toBe(18);
-      // Live /me and home currently list 30 skills and 8 roles.
+      // Live /me and home currently list 36 skills and 8 roles.
       expect(count(db, 'experience')).toBe(8);
       expect(count(db, 'experience_translations')).toBe(16);
-      expect(count(db, 'skills')).toBe(30);
-      expect(count(db, 'skill_translations')).toBe(60);
+      expect(count(db, 'skills')).toBe(36);
+      expect(count(db, 'skill_translations')).toBe(72);
       expect(count(db, 'admin_users')).toBe(0);
       expect(count(db, 'revisions')).toBe(0);
 
@@ -50,11 +50,6 @@ describe('seed', () => {
         site_name: 'johansen.foo',
       });
 
-      const homelab = db
-        .prepare("SELECT url, visibility FROM projects WHERE slug = 'homelab'")
-        .get() as { url: string | null; visibility: string };
-      expect(homelab).toEqual({ url: null, visibility: 'private' });
-
       const urls = db
         .prepare('SELECT url FROM projects ORDER BY sort_order')
         .all() as { url: string | null }[];
@@ -62,13 +57,24 @@ describe('seed', () => {
         'https://github.com/mojoaar/atlascmdb',
         'https://github.com/mojoaar/clutch',
         'https://echo.johansen.foo',
-        null,
+        'https://github.com/mojoaar/hucore',
         'https://github.com/mojoaar/icloud-mailflow',
-        'https://ignite.johansen.foo',
-        'https://github.com/mojoaar/kanzo',
-        'https://krypt.johansen.foo',
         'https://mindmatrix.johansen.foo',
+        'https://github.com/mojoaar/pillar',
+        'https://github.com/mojoaar/rtop',
+        'https://github.com/mojoaar/sigrun',
       ]);
+
+      const echoRepo = db
+        .prepare("SELECT repo_url FROM projects WHERE slug = 'echo'")
+        .get() as { repo_url: string | null };
+      expect(echoRepo.repo_url).toBe('https://github.com/mojoaar/echo');
+      const mindmatrixRepo = db
+        .prepare("SELECT repo_url FROM projects WHERE slug = 'mindmatrix'")
+        .get() as { repo_url: string | null };
+      expect(mindmatrixRepo.repo_url).toBe(
+        'https://github.com/mojoaar/mindmatrix',
+      );
 
       const current = db
         .prepare(
@@ -76,6 +82,13 @@ describe('seed', () => {
         )
         .get() as { start_date: string; end_date: string | null };
       expect(current.end_date).toBeNull();
+
+      const descriptions = db
+        .prepare(
+          'SELECT COUNT(*) AS count FROM experience_translations WHERE description IS NOT NULL',
+        )
+        .get() as { count: number };
+      expect(descriptions.count).toBe(16);
     });
   });
 
@@ -89,7 +102,7 @@ describe('seed', () => {
       expect(count(db, 'profile')).toBe(1);
       expect(count(db, 'projects')).toBe(9);
       expect(count(db, 'experience')).toBe(8);
-      expect(count(db, 'skills')).toBe(30);
+      expect(count(db, 'skills')).toBe(36);
       const profile = db.prepare('SELECT name FROM profile').get() as {
         name: string;
       };

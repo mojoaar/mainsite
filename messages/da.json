@@ -14,6 +14,13 @@
   "theme": {
     "label": "Skift mellem lyst og mørkt tema"
   },
+  "backToTop": {
+    "label": "Til toppen"
+  },
+  "seasonal": {
+    "turnOff": "Slå decembereffekter fra",
+    "turnOn": "Slå decembereffekter til"
+  },
   "language": {
     "switch": "Skift til engelsk"
   },
@@ -32,7 +39,8 @@
     "private": "Privat",
     "public": "Offentlig",
     "view": "Se projekt",
-    "repo": "Kildekode"
+    "repo": "Kildekode",
+    "stars": "{count, plural, one {# GitHub-stjerne} other {# GitHub-stjerner}}"
   },
   "about": {
     "title": "Om mig"
@@ -44,15 +52,41 @@
   "skills": {
     "title": "Kompetencer"
   },
+  "github": {
+    "title": "GitHub-aktivitet",
+    "intro": "Offentlig aktivitet for @{login} de sidste 12 måneder.",
+    "contributions": "Bidrag",
+    "commits": "Commits",
+    "pullRequests": "Pull requests",
+    "issues": "Issues",
+    "reviews": "Reviews",
+    "streak": "Dage i træk",
+    "followers": "Følgere",
+    "repositories": "Offentlige repos",
+    "topLanguages": "Top sprog",
+    "recentRepositories": "Seneste repositories",
+    "calendarLabel": "{count} bidrag de sidste 12 måneder",
+    "less": "Mindre",
+    "more": "Mere",
+    "stars": "{count, plural, one {# stjerne} other {# stjerner}}",
+    "updated": "Opdateret {date}",
+    "viewProfile": "Se GitHub-profil",
+    "noLanguages": "Ingen sprogdata endnu."
+  },
   "footer": {
     "me": "GET /me",
-    "github": "GitHub"
+    "github": "GitHub",
+    "version": "Version {version}"
   },
   "themes": {
     "original": {
       "windowLabel": "Terminal",
       "aboutLabel": "Profil",
-      "bioLabel": "Kort fortalt"
+      "bioLabel": "Kort fortalt",
+      "terminalRole": "rolle",
+      "terminalBased": "baseret",
+      "terminalStack": "stack",
+      "terminalStackValue": "Mennesker / Infrastruktur / Cloud / Udvikling / AI / ESM / ITIL"
     }
   }
 }

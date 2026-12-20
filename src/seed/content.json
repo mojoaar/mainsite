@@ -4,7 +4,7 @@
     "name": "Morten Johansen",
     "handle": "mojoaar",
     "dob": "1980-08-13",
-    "avatarPath": "/avatar.png",
+    "avatarPath": "/avatar-2024.png",
     "faviconPath": "/favicon.ico",
     "sourceRepoUrl": "https://github.com/mojoaar/mainsite",
     "enabledSections": ["home", "projects", "about", "experience", "skills"],
@@ -13,20 +13,20 @@
   "profileTranslations": {
     "en": {
       "tagline": "// enterprise it leader & open-source tinkerer",
-      "intro": "Building and running complex infrastructure & cloud environments for 18+ years. Spent the last 5 leading global ops @ JYSK - 15 people, real budgets, and the quiet satisfaction of systems that heal themselves. Automation, architecture, and a few hard-earned lessons hold it all together. Father, husband, open-source tinkerer by night, with the occasional side project that scratches an itch.",
+      "intro": "Building and running complex infrastructure & cloud environments for 18+ years. Spent the last 6 years leading global ops @ JYSK - 15 people, real budgets, and the quiet satisfaction of systems that heal themselves. Automation, architecture, and a few hard-earned lessons hold it all together. Father, husband, open-source tinkerer by night, with the occasional side project that scratches an itch.",
       "about": "Two decades in IT - from Lance Corporal to global ops leader. I've sat on both sides of every ticket, outage, and migration. What I've learned: good infrastructure is boring by design, automation is cheaper than burnout, and the best IT leaders still remember what it felt like to be on call at 3 AM.\n\nProcess that serves people, not the other way around. Clarity beats chaos every time.",
       "bio": "Enterprise IT leader with 18 years of experience designing and operating complex systems across hybrid environments. I lead a global team, operate cloud infrastructure, and automate everything I can - Terraform, OpenTofu, Python, Go, PowerShell. Passionate about ITSM/ESM done right and making technology invisible so people can do their best work.",
       "metaDescription": "Morten Johansen - Building and running complex infrastructure & cloud environments for 18+ years. Global ops leader, open-source tinkerer, and automation enthusiast.",
-      "location": "Denmark",
+      "location": "Aarhus, Denmark",
       "footer": "johansen.foo - query GET /me for JSON - github.com/mojoaar"
     },
     "da": {
       "tagline": "// enterprise IT-leder & open source-tænker",
-      "intro": "Bygger og driver kompleks infrastruktur & cloud-miljøer i 18+ år. De sidste 5 år har jeg ledt global ops @ JYSK – 15 mennesker, rigtige budgetter og den stille tilfredshed ved systemer, der heler sig selv. Automation, arkitektur og nogle hårdt tjente erfaringer holder det hele sammen. Far, ægtemand, open source-tænker om natten og med det ene sideprojekt, der kløer et sted.",
-      "about": "To årtier i IT – fra menig korporal til global ops-leder. Jeg har siddet på begge sider af hver ticket, nedbrud og migrering. Det, jeg har lært: god infrastruktur er kedelig af design, automation er billigere end burnout, og de bedste IT-ledere husker stadig, hvordan det føltes at være on call kl. 3 om natten.\n\nProcesser, der tjener mennesker, ikke omvendt. Klarhed slår kaos hver gang.",
-      "bio": "Enterprise IT-leder med 18 års erfaring med at designe og drive komplekse systemer på tværs af hybride miljøer. Jeg leder et globalt team, driver cloud-infrastruktur og automatiserer alt, hvad jeg kan – Terraform, OpenTofu, Python, Go, PowerShell. Brænder for ITSM/ESM, når det gøres rigtigt, og for at gøre teknologi usynlig, så folk kan gøre deres bedste arbejde.",
+      "intro": "Bygger og driver kompleks infrastruktur & cloud-miljøer i 18+ år. De sidste 6 år har jeg ledt global ops @ JYSK - 15 mennesker, rigtige budgetter og den stille tilfredshed ved systemer, der heler sig selv. Automation, arkitektur og nogle hårdt tjente erfaringer holder det hele sammen. Far, ægtemand, open source-tænker om natten og med det ene sideprojekt, der kløer et sted.",
+      "about": "To årtier i IT - fra menig korporal til global ops-leder. Jeg har siddet på begge sider af hver ticket, nedbrud og migrering. Det, jeg har lært: god infrastruktur er kedelig af design, automation er billigere end burnout, og de bedste IT-ledere husker stadig, hvordan det føltes at være on call kl. 3 om natten.\n\nProcesser, der tjener mennesker, ikke omvendt. Klarhed slår kaos hver gang.",
+      "bio": "Enterprise IT-leder med 18 års erfaring med at designe og drive komplekse systemer på tværs af hybride miljøer. Jeg leder et globalt team, driver cloud-infrastruktur og automatiserer alt, hvad jeg kan - Terraform, OpenTofu, Python, Go, PowerShell. Brænder for ITSM/ESM, når det gøres rigtigt, og for at gøre teknologi usynlig, så folk kan gøre deres bedste arbejde.",
       "metaDescription": "Morten Johansen - Bygger og driver kompleks infrastruktur & cloud-miljøer i 18+ år. Global ops-leder, open source-tænker og automation-entusiast.",
-      "location": "Danmark",
+      "location": "Aarhus, Danmark",
       "footer": "johansen.foo - spørg GET /me for JSON - github.com/mojoaar"
     }
   },
@@ -79,7 +79,7 @@
       "slug": "echo",
       "name": "echo",
       "url": "https://echo.johansen.foo",
-      "repoUrl": null,
+      "repoUrl": "https://github.com/mojoaar/echo",
       "visibility": "public",
       "description": {
         "en": "What you look like from the internet's perspective - WAN IP, ISP, location, timezone and more. No server. No tracking. Pure client-side.",
@@ -87,14 +87,14 @@
       }
     },
     {
-      "slug": "homelab",
-      "name": "homelab",
-      "url": null,
+      "slug": "hucore",
+      "name": "hucore",
+      "url": "https://github.com/mojoaar/hucore",
       "repoUrl": null,
-      "visibility": "private",
+      "visibility": "public",
       "description": {
-        "en": "Four-node Proxmox VE 9 cluster (dagobah, geonosis, mendavi, serenno) running Ceph storage, SDN, HA, and a mix of LXC containers and QEMU VMs.",
-        "da": "Proxmox VE 9-klynge med fire noder (dagobah, geonosis, mendavi, serenno), der kører Ceph-lagring, SDN, HA og en blanding af LXC-containere og QEMU-VM'er."
+        "en": "Minimal, responsive blog theme for Hugo based on Hemingway2, with Disqus, OpenGraph, social sharing, and analytics support.",
+        "da": "Minimalt, responsivt blogtema til Hugo baseret på Hemingway2 med Disqus, OpenGraph, social deling og analysestøtte."
       }
     },
     {
@@ -109,47 +109,47 @@
       }
     },
     {
-      "slug": "ignite",
-      "name": "ignite",
-      "url": "https://ignite.johansen.foo",
-      "repoUrl": null,
-      "visibility": "public",
-      "description": {
-        "en": "Provisioning with a heartbeat - AI-guided conversational interviews that generate project specs, agent guides, implementation plans, and READMEs. Wails desktop GUI.",
-        "da": "Provisionering med en puls - AI-guidede samtaleinterviews, der genererer projektspecifikationer, agentguider, implementeringsplaner og README'er. Wails desktop-GUI."
-      }
-    },
-    {
-      "slug": "kanzo",
-      "name": "kanzo",
-      "url": "https://github.com/mojoaar/kanzo",
-      "repoUrl": null,
-      "visibility": "public",
-      "description": {
-        "en": "Kanban board with configurable columns, drag & drop, GitHub sync, people & category systems, 13 themes, and full PWA support.",
-        "da": "Kanban-tavle med konfigurerbare kolonner, træk og slip, GitHub-synkronisering, person- og kategorisystemer, 13 temaer og fuld PWA-understøttelse."
-      }
-    },
-    {
-      "slug": "krypt",
-      "name": "krypt",
-      "url": "https://krypt.johansen.foo",
-      "repoUrl": null,
-      "visibility": "public",
-      "description": {
-        "en": "Terminal password manager with AES-256-GCM encryption, Argon2id key derivation, optional 2FA, and GitHub Gist sync. Built with Bubble Tea.",
-        "da": "Terminal-baseret password manager med AES-256-GCM-kryptering, Argon2id-nøgleafledning, valgfri 2FA og GitHub Gist-synkronisering. Bygget med Bubble Tea."
-      }
-    },
-    {
       "slug": "mindmatrix",
       "name": "mindmatrix",
       "url": "https://mindmatrix.johansen.foo",
-      "repoUrl": null,
+      "repoUrl": "https://github.com/mojoaar/mindmatrix",
       "visibility": "public",
       "description": {
         "en": "Markdown-first, self-hosted, multi-user knowledge hub with realtime collaboration, backlinks, version history, plugins, and full REST API.",
         "da": "Markdown-først, selvhostet videnshub til flere brugere med realtidssamarbejde, backlinks, versionshistorik, plugins og fuld REST-API."
+      }
+    },
+    {
+      "slug": "pillar",
+      "name": "pillar",
+      "url": "https://github.com/mojoaar/pillar",
+      "repoUrl": null,
+      "visibility": "public",
+      "description": {
+        "en": "Self-hosted web remote-access gateway with browser-based SSH terminal and VNC desktop sessions, Proxmox VE integration, MFA, API keys, and themes. Built with Next.js.",
+        "da": "Selvhostet web-baseret remote-access-gateway med SSH-terminal og VNC-desktop i browseren, Proxmox VE-integration, MFA, API-nøgler og temaer. Bygget med Next.js."
+      }
+    },
+    {
+      "slug": "rtop",
+      "name": "rtop",
+      "url": "https://github.com/mojoaar/rtop",
+      "repoUrl": null,
+      "visibility": "public",
+      "description": {
+        "en": "Terminal system monitor in the style of top and bpytop, written in Rust with ratatui and crossterm. Live CPU, memory, GPU, network, disk, battery, sensors, and a sortable process table.",
+        "da": "Terminal-baseret systemmonitor i stil med top og bpytop, skrevet i Rust med ratatui og crossterm. Live CPU, hukommelse, GPU, netværk, disk, batteri, sensorer og en sorterbar procesliste."
+      }
+    },
+    {
+      "slug": "sigrun",
+      "name": "sigrun",
+      "url": "https://github.com/mojoaar/sigrun",
+      "repoUrl": null,
+      "visibility": "public",
+      "description": {
+        "en": "Cross-platform SSH connection and key manager - connections and keys in a local encrypted vault, served to ssh through a built-in OpenSSH agent. Desktop app, CLI, and Rust/Tauri.",
+        "da": "SSH-forbindelses- og nøglehåndtering på tværs af platforme - forbindelser og nøgler i en lokal krypteret vault, som ssh bruger via en indbygget OpenSSH-agent. Desktop-app, CLI og Rust/Tauri."
       }
     }
   ],
@@ -161,6 +161,10 @@
       "role": {
         "en": "Team Manager, IT Server Operations",
         "da": "Teamleder, IT-serverdrift"
+      },
+      "description": {
+        "en": "Working as a Team Manager for the IT Server department at JYSK dealing with classic infrastructure, cloud environments and automation in general.",
+        "da": "Arbejder som teamleder i IT Server-afdelingen hos JYSK med klassisk infrastruktur, cloud-miljøer og automatisering generelt."
       }
     },
     {
@@ -170,6 +174,10 @@
       "role": {
         "en": "Team Leader, IT Server Operations Nordic",
         "da": "Teamleder, IT-serverdrift Norden"
+      },
+      "description": {
+        "en": "Working as a Team Leader for the IT Server department at JYSK dealing with classic infrastructure, cloud environments and automation in general.",
+        "da": "Arbejder som teamleder i IT Server-afdelingen hos JYSK med klassisk infrastruktur, cloud-miljøer og automatisering generelt."
       }
     },
     {
@@ -179,6 +187,10 @@
       "role": {
         "en": "Senior Consultant, ServiceNow",
         "da": "Senior konsulent, ServiceNow"
+      },
+      "description": {
+        "en": "Delivered ServiceNow consulting and implementation projects for enterprise customers, covering ITSM, ITIL processes and platform customization.",
+        "da": "Leverede ServiceNow-rådgivning og implementeringsprojekter for store kunder med fokus på ITSM, ITIL-processer og tilpasning af platformen."
       }
     },
     {
@@ -188,6 +200,10 @@
       "role": {
         "en": "Systems Consultant, ServiceNow & Azure",
         "da": "Systemkonsulent, ServiceNow & Azure"
+      },
+      "description": {
+        "en": "Consulted on ServiceNow and Microsoft Azure solutions, helping customers automate workflows and move services to the cloud.",
+        "da": "Rådgav om ServiceNow- og Microsoft Azure-løsninger og hjalp kunder med at automatisere arbejdsgange og flytte tjenester til cloud."
       }
     },
     {
@@ -197,6 +213,10 @@
       "role": {
         "en": "Automation Engineer",
         "da": "Automationsingeniør"
+      },
+      "description": {
+        "en": "Built automation for enterprise IT operations, scripting repetitive tasks and improving reliability across systems.",
+        "da": "Byggede automatisering til enterprise IT-drift, scriptede gentagne opgaver og forbedrede stabiliteten på tværs af systemer."
       }
     },
     {
@@ -206,6 +226,10 @@
       "role": {
         "en": "Enterprise Systems Management Administrator",
         "da": "Administrator, Enterprise Systems Management"
+      },
+      "description": {
+        "en": "Administered enterprise systems management tools and monitoring, keeping servers, clients and software deployments running.",
+        "da": "Administrerede enterprise-systemstyringsværktøjer og overvågning og holdt servere, klienter og softwareudrulninger kørende."
       }
     },
     {
@@ -215,6 +239,10 @@
       "role": {
         "en": "Senior Technical Analyst",
         "da": "Senior teknisk analytiker"
+      },
+      "description": {
+        "en": "Supported and analyzed enterprise IT systems, troubleshooting technical issues and improving day-to-day operations.",
+        "da": "Understøttede og analyserede enterprise IT-systemer, fejlsøgte tekniske problemer og forbedrede den daglige drift."
       }
     },
     {
@@ -224,42 +252,265 @@
       "role": {
         "en": "Lance Corporal, Tank Squadron",
         "da": "Korporal, panserskadron"
+      },
+      "description": {
+        "en": "Served as a Lance Corporal in a tank squadron in the Danish armed forces. First as a tank gunner then a quarter master assistant. Deployed to Iraq on Team 4 in 2003 with a Light Recon Squadron.",
+        "da": "Tjente som korporal i en panserskadron i Forsvaret. Først som skytte i kampvogn, derefter som assisterende kvartermester. Udsendt til Irak på Team 4 i 2003 med en let rekognosceringseskadron."
       }
     }
   ],
   "skills": [
-    { "name": "ITSM", "label": { "en": null, "da": null } },
-    { "name": "ESM", "label": { "en": null, "da": null } },
-    { "name": "ServiceNow", "label": { "en": null, "da": null } },
-    { "name": "Jira", "label": { "en": null, "da": null } },
-    { "name": "ITIL", "label": { "en": null, "da": null } },
-    { "name": "Azure", "label": { "en": null, "da": null } },
-    { "name": "Google Cloud", "label": { "en": null, "da": null } },
-    { "name": "VMware", "label": { "en": null, "da": null } },
-    { "name": "KVM", "label": { "en": null, "da": null } },
-    { "name": "Proxmox", "label": { "en": null, "da": null } },
-    { "name": "Terraform", "label": { "en": null, "da": null } },
-    { "name": "OpenTofu", "label": { "en": null, "da": null } },
-    { "name": "IaC", "label": { "en": null, "da": null } },
-    { "name": "Automation", "label": { "en": null, "da": "Automatisering" } },
-    { "name": "Scripting", "label": { "en": null, "da": null } },
-    { "name": "Python", "label": { "en": null, "da": null } },
-    { "name": "Go", "label": { "en": null, "da": null } },
-    { "name": "PowerShell", "label": { "en": null, "da": null } },
-    { "name": "Active Directory", "label": { "en": null, "da": null } },
-    { "name": "Entra ID", "label": { "en": null, "da": null } },
-    { "name": "Linux", "label": { "en": null, "da": null } },
-    { "name": "Windows", "label": { "en": null, "da": null } },
-    { "name": "MacOS", "label": { "en": null, "da": null } },
-    { "name": "AI", "label": { "en": null, "da": null } },
-    { "name": "Leadership", "label": { "en": null, "da": "Ledelse" } },
-    { "name": "Management", "label": { "en": null, "da": null } },
-    { "name": "Budget", "label": { "en": null, "da": null } },
-    { "name": "Hosting", "label": { "en": null, "da": null } },
     {
-      "name": "Web Development",
-      "label": { "en": null, "da": "Webudvikling" }
+      "name": "Active Directory",
+      "label": {
+        "en": null,
+        "da": null
+      }
     },
-    { "name": "Presenting", "label": { "en": null, "da": "Præsentation" } }
+    {
+      "name": "AI / LLM",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "AI Development",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Automation",
+      "label": {
+        "en": null,
+        "da": "Automatisering"
+      }
+    },
+    {
+      "name": "Budget",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Business Processes",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Cloud Environments",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Compute (VM/Containers)",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Configuration Management",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Contract Management",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Datacenter",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Development",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Entra ID",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "ESM / ITIL",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "High Availability",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Hosting",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Hypervisors",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Infrastructure",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Infrastructure as Code",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Invoicing",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Leadership",
+      "label": {
+        "en": null,
+        "da": "Ledelse"
+      }
+    },
+    {
+      "name": "Linux",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Management",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Microsoft 365",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Microsoft Infrastructure",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "People Management",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Presenting",
+      "label": {
+        "en": null,
+        "da": "Præsentation"
+      }
+    },
+    {
+      "name": "Project Management",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Scaling",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Scripting",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Security",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "ServiceNow",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Stakeholder Management",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Storage",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "UNIX",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    },
+    {
+      "name": "Vendor Management",
+      "label": {
+        "en": null,
+        "da": null
+      }
+    }
   ]
 }

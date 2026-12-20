@@ -73,6 +73,22 @@ try {
     200,
     100,
   );
+  const starInsert = sqlite.prepare(
+    'INSERT INTO github_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?)',
+  );
+  const fetchedAt = new Date(now).toISOString();
+  const repoStars = {
+    'mojoaar/atlascmdb': 12,
+    'mojoaar/clutch': 9,
+    'mojoaar/hucore': 7,
+    'mojoaar/icloud-mailflow': 14,
+    'mojoaar/pillar': 11,
+    'mojoaar/rtop': 21,
+    'mojoaar/sigrun': 5,
+  };
+  for (const [repo, stars] of Object.entries(repoStars)) {
+    starInsert.run(`stars:${repo}`, JSON.stringify({ stars }), fetchedAt);
+  }
 } finally {
   sqlite.close();
 }

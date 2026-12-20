@@ -23,6 +23,8 @@ const projectUrl = 'https://example.com/e2e-project';
 const experienceCompany = 'e2e company';
 const experienceRoleEn = 'e2e role';
 const experienceRoleDa = 'e2e dansk rolle';
+const experienceDescriptionEn = 'e2e role description';
+const experienceDescriptionDa = 'e2e dansk rollebeskrivelse';
 const experienceStart = '2024-03-01';
 const experienceEnd = '2025-06-30';
 const skillName = 'e2e skill';
@@ -194,7 +196,7 @@ test('site settings: toggling skills hides and restores the public section', asy
   await expect(page.getByRole('status')).toContainText('Site settings saved.');
   await page.goto('/');
   await expect(page.locator('#skills')).toBeVisible();
-  await expect(page.locator('#skills li')).toHaveCount(30);
+  await expect(page.locator('#skills li')).toHaveCount(36);
 });
 
 test('projects: create, publish, unpublish, and private visibility flow', async ({
@@ -344,6 +346,17 @@ test('projects: preserves typed translations and publish state after a validatio
   await page.getByLabel('Published').check();
   await page.getByRole('button', { name: 'Create project' }).click();
   await expect(page).toHaveURL(/\/admin\/projects$/);
+
+  const createdRow = page.locator('[data-testid="project-row"]', {
+    hasText: 'e2e preserve project',
+  });
+  await createdRow
+    .getByRole('button', { name: 'Delete e2e preserve project' })
+    .click();
+  await createdRow
+    .getByRole('button', { name: 'Confirm delete e2e preserve project' })
+    .click();
+  await expect(createdRow).toHaveCount(0);
 });
 
 test('projects: reorder with up/down buttons and delete removes from public pages', async ({
@@ -519,8 +532,10 @@ test('experience: validate dates, create with EN/DA roles, reorder, and delete',
   await page.getByLabel('Start date').fill(experienceStart);
   await page.getByLabel('End date').fill(experienceEnd);
   await page.getByLabel('Role (EN)').fill(experienceRoleEn);
+  await page.getByLabel('Description (EN)').fill(experienceDescriptionEn);
   await page.getByRole('tab', { name: 'Dansk' }).click();
   await page.getByLabel('Role (DA)').fill(experienceRoleDa);
+  await page.getByLabel('Description (DA)').fill(experienceDescriptionDa);
   await page.getByRole('button', { name: 'Create experience' }).click();
   await expect(page).toHaveURL(/\/admin\/experience$/);
   const addedRow = page.locator('[data-testid="experience-row"]', {
@@ -535,12 +550,22 @@ test('experience: validate dates, create with EN/DA roles, reorder, and delete',
       hasText: experienceCompany,
     }),
   ).toContainText(experienceRoleEn);
+  await expect(
+    page.locator('#experience [data-testid="experience-row"]', {
+      hasText: experienceCompany,
+    }),
+  ).toContainText(experienceDescriptionEn);
   await page.goto('/da');
   await expect(
     page.locator('#experience [data-testid="experience-row"]', {
       hasText: experienceCompany,
     }),
   ).toContainText(experienceRoleDa);
+  await expect(
+    page.locator('#experience [data-testid="experience-row"]', {
+      hasText: experienceCompany,
+    }),
+  ).toContainText(experienceDescriptionDa);
 
   await page.goto('/admin/experience');
   const rowToMove = page.locator('[data-testid="experience-row"]', {
@@ -599,7 +624,7 @@ test('skills: create with optional DA label, reorder, and delete', async ({
     page.getByRole('heading', { name: 'Skills', level: 1 }),
   ).toBeVisible();
   await expect(page.locator('[data-testid="skill-row"]').first()).toContainText(
-    'ITSM',
+    'Active Directory',
   );
 
   await page.goto('/admin/skills/new');
@@ -627,7 +652,7 @@ test('skills: create with optional DA label, reorder, and delete', async ({
     .locator('[data-testid="skill-row"]', { hasText: skillName })
     .getByRole('button', { name: `Move ${skillName} up` })
     .click();
-  await expect(page.locator('[data-testid="skill-row"]').nth(29)).toContainText(
+  await expect(page.locator('[data-testid="skill-row"]').nth(35)).toContainText(
     skillName,
   );
   await page.goto('/da');
@@ -638,7 +663,7 @@ test('skills: create with optional DA label, reorder, and delete', async ({
         .replace(/^\+\s*/, '')
         .trim(),
   );
-  expect(skillTexts.slice(-2)).toEqual([skillLabelDa, 'Præsentation']);
+  expect(skillTexts.slice(-2)).toEqual([skillLabelDa, 'Vendor Management']);
 
   await page.goto('/admin/skills');
   const rowToDelete = page.locator('[data-testid="skill-row"]', {

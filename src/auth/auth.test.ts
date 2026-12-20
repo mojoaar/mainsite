@@ -47,6 +47,7 @@ const ENV_KEYS = [
   'APP_URL',
   'ADMIN_BOOTSTRAP_USERNAME',
   'ADMIN_BOOTSTRAP_PASSWORD',
+  'ADMIN_MFA_REQUIRED',
 ] as const;
 const originalEnv = Object.fromEntries(
   ENV_KEYS.map((key) => [key, process.env[key]]),
@@ -70,6 +71,7 @@ async function withAuthTest<T>(
     process.env.APP_URL = 'http://localhost:3000';
     delete process.env.ADMIN_BOOTSTRAP_USERNAME;
     delete process.env.ADMIN_BOOTSTRAP_PASSWORD;
+    delete process.env.ADMIN_MFA_REQUIRED;
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
@@ -853,6 +855,43 @@ describe('login flow', () => {
       if (totp.stage !== 'totp') throw new Error('expected totp');
       expect(verifySessionToken(totp.pendingToken)?.pending).toBe(true);
     });
+  });
+
+  it('creates a full session on password login when admin MFA is optional', async () => {
+    await withAuthTest(
+      async (db) => {
+        const admin = await seedAdmin();
+        const login = await loginPassword(
+          'admin',
+          'admin-password',
+          '203.0.113.5',
+        );
+        expect(login.stage).toBe('complete');
+        if (login.stage !== 'complete') throw new Error('expected complete');
+        expect(verifySessionToken(login.token)).toEqual({
+          userId: admin.id,
+          username: 'admin',
+          pending: false,
+        });
+        expect(login.expiresAt).toBeTruthy();
+        expect(db.select().from(sessions).all()).toHaveLength(1);
+        expect(db.select().from(sessions).all()[0]?.pending).toBe(false);
+
+        db.update(adminUsers)
+          .set({ totpEnabled: true, totpSecret: generateTotpSecret() })
+          .where(eq(adminUsers.id, admin.id))
+          .run();
+        const enrolled = await loginPassword(
+          'admin',
+          'admin-password',
+          '203.0.113.6',
+        );
+        expect(enrolled.stage).toBe('complete');
+        if (enrolled.stage !== 'complete') throw new Error('expected complete');
+        expect(verifySessionToken(enrolled.token)?.pending).toBe(false);
+      },
+      { ADMIN_MFA_REQUIRED: 'false' },
+    );
   });
 
   it('promotes a pending session after TOTP and invalidates the old pending token', async () => {

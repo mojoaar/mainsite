@@ -33,8 +33,8 @@ describe('GET /me', () => {
       ]);
       expect(body.projects).toHaveLength(9);
       expect(
-        body.projects.find((p: { name: string }) => p.name === 'homelab').url,
-      ).toBeNull();
+        body.projects.find((p: { name: string }) => p.name === 'rtop').url,
+      ).toBe('https://github.com/mojoaar/rtop');
       expect(Object.keys(body.projects[0])).toEqual([
         'name',
         'url',
@@ -47,8 +47,8 @@ describe('GET /me', () => {
       expect(body.projects[0].description).toBe(
         content.projects[0].description.en,
       );
-      expect(body.skills).toHaveLength(30);
-      expect(body.skills).toContain('ITSM');
+      expect(body.skills).toHaveLength(36);
+      expect(body.skills).toContain('ESM / ITIL');
       expect(body.skills).toContain('Automation');
       expect(body.social.github).toBe(
         content.socials.find((social) => social.platform === 'github')?.url,
@@ -83,13 +83,13 @@ describe('GET /me', () => {
     await withTestDb(async (db) => {
       seedTestContent();
       db.prepare(
-        "UPDATE projects SET published = 0 WHERE slug = 'kanzo'",
+        "UPDATE projects SET published = 0 WHERE slug = 'pillar'",
       ).run();
       const res = await GET(new Request('http://localhost/me'));
       const body = await res.json();
       expect(body.projects).toHaveLength(8);
       expect(
-        body.projects.some((p: { name: string }) => p.name === 'kanzo'),
+        body.projects.some((p: { name: string }) => p.name === 'pillar'),
       ).toBe(false);
     });
   });

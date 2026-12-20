@@ -109,6 +109,13 @@ export async function loginPasswordAction(
   const username = String(formData.get('username') ?? '');
   const password = String(formData.get('password') ?? '');
   const result = await loginPassword(username, password, await clientIp());
+  if (result.stage === 'complete') {
+    const cookieStore = await cookies();
+    cookieStore.set(ADMIN_SESSION_COOKIE, result.token, sessionCookieOptions());
+    revalidatePath('/(admin)/admin', 'layout');
+    redirect('/admin');
+    return {};
+  }
   if (!('pendingToken' in result)) {
     return {
       error: result.stage === 'rate_limited' ? RATE_LIMIT_ERROR : GENERAL_ERROR,
@@ -282,8 +289,11 @@ export async function confirmTotpReenrollAction(
   ) {
     return { error: RATE_LIMIT_ERROR };
   }
+  const current = getAdminByUsername(admin.username);
   try {
-    const recoveryCodes = await confirmTotpReenrollment(admin.userId, code);
+    const recoveryCodes = current?.totpEnabled
+      ? await confirmTotpReenrollment(admin.userId, code)
+      : await confirmTotpEnrollment(admin.userId, code);
     return { recoveryCodes };
   } catch (error) {
     if (error instanceof AppError && error.code === 'invalid_code') {

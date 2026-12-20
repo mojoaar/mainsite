@@ -1,0 +1,1 @@
+ALTER TABLE `experience_translations` ADD `description` text;

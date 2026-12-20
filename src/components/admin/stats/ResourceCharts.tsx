@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { StatsRange } from '../../../services/stats';
 import type { ResourceRow } from '../../../services/stats';
 import { bytes } from './ResourceCards';
@@ -158,9 +159,10 @@ export default function ResourceCharts({
           <p className="admin-note">Up to 30 days of five-minute samples.</p>
           <nav className="admin-range" aria-label="Resource trend range">
             {RANGES.map((option) => (
-              <a
+              <Link
                 key={option}
                 href={`?range=${option}`}
+                scroll={false}
                 className={
                   option === range
                     ? 'admin-range-link admin-range-link--active'
@@ -169,11 +171,15 @@ export default function ResourceCharts({
                 aria-current={option === range ? 'true' : undefined}
               >
                 {option}
-              </a>
+              </Link>
             ))}
-            <a href={`?range=${range}`} className="admin-range-link">
+            <Link
+              href={`?range=${range}`}
+              scroll={false}
+              className="admin-range-link"
+            >
               Refresh
-            </a>
+            </Link>
           </nav>
         </div>
       </div>

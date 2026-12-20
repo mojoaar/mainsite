@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { getEnv } from '../lib/env';
 import { getAdminByUsername } from './bootstrap';
 import { hashPassword, verifyPassword } from './password';
 import {
@@ -17,6 +18,7 @@ export { clientIpFromHeaders } from './rate-limit';
 
 export type PasswordLoginResult =
   | { stage: 'totp' | 'enroll'; pendingToken: string }
+  | { stage: 'complete'; token: string; expiresAt: string }
   | { stage: 'invalid' | 'rate_limited' };
 
 export type SecondFactorLoginResult =
@@ -56,6 +58,11 @@ export async function loginPassword(
     recordRateLimitFailure(ipKey);
     recordRateLimitFailure(userKey);
     return { stage: 'invalid' };
+  }
+
+  if (!getEnv().ADMIN_MFA_REQUIRED) {
+    const session = await createSession(user.id, { pending: false });
+    return { stage: 'complete', ...session };
   }
 
   const { token } = await createSession(user.id, { pending: true });

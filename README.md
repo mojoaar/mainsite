@@ -1,18 +1,22 @@
 # mainsite
 
-A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwind CSS, and SQLite (Drizzle ORM). It serves a localized public profile in English and Danish, a versioned REST API, a stateless MCP endpoint for AI clients, and an admin area with TOTP MFA and API token management.
+A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwind CSS, and SQLite (Drizzle ORM). It serves a localized public profile in English and Danish, a versioned REST API, a stateless MCP endpoint for AI clients, and an admin area with optional TOTP MFA (required by default) and API token management.
 
 ## Features
 
 - Localized public site (English at `/`, Danish at `/da`) with light/dark theme and responsive layout.
+- Typewriter hero terminal, toggleable December effects (snow, fireworks on December 31; default on configurable with `SEASONAL_EFFECTS_DEFAULT`), and a floating back-to-top button.
+- Localized project list with GitHub star badges for linked public repositories.
+- Optional GitHub activity section (contributions, stats, top languages, recent repositories) when `GITHUB_TOKEN` is set.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
-- Built-in site content management for profile, projects, experience, skills, and site settings.
+- Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
+- In-app documentation at `/docs`, linked from the admin navigation.
 - Revision history for content changes, with snapshots and restore.
-- Admin authentication with argon2id passwords, TOTP MFA with replay protection, recovery codes, hashed sessions, CSRF checks, and rate limiting.
+- Admin authentication with argon2id passwords, TOTP MFA required by default (`ADMIN_MFA_REQUIRED=false` makes it optional), recovery codes, hashed sessions, CSRF checks, and rate limiting.
 - Versioned REST API under `/api/v1` with bearer tokens and `read`/`write` scopes.
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` exposing content, revision, and stats tools.
-- Built-in resource sampler (CPU, memory, data volume, network) and SQLite storage breakdown.
-- Optional Umami analytics script and admin stats panel.
+- Built-in resource sampler (CPU, memory, storage breakdown, network, and trend charts) with no external analytics required.
+- Optional Umami analytics script, admin panel, and stats endpoints.
 - Security headers including a runtime Content-Security-Policy, a non-root standalone Docker image, and a GHCR release workflow.
 
 ## Local development
@@ -25,11 +29,11 @@ cp .env.example .env
 # Edit .env and set SESSION_SECRET (openssl rand -hex 32) and admin bootstrap values.
 set -a; . ./.env; set +a
 npm run db:migrate
-npm run seed
+npm run seed # optional; otherwise create the profile in /admin
 npm run dev
 ```
 
-The site runs at `http://localhost:3000` and the admin area at `http://localhost:3000/admin`.
+The site runs at `http://localhost:3000`, the admin area at `http://localhost:3000/admin`, and full documentation at `http://localhost:3000/docs`.
 
 Scripts such as `db:migrate` and `seed` read environment variables from the shell, not from `.env` automatically. The last line above exports `.env` into the current shell before running them. `npm run dev` loads `.env` itself.
 
@@ -37,16 +41,19 @@ Scripts such as `db:migrate` and `seed` read environment variables from the shel
 
 | Variable                   | Required     | Description                                                                                                                                                                                                                          |
 | -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `APP_URL`                  | Yes          | Public base URL used for canonical links, sitemap, cookies, and CSRF origin checks. Example: `https://johansen.foo`.                                                                                                                 |
-| `DATABASE_PATH`            | Yes          | SQLite database file path. Local default `./data/site.db`; container default `/data/site.db`.                                                                                                                                        |
-| `SESSION_SECRET`           | Yes          | Secret used to sign sessions and tokens. At least 32 characters; generate with `openssl rand -hex 32`.                                                                                                                               |
+| `APP_URL`                  | No           | Public base URL used for canonical links, sitemap, cookies, and CSRF origin checks. Default `http://localhost:3000`; set explicitly in production, for example `https://johansen.foo`.                                               |
+| `DATABASE_PATH`            | No           | SQLite database file path. Default `./data/site.db`; container sets `/data/site.db`.                                                                                                                                                 |
+| `SESSION_SECRET`           | Yes          | Secret used to HMAC-sign session tokens. At least 32 characters; generate with `openssl rand -hex 32`.                                                                                                                               |
 | `ADMIN_BOOTSTRAP_USERNAME` | No           | Initial admin username, used only when no admin user exists yet.                                                                                                                                                                     |
 | `ADMIN_BOOTSTRAP_PASSWORD` | No           | Initial admin password, used only when no admin user exists yet.                                                                                                                                                                     |
+| `ADMIN_MFA_REQUIRED`       | No           | Require TOTP MFA for admin sign-in. Default `true`. Set `false` to make MFA optional; admins can still enable it from `/admin/account`.                                                                                              |
+| `SEASONAL_EFFECTS_DEFAULT` | No           | Default state of December snow and New Year fireworks for visitors without a saved toggle preference. Default `true`; set `false` to start disabled. Also settable via `${SEASONAL_EFFECTS_DEFAULT:-true}` in `docker-compose.yml`.  |
 | `TRUSTED_PROXY_HOPS`       | No           | Number of reverse proxy hops trusted for `X-Forwarded-For` client IPs. Default `1` behind one proxy.                                                                                                                                 |
 | `UMAMI_SCRIPT_URL`         | No           | Umami tracking script URL, for example `https://cloud.umami.is/script.js` or your self-hosted instance script. Its origin is added to the CSP at runtime.                                                                            |
 | `UMAMI_WEBSITE_ID`         | No           | Umami website ID. The tracking script is enabled only when both script URL and website ID are set.                                                                                                                                   |
 | `UMAMI_API_URL`            | No           | Umami API base for the admin stats panel: instance origin (for example `https://analytics.example.com`), or an explicit `.../api` or `.../v1` base. For Umami Cloud use `https://api.umami.is/v1` (the bare cloud base needs `/v1`). |
 | `UMAMI_API_KEY`            | No           | Umami API key for the admin stats panel. The API panel is enabled only when `UMAMI_API_URL`, `UMAMI_API_KEY`, and `UMAMI_WEBSITE_ID` are set.                                                                                        |
+| `GITHUB_TOKEN`             | No           | Read-only GitHub token for the public activity widget (profile handle from site settings). Leave unset to hide the widget. A fine-grained token with public profile read access is enough.                                           |
 | `RESOURCE_CGROUP_PATH`     | No           | Override for the cgroup path read by the resource sampler. Default `/sys/fs/cgroup`.                                                                                                                                                 |
 | `RESOURCE_DATA_PATH`       | No           | Override for the data directory whose size and free space are reported. Default `/data`.                                                                                                                                             |
 | `RESOURCE_NET_PATH`        | No           | Override for the network statistics file. Default `/proc/net/dev`.                                                                                                                                                                   |
@@ -58,9 +65,10 @@ See `.env.example` for a ready-to-copy template.
 ## Admin, MFA, and lockout reset
 
 1. Set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` before first start. When no admin exists, startup creates one with an argon2id password hash. Later value changes are ignored.
-2. Sign in at `/admin/login`. First login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the recovery codes shown once.
+2. Sign in at `/admin/login`. By default, first login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the recovery codes shown once. Set `ADMIN_MFA_REQUIRED=false` to skip TOTP at login; it can then be enabled from `/admin/account`.
 3. Create REST/MCP API tokens at `/admin/tokens`. Tokens are shown in plaintext once; only a hash and prefix are stored. Choose `read` or `write` scope and revoke tokens you no longer need.
 4. Change the password, sign out other sessions, and use recovery codes at `/admin/account`.
+5. See `/docs` in the running app for complete documentation of routes, content rules, API, MCP, stats, deployment, and backups.
 
 Repeated failed logins are rate limited and can lock out the account. To recover access (or reset a lost password/TOTP), run the reset command. It sets a new password and clears TOTP, recovery codes, and all sessions:
 
@@ -110,7 +118,7 @@ For host-local development, `sqlite3 data/site.db ".backup 'site-backup.db'"` pr
 
 ## REST API
 
-Base path: `/api/v1`. Responses are JSON with `Cache-Control: no-store`.
+Base path: `/api/v1`. Responses are JSON with `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 
 - `GET /api/v1/health` is public and returns `{ "status": "ok", "version": "1.0.0" }`.
 - All other endpoints require `Authorization: Bearer mst_...` with an API token created in the admin area.
@@ -149,7 +157,7 @@ Errors use a consistent envelope:
 }
 ```
 
-`details` is omitted when absent. Common status codes: `401 unauthorized`, `403 forbidden`, `404 not_found`, `422 validation_error`, `500 internal_error`, `502 umami_unavailable`, `503 umami_not_configured`.
+`details` is omitted when absent. Common status codes: `401 unauthorized`, `403 forbidden`, `404 not_found`, `409 conflict`, `422 validation_error`, `500 internal_error`, `502 umami_unavailable`, `503 umami_not_configured`.
 
 Example:
 
@@ -168,7 +176,7 @@ There is also a public unauthenticated profile summary at `GET /me` (supports `?
 
 ## MCP endpoint
 
-`/api/mcp` serves a stateless Streamable HTTP MCP server authenticated with the same bearer tokens and scopes. Tools cover profile, projects, experience, skills, revisions, built-in resource/storage stats, and Umami stats. `read` tokens can call read tools and stats tools; write tools require a `write` token. Errors return actionable tool results with `isError: true`.
+`/api/mcp` serves a stateless Streamable HTTP MCP server authenticated with the same bearer tokens and scopes. Tools cover profile, projects, experience, skills, revisions, built-in resource/storage stats, and Umami stats. `read` tokens can call public content and stats tools. Mutating tools, `list_revisions`, `restore_revision`, and `get_profile` with `locale: all` require a `write` token. Errors return actionable tool results with `isError: true`.
 
 Example opencode remote MCP configuration:
 
@@ -188,7 +196,7 @@ Example opencode remote MCP configuration:
 
 ## Stats and analytics
 
-Built-in stats are always available in the admin dashboard and through `/api/v1/stats/resources` and `/api/v1/stats/storage`. The resource sampler records CPU, memory, data volume usage, and network rates every five minutes and keeps 30 days of samples. Paths can be adjusted with `RESOURCE_CGROUP_PATH`, `RESOURCE_DATA_PATH`, and `RESOURCE_NET_PATH`.
+Built-in stats are always available in the admin dashboard (Resources cards, SQLite storage breakdown, and resource trend charts) and through `/api/v1/stats/resources` and `/api/v1/stats/storage`. The resource sampler records CPU, memory, data volume usage, database/WAL/SHM sizes, uptime, and network rates every five minutes and keeps 30 days of samples. Missing or unsupported measurements appear as unavailable. Paths can be adjusted with `RESOURCE_CGROUP_PATH`, `RESOURCE_DATA_PATH`, and `RESOURCE_NET_PATH`.
 
 Umami analytics is optional:
 
@@ -240,7 +248,7 @@ docker build -t mainsite:local .
 
 ## Releases and versioning
 
-`package.json` is the source of truth for the app version; `/api/v1/health`, `/api/mcp` server metadata, and the admin footer show it. The repository follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and SemVer. `CHANGELOG.md` keeps an empty `## [Unreleased]` section at the top.
+`package.json` is the source of truth for the app version; `/api/v1/health`, `/api/mcp` server metadata, the admin footer, and the public footer show it. The public footer version links to the matching GitHub release tag when the Source repository URL is configured. The repository follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and SemVer. `CHANGELOG.md` keeps an empty `## [Unreleased]` section at the top.
 
 Release process:
 
@@ -249,12 +257,15 @@ Release process:
 3. Verify locally: `node scripts/check-version.mjs v1.1.0` (checks the tag matches `v<package.json version>` and that `CHANGELOG.md` has `## [<version>]`). Running the script without a tag argument only checks the changelog.
 4. Commit, then tag after merging: `git tag v1.1.0 && git push origin v1.1.0`.
 
+GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: `npm ci`, typecheck, lint, format check, unit tests, production build, and Playwright e2e tests.
+
 `.github/workflows/release.yml` runs on tags `v*` and on pushes to `main`:
 
-- On tags, it verifies the version/changelog, runs tests and build, then publishes `ghcr.io/mojoaar/mainsite` with tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`.
-- On `main`, it runs tests and build, then publishes tags `edge` and `sha-<commit>`.
+- On tags, it checks the version/changelog, runs typecheck, lint, format check, tests, build, and Playwright e2e, then publishes `ghcr.io/mojoaar/mainsite` with tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`.
+- On `main`, it runs the same verification suite, then publishes tags `edge` and `sha-<commit>`.
+- The publish job has `packages: write`; verify jobs only have `contents: read`.
 
-The first release is `v1.0.0`; create that tag after merging.
+The first release is `v1.0.0`; create that tag after committing and pushing the release commit.
 
 ## Tests and checks
 

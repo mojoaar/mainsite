@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAdminByUsername } from '../../../../auth/bootstrap';
 import { requireAdminOrRedirect } from '../../../../auth/require-admin';
 import {
   ChangePasswordForm,
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: 'Account' };
 
 export default async function AdminAccountPage() {
   const admin = await requireAdminOrRedirect();
+  const totpEnabled = Boolean(getAdminByUsername(admin.username)?.totpEnabled);
 
   return (
     <div className="admin-page">
@@ -26,13 +28,15 @@ export default async function AdminAccountPage() {
 
       <section className="admin-card" aria-labelledby="totp-heading">
         <h2 id="totp-heading">Authenticator app</h2>
-        <TotpReenrollForm />
+        <TotpReenrollForm enabled={totpEnabled} />
       </section>
 
-      <section className="admin-card" aria-labelledby="recovery-heading">
-        <h2 id="recovery-heading">Recovery codes</h2>
-        <RegenerateRecoveryForm />
-      </section>
+      {totpEnabled && (
+        <section className="admin-card" aria-labelledby="recovery-heading">
+          <h2 id="recovery-heading">Recovery codes</h2>
+          <RegenerateRecoveryForm />
+        </section>
+      )}
 
       <section className="admin-card" aria-labelledby="sessions-heading">
         <h2 id="sessions-heading">Sessions</h2>

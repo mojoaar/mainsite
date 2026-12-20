@@ -72,39 +72,83 @@ export function ExperienceForm({
       )}
       <LocaleTabs
         en={
-          <FormField
-            id="experience-role-en"
-            label="Role (EN)"
-            error={errors?.['translations.en.role']}
-          >
-            <input
+          <>
+            <FormField
               id="experience-role-en"
-              name="translations.en.role"
-              className="admin-input"
-              type="text"
-              defaultValue={
-                v?.['translations.en.role'] ?? experience?.translations.en ?? ''
-              }
-            />
-          </FormField>
+              label="Role (EN)"
+              error={errors?.['translations.en.role']}
+            >
+              <input
+                id="experience-role-en"
+                name="translations.en.role"
+                className="admin-input"
+                type="text"
+                defaultValue={
+                  v?.['translations.en.role'] ??
+                  experience?.translations.en ??
+                  ''
+                }
+              />
+            </FormField>
+            <FormField
+              id="experience-description-en"
+              label="Description (EN)"
+              hint="Optional. Shown under the role on the public page."
+              error={errors?.['translations.en.description']}
+            >
+              <textarea
+                id="experience-description-en"
+                name="translations.en.description"
+                className="admin-input"
+                rows={3}
+                defaultValue={
+                  v?.['translations.en.description'] ??
+                  experience?.descriptionTranslations.en ??
+                  ''
+                }
+              />
+            </FormField>
+          </>
         }
         da={
-          <FormField
-            id="experience-role-da"
-            label="Role (DA)"
-            hint="Optional. Falls back to English when empty."
-            error={errors?.['translations.da.role']}
-          >
-            <input
+          <>
+            <FormField
               id="experience-role-da"
-              name="translations.da.role"
-              className="admin-input"
-              type="text"
-              defaultValue={
-                v?.['translations.da.role'] ?? experience?.translations.da ?? ''
-              }
-            />
-          </FormField>
+              label="Role (DA)"
+              hint="Optional. Falls back to English when empty."
+              error={errors?.['translations.da.role']}
+            >
+              <input
+                id="experience-role-da"
+                name="translations.da.role"
+                className="admin-input"
+                type="text"
+                defaultValue={
+                  v?.['translations.da.role'] ??
+                  experience?.translations.da ??
+                  ''
+                }
+              />
+            </FormField>
+            <FormField
+              id="experience-description-da"
+              label="Description (DA)"
+              hint="Optional. Falls back to English when empty."
+              error={errors?.['translations.da.description']}
+            >
+              <textarea
+                id="experience-description-da"
+                name="translations.da.description"
+                className="admin-input"
+                rows={3}
+                defaultValue={
+                  v?.['translations.da.description'] ??
+                  experience?.descriptionTranslations.da ??
+                  ''
+                }
+              />
+            </FormField>
+          </>
         }
       />
       <FormError message={state.error} />

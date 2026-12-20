@@ -71,7 +71,7 @@ test.describe('SEO', () => {
       expect(website).toBeTruthy();
       expect(person?.name).toBeTruthy();
       expect(person?.sameAs).toHaveLength(4);
-      expect(person?.knowsAbout).toHaveLength(30);
+      expect(person?.knowsAbout).toHaveLength(36);
       expect(website?.inLanguage).toBe(lang);
       expect(website?.url).toBe(canonical);
     });

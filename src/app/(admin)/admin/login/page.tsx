@@ -6,6 +6,7 @@ import {
   ADMIN_SESSION_COOKIE,
   verifySessionToken,
 } from '../../../../auth/sessions';
+import { getEnv } from '../../../../lib/env';
 import { LoginForm } from '../../../../components/admin/LoginForm';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,7 @@ export default async function AdminLoginPage() {
   if (session && !session.pending) redirect('/admin');
 
   let initialStage: 'password' | 'totp' = 'password';
-  if (session?.pending) {
+  if (session?.pending && getEnv().ADMIN_MFA_REQUIRED) {
     const admin = getAdminByUsername(session.username);
     if (admin?.totpEnabled) {
       initialStage = 'totp';

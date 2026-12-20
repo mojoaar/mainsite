@@ -24,3 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` with bearer-token auth, scope-gated content and revision tools, structured JSON results, and actionable tool errors.
 - Built-in resource sampler (host/container CPU, memory, `/data` usage, network rates), SQLite dbstat storage breakdown, and admin dashboard stats sections with resource trend charts.
 - REST and MCP stats endpoints, optional Umami analytics script and admin panel, and a verified Umami API adapter.
+- Optional TOTP MFA mode via `ADMIN_MFA_REQUIRED` (required by default, can be enabled later from the account page).
+- In-app documentation at `/docs`, linked from the admin navigation, covering routes, content rules, API, MCP, stats, security, deployment, backups, and releases.
+- Typewriter hero terminal, floating back-to-top button, and dynamic footer copyright year.
+- December effects with snow, New Year fireworks, persisted toggle, reduced-motion support, and `SEASONAL_EFFECTS_DEFAULT` configuration (also exposed in Docker Compose).
+- Optional GitHub activity section using `GITHUB_TOKEN` with six-hour SQLite caching, project GitHub star badges, and a public footer version link to the matching GitHub release tag.
+- Localized experience descriptions across seed data, admin, REST, and MCP, with a generated database migration.
+- GitHub cache database table and migration.
+
+### Fixed
+
+- Resource trend range links keep the dashboard scroll position when switching between 24h, 7d, and 30d views.
+- Project cards and skill boxes share consistent row heights.
+- Hardened authentication, empty-database first-run behavior, locale routing, admin validation feedback, stats, and SEO based on the whole-branch review.

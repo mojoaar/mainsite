@@ -44,6 +44,7 @@ next-env.d.ts
 
 # local data and test output
 /data
+/avatar-previews
 e2e/.data
 playwright-report
 test-results

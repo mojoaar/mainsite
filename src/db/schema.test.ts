@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { closeDb, getDb } from './client';
 import { resetTestDb, withTestDb } from './test-db';
 
 afterEach(() => resetTestDb());
@@ -29,6 +28,7 @@ describe('database', () => {
         'recovery_codes',
         'sessions',
         'api_tokens',
+        'github_cache',
         'resource_samples',
       ]) {
         expect(names).toContain(table);
