@@ -268,22 +268,32 @@ const snapshotMeta = {
   updatedAt: z.string(),
 };
 
-export const projectSnapshotSchema = z.strictObject({
-  id: z.number().int().positive(),
-  slug: slugSchema,
-  name: requiredText,
-  url: httpUrlSchema.nullable(),
-  repoUrl: httpUrlSchema.nullable(),
-  visibility: visibilitySchema,
-  sortOrder: z.number().int().min(0),
-  published: z.boolean(),
-  description: z.string(),
-  translations: z.strictObject({
-    en: requiredText,
-    da: nullableText,
-  }),
-  ...snapshotMeta,
-});
+export const projectSnapshotSchema = z
+  .strictObject({
+    id: z.number().int().positive(),
+    slug: slugSchema,
+    name: requiredText,
+    url: httpUrlSchema.nullable(),
+    repoUrl: httpUrlSchema.nullable(),
+    visibility: visibilitySchema,
+    sortOrder: z.number().int().min(0),
+    published: z.boolean(),
+    description: z.string(),
+    translations: z.strictObject({
+      en: requiredText,
+      da: nullableText,
+    }),
+    ...snapshotMeta,
+  })
+  .superRefine((value, ctx) => {
+    if (value.visibility === 'private' && value.url != null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['url'],
+        message: 'Private projects cannot have a URL',
+      });
+    }
+  });
 
 export const experienceSnapshotSchema = z.strictObject({
   id: z.number().int().positive(),

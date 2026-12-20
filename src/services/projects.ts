@@ -192,6 +192,11 @@ export function updateProject(
 
   const visibility = parsed.visibility ?? current.visibility;
   const requestedUrl = parsed.url !== undefined ? parsed.url : current.url;
+  if (visibility === 'private' && requestedUrl !== null) {
+    throw new AppError('validation_error', 422, 'Validation failed', [
+      { path: ['url'], message: 'Private projects cannot have a URL' },
+    ]);
+  }
   const url = visibility === 'private' ? null : requestedUrl;
   const translations: TranslationMap = {
     en: parsed.translations?.en?.description ?? current.translations.en,

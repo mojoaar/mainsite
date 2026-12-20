@@ -176,19 +176,16 @@ describe('content services', () => {
         { visibility: 'public', url: 'https://example.test/alpha' },
         actor,
       );
-      const normalized = updateProject(
-        created.id,
-        { visibility: 'private' },
-        actor,
+      // merged private state with a stored URL is rejected, not coerced
+      expectAppError(
+        () => updateProject(created.id, { visibility: 'private' }, actor),
+        'validation_error',
+        422,
       );
-      expect(normalized.url).toBeNull();
-      expect(getProject(created.id, { locale: 'en' })?.url).toBeNull();
-
-      updateProject(
-        created.id,
-        { visibility: 'public', url: 'https://example.test/alpha' },
-        actor,
-      );
+      expect(getProjectAdmin(created.id)).toMatchObject({
+        visibility: 'public',
+        url: 'https://example.test/alpha',
+      });
       expectAppError(
         () =>
           updateProject(
@@ -203,6 +200,35 @@ describe('content services', () => {
         visibility: 'public',
         url: 'https://example.test/alpha',
       });
+      // already private + non-null URL is rejected
+      updateProject(created.id, { visibility: 'private', url: null }, actor);
+      expectAppError(
+        () =>
+          updateProject(created.id, { url: 'https://example.test/new' }, actor),
+        'validation_error',
+        422,
+      );
+      expectAppError(
+        () =>
+          updateProject(
+            created.id,
+            { visibility: 'private', url: 'https://example.test/new' },
+            actor,
+          ),
+        'validation_error',
+        422,
+      );
+      expect(getProjectAdmin(created.id)).toMatchObject({
+        visibility: 'private',
+        url: null,
+      });
+      // defensive empty string normalizes to null and is accepted
+      expect(updateProject(created.id, { url: '' }, actor).url).toBeNull();
+      updateProject(
+        created.id,
+        { visibility: 'public', url: 'https://example.test/alpha' },
+        actor,
+      );
       expectAppError(
         () =>
           createProject(
@@ -586,6 +612,32 @@ describe('content services', () => {
         'invalid_revision',
         422,
       );
+      recordRevision(
+        'project',
+        created.id,
+        {
+          action: 'update',
+          entity: {
+            ...restored,
+            visibility: 'private',
+            url: 'https://example.test/private',
+          },
+        },
+        restoreActor,
+      );
+      const invalidPrivateUrl = listRevisions({
+        entityType: 'project',
+        entityId: created.id,
+      })[0];
+      expectAppError(
+        () => restoreRevision(invalidPrivateUrl.id, restoreActor),
+        'invalid_revision',
+        422,
+      );
+      expect(getProjectAdmin(created.id)).toMatchObject({
+        visibility: 'public',
+        url: 'https://example.test/alpha',
+      });
       getDb()
         .prepare('UPDATE revisions SET snapshot = ? WHERE id = ?')
         .run('{corrupt', badEntity.id);
