@@ -25,3 +25,6 @@ jobs:
         env:
           SESSION_SECRET: ci-build-session-secret-0123456789abcdef
           APP_URL: http://localhost:3000
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        timeout-minutes: 15

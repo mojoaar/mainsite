@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "titleTemplate": "{name} — {siteName}"
+  },
+  "skip": "Spring til indhold",
+  "nav": {
+    "label": "Sektioner",
+    "home": "Forside",
+    "projects": "Projekter",
+    "about": "Om mig",
+    "experience": "Erfaring",
+    "skills": "Kompetencer"
+  },
+  "theme": {
+    "label": "Skift mellem lyst og mørkt tema"
+  },
+  "language": {
+    "switch": "Skift til engelsk"
+  },
+  "profile": {
+    "age": "{age} år",
+    "location": "Bosat i {location}",
+    "social": "Andre steder"
+  },
+  "home": {
+    "eyebrow": "Forside",
+    "ctaProjects": "Se projekter",
+    "ctaAbout": "Om mig"
+  },
+  "projects": {
+    "title": "Projekter",
+    "private": "Privat",
+    "view": "Se projekt",
+    "repo": "Kildekode"
+  },
+  "about": {
+    "title": "Om mig"
+  },
+  "experience": {
+    "title": "Erfaring",
+    "present": "Nu"
+  },
+  "skills": {
+    "title": "Kompetencer"
+  },
+  "footer": {
+    "me": "GET /me",
+    "github": "GitHub"
+  }
+}

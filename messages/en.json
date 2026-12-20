@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "titleTemplate": "{name} — {siteName}"
+  },
+  "skip": "Skip to content",
+  "nav": {
+    "label": "Sections",
+    "home": "Home",
+    "projects": "Projects",
+    "about": "About",
+    "experience": "Experience",
+    "skills": "Skills"
+  },
+  "theme": {
+    "label": "Toggle light/dark theme"
+  },
+  "language": {
+    "switch": "Switch to Danish"
+  },
+  "profile": {
+    "age": "{age} years old",
+    "location": "Based in {location}",
+    "social": "Elsewhere"
+  },
+  "home": {
+    "eyebrow": "Home",
+    "ctaProjects": "View projects",
+    "ctaAbout": "About me"
+  },
+  "projects": {
+    "title": "Projects",
+    "private": "Private",
+    "view": "View project",
+    "repo": "Repository"
+  },
+  "about": {
+    "title": "About"
+  },
+  "experience": {
+    "title": "Experience",
+    "present": "Present"
+  },
+  "skills": {
+    "title": "Skills"
+  },
+  "footer": {
+    "me": "GET /me",
+    "github": "GitHub"
+  }
+}
