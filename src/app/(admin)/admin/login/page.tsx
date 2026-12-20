@@ -28,11 +28,11 @@ export default async function AdminLoginPage() {
   }
 
   return (
-    <main className="admin-auth">
+    <div className="admin-auth">
       <div className="admin-auth__card">
         <h1>Admin sign in</h1>
         <LoginForm initialStage={initialStage} />
       </div>
-    </main>
+    </div>
   );
 }

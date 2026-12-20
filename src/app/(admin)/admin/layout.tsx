@@ -31,11 +31,12 @@ export default async function AdminRootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="admin-body">
-        {fullSession ? (
-          <AdminShell username={fullSession.username}>{children}</AdminShell>
-        ) : (
-          children
-        )}
+        <AdminShell
+          username={fullSession?.username ?? ''}
+          showChrome={Boolean(fullSession)}
+        >
+          {children}
+        </AdminShell>
       </body>
     </html>
   );

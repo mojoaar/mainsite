@@ -1,24 +1,38 @@
 'use client';
 
-import { useActionState } from 'react';
-import {
-  confirmEnrollmentAction,
-  finishEnrollmentAction,
-} from '../../app/(admin)/admin/actions/auth';
+import Link from 'next/link';
+import { useActionState, useEffect } from 'react';
+import { confirmEnrollmentAction } from '../../app/(admin)/admin/actions/auth';
 import type { EnrollmentFormState } from '../../app/(admin)/admin/actions/types';
+import { ENROLL_REVEAL_COOKIE } from '../../auth/enrollment-cookie';
 import { CopyButton } from './CopyButton';
+
+function clearRevealCookie() {
+  try {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${ENROLL_REVEAL_COOKIE}=; Max-Age=0; Path=/admin/enroll${secure}`;
+  } catch {
+    // Cookie clearing is best-effort; the marker expires on its own.
+  }
+}
 
 export function EnrollForm({
   secret,
   qrDataUrl,
+  alreadyConfirmed,
 }: {
   secret: string;
   qrDataUrl: string;
+  alreadyConfirmed: boolean;
 }) {
   const [state, action, pending] = useActionState<
     EnrollmentFormState,
     FormData
   >(confirmEnrollmentAction, {});
+
+  useEffect(() => {
+    if (state.recoveryCodes) clearRevealCookie();
+  }, [state.recoveryCodes]);
 
   if (state.recoveryCodes) {
     const joined = state.recoveryCodes.join('\n');
@@ -38,15 +52,34 @@ export function EnrollForm({
         </ul>
         <div className="admin-form__actions">
           <CopyButton value={joined} label="Copy recovery codes" />
-          <form action={finishEnrollmentAction}>
-            <button
-              type="submit"
-              className="admin-btn admin-btn--primary"
-              data-testid="enroll-continue"
-            >
-              Continue to dashboard
-            </button>
-          </form>
+          <Link
+            href="/admin"
+            className="admin-btn admin-btn--primary"
+            data-testid="enroll-continue"
+            onClick={clearRevealCookie}
+          >
+            Continue to dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (alreadyConfirmed) {
+    return (
+      <div className="admin-form">
+        <p className="admin-muted">
+          Two-factor authentication is enabled for this account.
+        </p>
+        <div className="admin-form__actions">
+          <Link
+            href="/admin"
+            className="admin-btn admin-btn--primary"
+            data-testid="enroll-full-continue"
+            onClick={clearRevealCookie}
+          >
+            Continue to dashboard
+          </Link>
         </div>
       </div>
     );

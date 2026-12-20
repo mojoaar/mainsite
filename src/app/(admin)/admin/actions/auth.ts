@@ -1,15 +1,21 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
   changePassword,
   confirmTotpEnrollment,
+  confirmTotpReenrollment,
   enrollTotp,
   regenerateRecoveryCodes,
 } from '../../../../auth/account';
 import { getAdminByUsername } from '../../../../auth/bootstrap';
+import {
+  ENROLL_REVEAL_COOKIE,
+  ENROLL_REVEAL_MAX_AGE_SECONDS,
+} from '../../../../auth/enrollment-cookie';
 import {
   clientIpFromHeaders,
   loginPassword,
@@ -17,6 +23,16 @@ import {
   loginSecondFactor,
 } from '../../../../auth/login';
 import { verifyPassword } from '../../../../auth/password';
+import {
+  ENROLL_CONFIRM_IP_LIMIT,
+  ENROLL_CONFIRM_SESSION_LIMIT,
+  REAUTH_IP_LIMIT,
+  REAUTH_USER_LIMIT,
+  REENROLL_CONFIRM_IP_LIMIT,
+  REENROLL_CONFIRM_USER_LIMIT,
+  isRateLimited,
+  recordRateLimitFailure,
+} from '../../../../auth/rate-limit';
 import { requireAdmin } from '../../../../auth/require-admin';
 import {
   ADMIN_SESSION_COOKIE,
@@ -40,6 +56,7 @@ const PENDING_COOKIE_MAX_AGE_SECONDS = 10 * 60;
 const GENERAL_ERROR = 'Invalid username or password.';
 const RATE_LIMIT_ERROR = 'Too many attempts. Please try again later.';
 const INVALID_CODE_ERROR = 'Invalid code.';
+const INVALID_PASSWORD_ERROR = 'Current password is incorrect.';
 
 async function clientIp(): Promise<string> {
   const requestHeaders = await headers();
@@ -53,6 +70,35 @@ async function verifyCurrentPassword(
   const user = getAdminByUsername(username);
   if (!user) return false;
   return verifyPassword(user.passwordHash, password);
+}
+
+function sessionRateKey(prefix: string, token: string): string {
+  const digest = createHash('sha256').update(token).digest('hex');
+  return `${prefix}:${digest.slice(0, 16)}`;
+}
+
+interface ReauthKeys {
+  userKey: string;
+  ipKey: string;
+}
+
+function reauthKeys(username: string, ip: string): ReauthKeys {
+  return {
+    userKey: `reauth:user:${username.toLowerCase()}`,
+    ipKey: `reauth:ip:${ip}`,
+  };
+}
+
+function isReauthLimited(keys: ReauthKeys): boolean {
+  return (
+    isRateLimited(keys.userKey, REAUTH_USER_LIMIT) ||
+    isRateLimited(keys.ipKey, REAUTH_IP_LIMIT)
+  );
+}
+
+function recordReauthFailure(keys: ReauthKeys): void {
+  recordRateLimitFailure(keys.userKey);
+  recordRateLimitFailure(keys.ipKey);
 }
 
 export async function loginPasswordAction(
@@ -121,30 +167,34 @@ export async function confirmEnrollmentAction(
   if (!session || !session.pending || !pendingToken) {
     return { error: 'Your session has expired. Please sign in again.' };
   }
+  const ip = await clientIp();
+  const sessionKey = sessionRateKey('enroll:session', pendingToken);
+  const ipKey = `enroll:ip:${ip}`;
+  if (
+    isRateLimited(sessionKey, ENROLL_CONFIRM_SESSION_LIMIT) ||
+    isRateLimited(ipKey, ENROLL_CONFIRM_IP_LIMIT)
+  ) {
+    return { error: RATE_LIMIT_ERROR };
+  }
   let recoveryCodes: string[];
   try {
     recoveryCodes = await confirmTotpEnrollment(session.userId, code);
   } catch (error) {
     if (error instanceof AppError && error.code === 'invalid_code') {
+      recordRateLimitFailure(sessionKey);
+      recordRateLimitFailure(ipKey);
       return { error: INVALID_CODE_ERROR };
     }
     throw error;
   }
-  return { recoveryCodes };
-}
-
-export async function finishEnrollmentAction(): Promise<void> {
-  await assertServerActionOrigin();
-  const cookieStore = await cookies();
-  const pendingToken = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-  const session = verifySessionToken(pendingToken);
-  if (!session || !session.pending || !pendingToken) {
-    redirect('/admin/login');
-  }
   const promoted = await promoteSession(pendingToken);
   cookieStore.set(ADMIN_SESSION_COOKIE, promoted.token, sessionCookieOptions());
-  revalidatePath('/(admin)/admin', 'layout');
-  redirect('/admin');
+  cookieStore.set(ENROLL_REVEAL_COOKIE, '1', {
+    ...sessionCookieOptions(ENROLL_REVEAL_MAX_AGE_SECONDS),
+    httpOnly: false,
+    path: '/admin/enroll',
+  });
+  return { recoveryCodes };
 }
 
 export async function logoutAction(): Promise<void> {
@@ -167,6 +217,8 @@ export async function changePasswordAction(
   const currentPassword = String(formData.get('currentPassword') ?? '');
   const newPassword = String(formData.get('newPassword') ?? '');
   const confirmPassword = String(formData.get('confirmPassword') ?? '');
+  const keys = reauthKeys(admin.username, await clientIp());
+  if (isReauthLimited(keys)) return { error: RATE_LIMIT_ERROR };
   if (newPassword !== confirmPassword) {
     return { error: 'New password and confirmation do not match.' };
   }
@@ -177,7 +229,8 @@ export async function changePasswordAction(
     await changePassword(admin.userId, currentPassword, newPassword);
   } catch (error) {
     if (error instanceof AppError && error.code === 'invalid_credentials') {
-      return { error: 'Current password is incorrect.' };
+      recordReauthFailure(keys);
+      return { error: INVALID_PASSWORD_ERROR };
     }
     if (error instanceof AppError && error.code === 'validation_error') {
       return { error: 'New password is required.' };
@@ -198,8 +251,11 @@ export async function startTotpReenrollAction(
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
   const currentPassword = String(formData.get('currentPassword') ?? '');
+  const keys = reauthKeys(admin.username, await clientIp());
+  if (isReauthLimited(keys)) return { error: RATE_LIMIT_ERROR };
   if (!(await verifyCurrentPassword(admin.username, currentPassword))) {
-    return { error: 'Current password is incorrect.' };
+    recordReauthFailure(keys);
+    return { error: INVALID_PASSWORD_ERROR };
   }
   const enrollment = await enrollTotp(admin.userId);
   return {
@@ -217,11 +273,22 @@ export async function confirmTotpReenrollAction(
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
   const code = String(formData.get('code') ?? '');
+  const ip = await clientIp();
+  const userKey = `reenroll:user:${admin.userId}`;
+  const ipKey = `reenroll:ip:${ip}`;
+  if (
+    isRateLimited(userKey, REENROLL_CONFIRM_USER_LIMIT) ||
+    isRateLimited(ipKey, REENROLL_CONFIRM_IP_LIMIT)
+  ) {
+    return { error: RATE_LIMIT_ERROR };
+  }
   try {
-    const recoveryCodes = await confirmTotpEnrollment(admin.userId, code);
+    const recoveryCodes = await confirmTotpReenrollment(admin.userId, code);
     return { recoveryCodes };
   } catch (error) {
     if (error instanceof AppError && error.code === 'invalid_code') {
+      recordRateLimitFailure(userKey);
+      recordRateLimitFailure(ipKey);
       return { error: INVALID_CODE_ERROR };
     }
     throw error;
@@ -236,8 +303,11 @@ export async function regenerateRecoveryCodesAction(
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
   const currentPassword = String(formData.get('currentPassword') ?? '');
+  const keys = reauthKeys(admin.username, await clientIp());
+  if (isReauthLimited(keys)) return { error: RATE_LIMIT_ERROR };
   if (!(await verifyCurrentPassword(admin.username, currentPassword))) {
-    return { error: 'Current password is incorrect.' };
+    recordReauthFailure(keys);
+    return { error: INVALID_PASSWORD_ERROR };
   }
   const recoveryCodes = await regenerateRecoveryCodes(admin.userId);
   return { recoveryCodes };

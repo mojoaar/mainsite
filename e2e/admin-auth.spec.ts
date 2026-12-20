@@ -80,6 +80,14 @@ test('bootstrap login forces enrollment and shows recovery codes once', async ({
   totpSecret = (await page.getByTestId('enroll-secret').innerText()).trim();
   expect(totpSecret).toMatch(/^[A-Z2-7]+$/);
 
+  await page.goto('/admin');
+  await expect(page).toHaveURL(/\/admin\/enroll$/);
+  await page.goto('/admin/tokens');
+  await expect(page).toHaveURL(/\/admin\/enroll$/);
+  await page.goto('/admin/enroll');
+  await expect(page.getByTestId('enroll-qr')).toBeVisible();
+  totpSecret = (await page.getByTestId('enroll-secret').innerText()).trim();
+
   const { code, step } = await freshTotpCode(totpSecret, {
     minRemainingMs: 10000,
   });
@@ -100,6 +108,9 @@ test('bootstrap login forces enrollment and shows recovery codes once', async ({
     'content',
     /noindex/i,
   );
+
+  await page.goto('/admin/enroll');
+  await expect(page).toHaveURL(/\/admin$/);
 });
 
 test('login with password and fresh TOTP works once and replay fails elsewhere', async ({

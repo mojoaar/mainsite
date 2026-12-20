@@ -42,7 +42,8 @@ try {
         .prepare(
           `UPDATE admin_users
            SET password_hash = ?, totp_enabled = 0, totp_secret = NULL,
-               last_totp_step = NULL, updated_at = ?
+               pending_totp_secret = NULL, last_totp_step = NULL,
+               updated_at = ?
            WHERE id = ?`,
         )
         .run(passwordHash, now, admins[0].id);

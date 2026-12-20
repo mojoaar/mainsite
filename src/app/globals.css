@@ -1464,7 +1464,8 @@ button {
    Admin
    -------------------------------------------------------------------------- */
 
-.admin-shell {
+.admin-shell,
+.admin-bare {
   flex: 1;
   display: flex;
   flex-direction: column;

@@ -1,0 +1,1 @@
+ALTER TABLE `admin_users` ADD `pending_totp_secret` text;

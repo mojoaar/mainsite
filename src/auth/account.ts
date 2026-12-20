@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import QRCode from 'qrcode';
 import { getDb } from '../db/client';
 import { adminUsers, profile, recoveryCodes } from '../db/schema';
@@ -71,16 +71,26 @@ export async function enrollTotp(userId: number): Promise<{
     throw new AppError('not_found', 404, 'Admin not found');
   }
   const secret = generateTotpSecret();
-  getDb()
-    .update(adminUsers)
-    .set({
-      totpSecret: secret,
-      totpEnabled: false,
-      lastTotpStep: null,
-      updatedAt: new Date().toISOString(),
-    })
-    .where(eq(adminUsers.id, userId))
-    .run();
+  const db = getDb();
+  const now = new Date().toISOString();
+  if (user.totpEnabled) {
+    // Keep the active secret enabled until the replacement code is confirmed.
+    db.update(adminUsers)
+      .set({ pendingTotpSecret: secret, updatedAt: now })
+      .where(eq(adminUsers.id, userId))
+      .run();
+  } else {
+    db.update(adminUsers)
+      .set({
+        totpSecret: secret,
+        pendingTotpSecret: null,
+        totpEnabled: false,
+        lastTotpStep: null,
+        updatedAt: now,
+      })
+      .where(eq(adminUsers.id, userId))
+      .run();
+  }
   const uri = await totpUri(user.username, secret, getTotpIssuer());
   const qrDataUrl = await QRCode.toDataURL(uri);
   return { secret, uri, qrDataUrl };
@@ -91,7 +101,13 @@ export async function confirmTotpEnrollment(
   code: string,
 ): Promise<string[]> {
   const user = getAdminById(userId);
-  if (!user?.totpSecret) {
+  if (!user) {
+    throw new AppError('invalid_code', 422, 'Invalid code');
+  }
+  if (user.pendingTotpSecret) {
+    return confirmTotpReenrollment(userId, code);
+  }
+  if (!user.totpSecret) {
     throw new AppError('invalid_code', 422, 'Invalid code');
   }
   const result = await verifyTotpCode(user.totpSecret, code, null);
@@ -104,11 +120,55 @@ export async function confirmTotpEnrollment(
     tx.update(adminUsers)
       .set({
         totpEnabled: true,
+        pendingTotpSecret: null,
         lastTotpStep: result.step,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(adminUsers.id, userId))
       .run();
+    tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId)).run();
+    for (const codeHash of hashes) {
+      tx.insert(recoveryCodes).values({ userId, codeHash, usedAt: null }).run();
+    }
+  });
+  return plain;
+}
+
+export async function confirmTotpReenrollment(
+  userId: number,
+  code: string,
+): Promise<string[]> {
+  const user = getAdminById(userId);
+  if (!user?.pendingTotpSecret) {
+    throw new AppError('invalid_code', 422, 'Invalid code');
+  }
+  const pendingSecret = user.pendingTotpSecret;
+  const result = await verifyTotpCode(pendingSecret, code, null);
+  if (!result.ok) {
+    throw new AppError('invalid_code', 422, 'Invalid code');
+  }
+  const { plain, hashes } = await generateRecoveryCodes();
+  const db = getDb();
+  db.transaction((tx) => {
+    const updated = tx
+      .update(adminUsers)
+      .set({
+        totpSecret: pendingSecret,
+        pendingTotpSecret: null,
+        totpEnabled: true,
+        lastTotpStep: result.step,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(
+        and(
+          eq(adminUsers.id, userId),
+          eq(adminUsers.pendingTotpSecret, pendingSecret),
+        ),
+      )
+      .run();
+    if (updated.changes !== 1) {
+      throw new AppError('invalid_code', 422, 'Invalid code');
+    }
     tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId)).run();
     for (const codeHash of hashes) {
       tx.insert(recoveryCodes).values({ userId, codeHash, usedAt: null }).run();

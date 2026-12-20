@@ -152,6 +152,7 @@ export const adminUsers = sqliteTable('admin_users', {
   username: text('username').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   totpSecret: text('totp_secret'),
+  pendingTotpSecret: text('pending_totp_secret'),
   totpEnabled: integer('totp_enabled', { mode: 'boolean' }).default(sql`0`),
   lastTotpStep: integer('last_totp_step'),
   createdAt: text('created_at'),

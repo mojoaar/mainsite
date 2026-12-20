@@ -10,6 +10,7 @@ import { AppError } from '../lib/errors';
 import {
   changePassword,
   confirmTotpEnrollment,
+  confirmTotpReenrollment,
   enrollTotp,
   regenerateRecoveryCodes,
 } from './account';
@@ -358,6 +359,83 @@ describe('TOTP', () => {
       expect(await verifyAndConsumeRecoveryCode(admin.id, nextCodes[0])).toBe(
         true,
       );
+    });
+  });
+
+  it('keeps the active TOTP secret working when re-enrollment is started or abandoned', async () => {
+    await withAuthTest(async () => {
+      freezeTime();
+      const admin = await seedAdmin();
+      const { secret: activeSecret, recoveryCodes: oldCodes } =
+        await enableTotpFor(admin);
+
+      const pending = await enrollTotp(admin.id);
+      expect(pending.secret).not.toBe(activeSecret);
+      const afterStart = getAdminRow(admin.id);
+      expect(afterStart.totpEnabled).toBe(true);
+      expect(afterStart.totpSecret).toBe(activeSecret);
+      expect(afterStart.pendingTotpSecret).toBe(pending.secret);
+
+      vi.setSystemTime(new Date('2026-01-01T00:00:30Z'));
+      const login = await loginPassword(
+        'admin',
+        'admin-password',
+        '203.0.113.55',
+      );
+      expect(login.stage).toBe('totp');
+      if (login.stage !== 'totp') throw new Error('expected totp');
+      const epoch = Math.floor(Date.now() / 1000);
+      const activeCode = await generate({ secret: activeSecret, epoch });
+      const pendingCode = await generate({ secret: pending.secret, epoch });
+
+      expect(
+        await loginSecondFactor(
+          login.pendingToken,
+          pendingCode,
+          '203.0.113.55',
+        ),
+      ).toEqual({ ok: false, reason: 'invalid' });
+      const loggedIn = await loginSecondFactor(
+        login.pendingToken,
+        activeCode,
+        '203.0.113.55',
+      );
+      expect(loggedIn.ok).toBe(true);
+
+      const nextCodes = await confirmTotpReenrollment(admin.id, pendingCode);
+      expect(nextCodes).toHaveLength(8);
+      const promoted = getAdminRow(admin.id);
+      expect(promoted.totpSecret).toBe(pending.secret);
+      expect(promoted.pendingTotpSecret).toBeNull();
+      expect(promoted.totpEnabled).toBe(true);
+      expect(await verifyAndConsumeRecoveryCode(admin.id, oldCodes[0])).toBe(
+        false,
+      );
+      expect(await verifyAndConsumeRecoveryCode(admin.id, nextCodes[0])).toBe(
+        true,
+      );
+    });
+  });
+
+  it('requires a pending re-enrollment and rejects invalid codes without changing the active secret', async () => {
+    await withAuthTest(async () => {
+      freezeTime();
+      const admin = await seedAdmin();
+      const { secret: activeSecret } = await enableTotpFor(admin);
+
+      await expect(
+        confirmTotpReenrollment(admin.id, 'not-a-code'),
+      ).rejects.toMatchObject({ code: 'invalid_code', status: 422 });
+      expect(getAdminRow(admin.id).totpSecret).toBe(activeSecret);
+
+      const pending = await enrollTotp(admin.id);
+      await expect(
+        confirmTotpReenrollment(admin.id, 'not-a-code'),
+      ).rejects.toMatchObject({ code: 'invalid_code', status: 422 });
+      const row = getAdminRow(admin.id);
+      expect(row.totpSecret).toBe(activeSecret);
+      expect(row.pendingTotpSecret).toBe(pending.secret);
+      expect(row.totpEnabled).toBe(true);
     });
   });
 });
