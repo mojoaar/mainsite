@@ -20,6 +20,19 @@ const projectSlug = 'e2e-project';
 const projectEn = 'e2e project english description';
 const projectDa = 'e2e project dansk beskrivelse';
 const projectUrl = 'https://example.com/e2e-project';
+const experienceCompany = 'e2e company';
+const experienceRoleEn = 'e2e role';
+const experienceRoleDa = 'e2e dansk rolle';
+const experienceStart = '2024-03-01';
+const experienceEnd = '2025-06-30';
+const skillName = 'e2e skill';
+const skillLabelDa = 'e2e dansk label';
+const changedProfileTagline = 'e2e changed tagline';
+const restoreProjectName = 'e2e restore project';
+const restoreProjectSlug = 'e2e-restore-project';
+const restoreProjectEn = 'e2e restore english';
+const restoreProjectDa = 'e2e restore dansk';
+const restoreProjectUrl = 'https://example.com/e2e-restore-project';
 
 let storageState: Awaited<ReturnType<BrowserContext['storageState']>>;
 let recoveryCodes: string[] = [];
@@ -356,6 +369,11 @@ test('admin content pages fit a 390px viewport with 16px inputs', async ({
     '/admin/projects',
     '/admin/projects/new',
     '/admin/site',
+    '/admin/experience',
+    '/admin/experience/new',
+    '/admin/skills',
+    '/admin/skills/new',
+    '/admin/revisions',
   ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -374,4 +392,350 @@ test('admin content pages fit a 390px viewport with 16px inputs', async ({
   await page.goto('/admin/profile');
   await expect(page.getByLabel('Tagline (EN)')).toBeVisible();
   await expect(page.getByLabel('Tagline (DA)')).toBeVisible();
+});
+
+test('experience: validate dates, create with EN/DA roles, reorder, and delete', async ({
+  browser,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/experience');
+  await expect(
+    page.getByRole('heading', { name: 'Experience', level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-testid="experience-row"]').first(),
+  ).toContainText('JYSK');
+
+  await page.goto('/admin/experience/new');
+  await page.getByLabel('Company').fill('e2e invalid company');
+  await page.getByLabel('Start date').fill('2025-06-01');
+  await page.getByLabel('End date').fill('2025-01-01');
+  await page.getByLabel('Role (EN)').fill('e2e invalid role');
+  await page.getByRole('button', { name: 'Create experience' }).click();
+  await expect(page.locator('.admin-error')).toContainText(
+    'End date must not be before start date.',
+  );
+  await expect(page).toHaveURL(/\/admin\/experience\/new$/);
+  await page.goto('/admin/experience');
+  await expect(
+    page.locator('[data-testid="experience-row"]', {
+      hasText: 'e2e invalid company',
+    }),
+  ).toHaveCount(0);
+
+  await page.goto('/admin/experience/new');
+  await page.getByLabel('Company').fill(experienceCompany);
+  await page.getByLabel('Start date').fill(experienceStart);
+  await page.getByLabel('End date').fill(experienceEnd);
+  await page.getByLabel('Role (EN)').fill(experienceRoleEn);
+  await page.getByRole('tab', { name: 'Dansk' }).click();
+  await page.getByLabel('Role (DA)').fill(experienceRoleDa);
+  await page.getByRole('button', { name: 'Create experience' }).click();
+  await expect(page).toHaveURL(/\/admin\/experience$/);
+  const addedRow = page.locator('[data-testid="experience-row"]', {
+    hasText: experienceCompany,
+  });
+  await expect(addedRow).toBeVisible();
+  await expect(addedRow).toContainText('Mar 2024 - Jun 2025');
+
+  await page.goto('/');
+  await expect(
+    page.locator('#experience [data-testid="experience-row"]', {
+      hasText: experienceCompany,
+    }),
+  ).toContainText(experienceRoleEn);
+  await page.goto('/da');
+  await expect(
+    page.locator('#experience [data-testid="experience-row"]', {
+      hasText: experienceCompany,
+    }),
+  ).toContainText(experienceRoleDa);
+
+  await page.goto('/admin/experience');
+  const rowToMove = page.locator('[data-testid="experience-row"]', {
+    hasText: experienceCompany,
+  });
+  await rowToMove
+    .getByRole('button', { name: `Move ${experienceCompany} up` })
+    .click();
+  await expect(
+    page.locator('[data-testid="experience-row"]').nth(7),
+  ).toContainText(experienceCompany);
+  await page.goto('/');
+  const companies = (
+    await page
+      .locator(
+        '#experience [data-testid="experience-row"] .or-timeline__company',
+      )
+      .allInnerTexts()
+  ).map((name) => name.trim());
+  expect(companies.slice(-2)).toEqual([
+    experienceCompany,
+    'Jydske Dragonregiment',
+  ]);
+
+  await page.goto('/admin/experience');
+  const rowToDelete = page.locator('[data-testid="experience-row"]', {
+    hasText: experienceCompany,
+  });
+  await rowToDelete
+    .getByRole('button', { name: `Delete ${experienceCompany}` })
+    .click();
+  await rowToDelete
+    .getByRole('button', { name: `Confirm delete ${experienceCompany}` })
+    .click();
+  await expect(
+    page.locator('[data-testid="experience-row"]', {
+      hasText: experienceCompany,
+    }),
+  ).toHaveCount(0);
+  for (const path of ['/', '/da']) {
+    await page.goto(path);
+    await expect(
+      page.locator('#experience [data-testid="experience-row"]', {
+        hasText: experienceCompany,
+      }),
+    ).toHaveCount(0);
+  }
+});
+
+test('skills: create with optional DA label, reorder, and delete', async ({
+  browser,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/skills');
+  await expect(
+    page.getByRole('heading', { name: 'Skills', level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator('[data-testid="skill-row"]').first()).toContainText(
+    'ITSM',
+  );
+
+  await page.goto('/admin/skills/new');
+  await page.getByLabel('Name').fill(skillName);
+  await page.getByLabel('Label (DA)').fill(skillLabelDa);
+  await page.getByRole('button', { name: 'Create skill' }).click();
+  await expect(page).toHaveURL(/\/admin\/skills$/);
+  const addedRow = page.locator('[data-testid="skill-row"]', {
+    hasText: skillName,
+  });
+  await expect(addedRow).toBeVisible();
+  await expect(addedRow).toContainText(skillLabelDa);
+
+  await page.goto('/');
+  await expect(
+    page.locator('#skills li', { hasText: skillName }),
+  ).toBeVisible();
+  await page.goto('/da');
+  await expect(
+    page.locator('#skills li', { hasText: skillLabelDa }),
+  ).toBeVisible();
+
+  await page.goto('/admin/skills');
+  await page
+    .locator('[data-testid="skill-row"]', { hasText: skillName })
+    .getByRole('button', { name: `Move ${skillName} up` })
+    .click();
+  await page.goto('/da');
+  const skillTexts = (await page.locator('#skills li').allInnerTexts()).map(
+    (text) =>
+      text
+        .replace(/\s+/g, ' ')
+        .replace(/^\+\s*/, '')
+        .trim(),
+  );
+  expect(skillTexts.slice(-2)).toEqual([skillLabelDa, 'Præsentation']);
+
+  await page.goto('/admin/skills');
+  const rowToDelete = page.locator('[data-testid="skill-row"]', {
+    hasText: skillName,
+  });
+  await rowToDelete
+    .getByRole('button', { name: `Delete ${skillName}` })
+    .click();
+  await rowToDelete
+    .getByRole('button', { name: `Confirm delete ${skillName}` })
+    .click();
+  await expect(
+    page.locator('[data-testid="skill-row"]', { hasText: skillName }),
+  ).toHaveCount(0);
+  for (const path of ['/', '/da']) {
+    await page.goto(path);
+    await expect(
+      page.locator('#skills li', { hasText: skillName }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('#skills li', { hasText: skillLabelDa }),
+    ).toHaveCount(0);
+  }
+});
+
+test('revisions: restore a profile revision reverts public tagline and logs a new revision', async ({
+  browser,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/profile');
+  await page.getByLabel('Tagline (EN)').fill(changedProfileTagline);
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expect(page.getByRole('status')).toContainText('Profile saved.');
+  await page.goto('/');
+  await expect(page.locator('.or-terminal__text')).toHaveText(
+    changedProfileTagline,
+  );
+
+  await page.goto('/admin/revisions?entityType=profile&entityId=1');
+  await expect(
+    page.getByRole('heading', { name: 'Revisions', level: 1 }),
+  ).toBeVisible();
+  const rows = page.locator('[data-testid="revision-row"]');
+  await expect(rows.first()).toContainText('profile #1');
+  await expect(rows.first()).toContainText('update');
+  await expect(rows.first()).toContainText('session');
+  const before = await rows.count();
+
+  await rows.first().getByRole('button', { name: 'Restore' }).click();
+  await expect(page.locator('.admin-success')).toContainText(
+    'Revision restored.',
+  );
+  await expect(page.locator('[data-testid="revision-row"]')).toHaveCount(
+    before + 1,
+  );
+  const newest = page.locator('[data-testid="revision-row"]').first();
+  await newest.locator('summary').click();
+  await expect(newest).toContainText(changedProfileTagline);
+
+  await page.goto('/');
+  await expect(page.locator('.or-terminal__text')).toHaveText(profileEnTagline);
+});
+
+test('revisions: restore a deleted project reappears on public site and /me', async ({
+  browser,
+  request,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/projects/new');
+  await page.getByLabel('Slug').fill(restoreProjectSlug);
+  await page.getByLabel('Name').fill(restoreProjectName);
+  await page.getByLabel('Public URL').fill(restoreProjectUrl);
+  await page.getByLabel('Description (EN)').fill(restoreProjectEn);
+  await page.getByRole('tab', { name: 'Dansk' }).click();
+  await page.getByLabel('Description (DA)').fill(restoreProjectDa);
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page).toHaveURL(/\/admin\/projects$/);
+  const createdRow = page.locator('[data-testid="project-row"]', {
+    hasText: restoreProjectName,
+  });
+  const editHref = await createdRow
+    .getByRole('link', { name: `Edit ${restoreProjectName}` })
+    .getAttribute('href');
+  const projectId = editHref?.match(/\/(\d+)$/)?.[1];
+  expect(projectId).toBeTruthy();
+
+  await page.goto('/admin/projects');
+  const rowToDelete = page.locator('[data-testid="project-row"]', {
+    hasText: restoreProjectName,
+  });
+  await rowToDelete
+    .getByRole('button', { name: `Delete ${restoreProjectName}` })
+    .click();
+  await rowToDelete
+    .getByRole('button', { name: `Confirm delete ${restoreProjectName}` })
+    .click();
+  await expect(
+    page.locator('[data-testid="project-row"]', {
+      hasText: restoreProjectName,
+    }),
+  ).toHaveCount(0);
+
+  await page.goto(`/admin/revisions?entityType=project&entityId=${projectId}`);
+  const deleteRevision = page.locator('[data-testid="revision-row"]').first();
+  await expect(deleteRevision).toContainText(`project #${projectId}`);
+  await expect(deleteRevision).toContainText('delete');
+  await deleteRevision.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.locator('.admin-success')).toContainText(
+    'Revision restored.',
+  );
+
+  await page.goto('/');
+  const card = page.locator('#projects article', {
+    hasText: restoreProjectName,
+  });
+  await expect(card).toContainText(restoreProjectEn);
+  await expect(card.locator(`a[href="${restoreProjectUrl}"]`)).toHaveCount(1);
+  await page.goto('/da');
+  await expect(
+    page.locator('#projects article', { hasText: restoreProjectName }),
+  ).toContainText(restoreProjectDa);
+  const me = await (await request.get('/me')).json();
+  expect(
+    me.projects.find(
+      (project: { name: string }) => project.name === restoreProjectName,
+    ),
+  ).toEqual({
+    name: restoreProjectName,
+    url: restoreProjectUrl,
+    description: restoreProjectEn,
+  });
+});
+
+test('revisions: newest-first list, entity filter, invalid filters, and mobile layout', async ({
+  browser,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/revisions');
+  await expect(
+    page.getByRole('heading', { name: 'Revisions', level: 1 }),
+  ).toBeVisible();
+  const rows = page.locator('[data-testid="revision-row"]');
+  await expect(rows.first()).toBeVisible();
+  const ids = await rows.evaluateAll((elements) =>
+    elements.map((element) => Number(element.getAttribute('data-revision-id'))),
+  );
+  expect(ids.length).toBeGreaterThan(1);
+  expect(ids).toEqual([...ids].sort((a, b) => b - a));
+
+  await page.getByLabel('Entity type').selectOption('profile');
+  await page.getByLabel('Entity ID').fill('1');
+  await page.getByRole('button', { name: 'Filter' }).click();
+  await expect(page).toHaveURL(/entityType=profile/);
+  await expect(page).toHaveURL(/entityId=1/);
+  const filteredRows = page.locator('[data-testid="revision-row"]');
+  await expect(filteredRows.first()).toContainText('profile #1');
+  const entities = await filteredRows
+    .locator('td:nth-child(2)')
+    .allInnerTexts();
+  expect(entities.map((text) => text.trim())).toEqual(
+    entities.map(() => 'profile #1'),
+  );
+
+  await page.goto('/admin/revisions?entityType=bogus&entityId=abc&limit=0');
+  await expect(
+    page.getByRole('heading', { name: 'Revisions', level: 1 }),
+  ).toBeVisible();
+  await expect(page.locator('.admin-error')).toContainText(
+    'Unknown entity type',
+  );
+  await expect(page.locator('.admin-error')).toContainText(
+    'Entity ID must be a positive number.',
+  );
+
+  const mobile = await openAdminPage(browser, {
+    viewport: { width: 390, height: 844 },
+  });
+  await mobile.goto('/admin/revisions');
+  await expect(
+    mobile.getByRole('heading', { name: 'Revisions', level: 1 }),
+  ).toBeVisible();
+  await expect(
+    mobile.locator('[data-testid="revision-row"]').first(),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(mobile);
+  const sizes = await mobile
+    .locator('input:not([type="hidden"]), select, textarea')
+    .evaluateAll((elements) =>
+      elements.map((element) => parseFloat(getComputedStyle(element).fontSize)),
+    );
+  for (const size of sizes) {
+    expect(size).toBeGreaterThanOrEqual(16);
+  }
 });

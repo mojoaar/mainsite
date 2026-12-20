@@ -2160,3 +2160,25 @@ button {
 .admin-table td {
   overflow-wrap: anywhere;
 }
+
+.admin-filter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: end;
+  min-width: 0;
+}
+
+@media (min-width: 720px) {
+  .admin-filter-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 0.6fr);
+  }
+}
+
+.admin-json {
+  margin: 0.5rem 0 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}

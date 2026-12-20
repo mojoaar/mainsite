@@ -13,6 +13,11 @@ import {
   createProject,
 } from '../../../../services/projects';
 import { listRevisions } from '../../../../services/revision-log';
+import {
+  getExperienceAdmin,
+  listExperienceAdmin,
+} from '../../../../services/experience';
+import { getSkillAdmin, listSkillsAdmin } from '../../../../services/skills';
 
 const mocks = vi.hoisted(() => {
   const cookieMap = new Map<string, string>();
@@ -53,6 +58,7 @@ vi.mock('next/cache', () => ({
 }));
 
 import * as actions from './content';
+import * as revisionActions from './revisions';
 
 function formData(entries: Record<string, string>): FormData {
   const data = new FormData();
@@ -88,6 +94,27 @@ function projectForm(overrides: Record<string, string> = {}): FormData {
     published: 'true',
     'translations.en.description': 'English description',
     'translations.da.description': 'Dansk beskrivelse',
+    ...overrides,
+  });
+}
+
+function experienceForm(overrides: Record<string, string> = {}): FormData {
+  return formData({
+    company: 'Sample company',
+    startDate: '2020-01-01',
+    endDate: '2022-12-31',
+    published: 'true',
+    'translations.en.role': 'Developer',
+    'translations.da.role': 'Udvikler',
+    ...overrides,
+  });
+}
+
+function skillForm(overrides: Record<string, string> = {}): FormData {
+  return formData({
+    name: 'TypeScript',
+    published: 'true',
+    'translations.da.label': 'Dansk label',
     ...overrides,
   });
 }
@@ -373,6 +400,199 @@ describe('admin content server actions', () => {
       expect(result.ok).toBe(false);
       expect(result.error).toBe('Project slug already exists');
       expect(first.id).not.toBe(second.id);
+    });
+  });
+
+  it('creates, validates, updates, reorders, and deletes experience through actions', async () => {
+    await withActionTest(async () => {
+      const adminId = await signIn();
+      const invalid = await actions.createExperienceAction(
+        { ok: false },
+        experienceForm({ endDate: '2019-01-01' }),
+      );
+      expect(invalid.ok).toBe(false);
+      expect(invalid.error).toBe('End date must not be before start date.');
+      expect(invalid.fieldErrors).toEqual({
+        endDate: 'End date must not be before start date.',
+      });
+      expect(listRevisions({ entityType: 'experience' })).toHaveLength(0);
+
+      let redirectUrl: string | null = null;
+      try {
+        await actions.createExperienceAction({ ok: false }, experienceForm());
+      } catch (error) {
+        if (error instanceof mocks.RedirectSignal) redirectUrl = error.url;
+        else throw error;
+      }
+      expect(redirectUrl).toBe('/admin/experience');
+      const created = getExperienceAdmin(1);
+      expect(created).toMatchObject({
+        company: 'Sample company',
+        startDate: '2020-01-01',
+        endDate: '2022-12-31',
+        translations: { en: 'Developer', da: 'Udvikler' },
+      });
+      expect(
+        listRevisions({ entityType: 'experience', entityId: 1 })[0],
+      ).toMatchObject({ actorType: 'session', actorId: String(adminId) });
+
+      const updated = await actions.updateExperienceAction(
+        { ok: false },
+        experienceForm({
+          id: '1',
+          company: 'Updated company',
+          endDate: '',
+        }),
+      );
+      expect(updated).toEqual({ ok: true });
+      expect(getExperienceAdmin(1)).toMatchObject({
+        company: 'Updated company',
+        endDate: null,
+      });
+
+      try {
+        await actions.createExperienceAction(
+          { ok: false },
+          experienceForm({ company: 'Second company' }),
+        );
+      } catch (error) {
+        if (!(error instanceof mocks.RedirectSignal)) throw error;
+      }
+      const reordered = await actions.reorderExperienceAction(
+        { ok: false },
+        formData({ id: '2', direction: 'up' }),
+      );
+      expect(reordered).toEqual({ ok: true });
+      expect(listExperienceAdmin().map((item) => item.id)).toEqual([2, 1]);
+
+      const deleted = await actions.deleteExperienceAction(
+        { ok: false },
+        formData({ id: '1' }),
+      );
+      expect(deleted).toEqual({ ok: true });
+      expect(getExperienceAdmin(1)).toBeNull();
+      const missing = await actions.updateExperienceAction(
+        { ok: false },
+        experienceForm({ id: '999' }),
+      );
+      expect(missing).toEqual({
+        ok: false,
+        error: 'Experience not found',
+      });
+      const paths = mocks.revalidatePath.mock.calls.map(([path]) => path);
+      expect(paths).toEqual(
+        expect.arrayContaining(['/', '/da', '/me', '/(admin)/admin']),
+      );
+    });
+  });
+
+  it('creates, updates, reorders, and deletes skills through actions', async () => {
+    await withActionTest(async () => {
+      const adminId = await signIn();
+      const emptyName = await actions.createSkillAction(
+        { ok: false },
+        skillForm({ name: '' }),
+      );
+      expect(emptyName.ok).toBe(false);
+      expect(emptyName.error).toBe('This field is required.');
+
+      let redirectUrl: string | null = null;
+      try {
+        await actions.createSkillAction({ ok: false }, skillForm());
+      } catch (error) {
+        if (error instanceof mocks.RedirectSignal) redirectUrl = error.url;
+        else throw error;
+      }
+      expect(redirectUrl).toBe('/admin/skills');
+      expect(getSkillAdmin(1)).toMatchObject({
+        name: 'TypeScript',
+        translations: { en: null, da: 'Dansk label' },
+      });
+      expect(
+        listRevisions({ entityType: 'skill', entityId: 1 })[0],
+      ).toMatchObject({ actorType: 'session', actorId: String(adminId) });
+
+      const updated = await actions.updateSkillAction(
+        { ok: false },
+        skillForm({
+          id: '1',
+          name: 'TypeScript 5',
+          'translations.da.label': '',
+        }),
+      );
+      expect(updated).toEqual({ ok: true });
+      expect(getSkillAdmin(1)).toMatchObject({
+        name: 'TypeScript 5',
+        translations: { en: null, da: null },
+      });
+
+      try {
+        await actions.createSkillAction(
+          { ok: false },
+          skillForm({ name: 'Second skill' }),
+        );
+      } catch (error) {
+        if (!(error instanceof mocks.RedirectSignal)) throw error;
+      }
+      const reordered = await actions.reorderSkillAction(
+        { ok: false },
+        formData({ id: '2', direction: 'up' }),
+      );
+      expect(reordered).toEqual({ ok: true });
+      expect(listSkillsAdmin().map((skill) => skill.id)).toEqual([2, 1]);
+
+      const deleted = await actions.deleteSkillAction(
+        { ok: false },
+        formData({ id: '1' }),
+      );
+      expect(deleted).toEqual({ ok: true });
+      expect(getSkillAdmin(1)).toBeNull();
+      const missing = await actions.deleteSkillAction(
+        { ok: false },
+        formData({ id: '999' }),
+      );
+      expect(missing).toEqual({ ok: false, error: 'Skill not found' });
+    });
+  });
+
+  it('restores revisions through the action with auth, friendly errors, and revalidation', async () => {
+    await withActionTest(async () => {
+      seedProfile();
+      await signIn();
+      const updated = await actions.updateProfileAction(
+        { ok: false },
+        profileForm({ 'translations.en.tagline': 'New tagline' }),
+      );
+      expect(updated).toEqual({ ok: true });
+      const revision = listRevisions({ entityType: 'profile', entityId: 1 })[0];
+      const restored = await revisionActions.restoreRevisionAction(
+        formData({ id: String(revision.id) }),
+      );
+      expect(restored).toEqual({ ok: true });
+      expect(getAdminProfile().translations.en.tagline).toBe('Old EN tagline');
+      const paths = mocks.revalidatePath.mock.calls.map(([path]) => path);
+      expect(paths).toEqual(
+        expect.arrayContaining([
+          '/',
+          '/da',
+          '/me',
+          '/admin/revisions',
+          '/admin/projects',
+          '/admin/experience',
+          '/admin/skills',
+          '/admin/profile',
+          '/admin/site',
+        ]),
+      );
+
+      const missing = await revisionActions.restoreRevisionAction(
+        formData({ id: '999999' }),
+      );
+      expect(missing).toEqual({ ok: false, error: 'Revision not found.' });
+      const badId = await revisionActions.restoreRevisionAction(
+        formData({ id: 'not-a-number' }),
+      );
+      expect(badId).toEqual({ ok: false, error: 'Revision not found.' });
     });
   });
 });

@@ -4,6 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '../../../../auth/require-admin';
 import { AppError } from '../../../../lib/errors';
+import {
+  createExperience,
+  deleteExperience,
+  listExperienceAdmin,
+  reorderExperience,
+  updateExperience,
+} from '../../../../services/experience';
 import { getAdminProfile, updateProfile } from '../../../../services/profile';
 import {
   createProject,
@@ -12,7 +19,21 @@ import {
   reorderProjects,
   updateProject,
 } from '../../../../services/projects';
-import type { ProjectInput, ProjectPatch } from '../../../../services/schemas';
+import {
+  createSkill,
+  deleteSkill,
+  listSkillsAdmin,
+  reorderSkills,
+  updateSkill,
+} from '../../../../services/skills';
+import type {
+  ExperienceInput,
+  ExperiencePatch,
+  ProjectInput,
+  ProjectPatch,
+  SkillInput,
+  SkillPatch,
+} from '../../../../services/schemas';
 import type {
   Actor,
   DesignDirection,
@@ -50,6 +71,14 @@ function parseId(formData: FormData): number | null {
 function friendlyIssueMessage(key: string, message: string): string {
   if (key === 'slug' && /pattern|match/i.test(message)) {
     return 'Use lowercase letters, numbers, and hyphens only.';
+  }
+  if (key === 'startDate' || key === 'endDate') {
+    if (/must not be before/i.test(message)) {
+      return 'End date must not be before start date.';
+    }
+    if (/pattern|match|valid/i.test(message)) {
+      return 'Enter a valid date (YYYY-MM-DD).';
+    }
   }
   if (/Too small|expected string to have >=1/i.test(message)) {
     return 'This field is required.';
@@ -136,6 +165,37 @@ function projectInputFromForm(formData: FormData): ProjectInput {
 
 function projectPatchFromForm(formData: FormData): ProjectPatch {
   return projectInputFromForm(formData);
+}
+
+function experienceInputFromForm(formData: FormData): ExperienceInput {
+  return {
+    company: fieldString(formData, 'company'),
+    startDate: fieldString(formData, 'startDate').trim(),
+    endDate: fieldString(formData, 'endDate').trim(),
+    published: fieldString(formData, 'published') === 'true',
+    translations: {
+      en: { role: fieldString(formData, 'translations.en.role') },
+      da: { role: fieldString(formData, 'translations.da.role') },
+    },
+  };
+}
+
+function experiencePatchFromForm(formData: FormData): ExperiencePatch {
+  return experienceInputFromForm(formData);
+}
+
+function skillInputFromForm(formData: FormData): SkillInput {
+  return {
+    name: fieldString(formData, 'name'),
+    published: fieldString(formData, 'published') === 'true',
+    translations: {
+      da: { label: fieldString(formData, 'translations.da.label') },
+    },
+  };
+}
+
+function skillPatchFromForm(formData: FormData): SkillPatch {
+  return skillInputFromForm(formData);
 }
 
 export async function updateProfileAction(
@@ -306,6 +366,177 @@ export async function reorderProjectAction(
     ids[index] = ids[target];
     ids[target] = moved;
     reorderProjects(ids, sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function createExperienceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  try {
+    createExperience(
+      experienceInputFromForm(formData),
+      sessionActor(admin.userId),
+    );
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  redirect('/admin/experience');
+}
+
+export async function updateExperienceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = parseId(formData);
+  if (id === null) return { ok: false, error: 'Experience not found.' };
+  try {
+    updateExperience(
+      id,
+      experiencePatchFromForm(formData),
+      sessionActor(admin.userId),
+    );
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function deleteExperienceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = parseId(formData);
+  if (id === null) return { ok: false, error: 'Experience not found.' };
+  try {
+    deleteExperience(id, sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function reorderExperienceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = parseId(formData);
+  const direction = fieldString(formData, 'direction');
+  if (id === null || (direction !== 'up' && direction !== 'down')) {
+    return { ok: false, error: 'Invalid reorder request.' };
+  }
+  try {
+    const current = listExperienceAdmin();
+    const index = current.findIndex((item) => item.id === id);
+    if (index === -1) return { ok: false, error: 'Experience not found.' };
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= current.length) return { ok: true };
+    const ids = current.map((item) => item.id);
+    const moved = ids[index];
+    ids[index] = ids[target];
+    ids[target] = moved;
+    reorderExperience(ids, sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function createSkillAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  try {
+    createSkill(skillInputFromForm(formData), sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  redirect('/admin/skills');
+}
+
+export async function updateSkillAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = parseId(formData);
+  if (id === null) return { ok: false, error: 'Skill not found.' };
+  try {
+    updateSkill(id, skillPatchFromForm(formData), sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function deleteSkillAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = parseId(formData);
+  if (id === null) return { ok: false, error: 'Skill not found.' };
+  try {
+    deleteSkill(id, sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function reorderSkillAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = parseId(formData);
+  const direction = fieldString(formData, 'direction');
+  if (id === null || (direction !== 'up' && direction !== 'down')) {
+    return { ok: false, error: 'Invalid reorder request.' };
+  }
+  try {
+    const current = listSkillsAdmin();
+    const index = current.findIndex((skill) => skill.id === id);
+    if (index === -1) return { ok: false, error: 'Skill not found.' };
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= current.length) return { ok: true };
+    const ids = current.map((skill) => skill.id);
+    const moved = ids[index];
+    ids[index] = ids[target];
+    ids[target] = moved;
+    reorderSkills(ids, sessionActor(admin.userId));
   } catch (error) {
     return failure(error);
   }
