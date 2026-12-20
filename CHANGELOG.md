@@ -18,3 +18,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin shell, MFA login and enrollment pages, account management, API token service and management pages, bootstrap admin startup hook, and Playwright auth flow coverage.
 - Admin content editors for site settings, profile (EN/DA translations and social links), and projects (create, edit, publish, visibility, reorder, and delete) with server-side validation and revision logging.
 - Admin editors for experience (roles, date ranges, reorder, delete) and skills (labels, reorder, delete), plus a revisions history page with filtering, snapshot details, and restore.
+- Versioned REST API v1 for health, profile, projects, experience, skills, and revisions with bearer-token auth, scope enforcement, and consistent error envelopes.
