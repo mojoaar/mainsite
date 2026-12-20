@@ -219,7 +219,7 @@ docker compose exec app npm run seed
 
 Migrations and bootstrap-admin creation run automatically when the container starts. A fresh, unseeded database boots to a generic branded-empty site, and the public pages (`/`, `/da`, `/me`, sitemap, and metadata) render without crashing. Sign in to `/admin` and use the Site settings and Profile editors to save the singleton profile; that first save creates the profile row. `npm run seed` is optional: it inserts Morten's content only when the profile table is empty, so it is safe to skip or rerun.
 
-`docker-compose.yml` runs service `app` with image `ghcr.io/mojoaar/mainsite:${IMAGE_TAG:-latest}`, loads `.env`, sets `DATABASE_PATH=/data/site.db`, mounts the named volume `site-data` at `/data`, restarts unless stopped, and joins the external proxy network `${PROXY_NETWORK:-npm_default}`. It publishes no host ports.
+`docker-compose.yml` runs service `app` with image `ghcr.io/mojoaar/mainsite:${IMAGE_TAG:-latest}` and passes every configuration variable explicitly in its `environment` block. Compose reads `.env` for `${VAR}` interpolation; `APP_URL` and `SESSION_SECRET` are required, `DATABASE_PATH` is fixed to `/data/site.db`, and optional variables fall back to their defaults. It mounts the named volume `site-data` at `/data`, restarts unless stopped, and joins the external proxy network `${PROXY_NETWORK:-npm_default}`. It publishes no host ports.
 
 Nginx Proxy Manager setup:
 

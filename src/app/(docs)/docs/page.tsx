@@ -777,7 +777,9 @@ curl -s -H "Authorization: Bearer mst_..." \\
           <p>
             Copy <code>.env.example</code> to <code>.env</code>. The dev server
             loads <code>.env</code> itself, while standalone scripts read
-            variables from the shell.
+            variables from the shell. Docker Compose reads <code>.env</code> for
+            interpolation and passes every variable explicitly to the container
+            in its <code>environment</code> block.
           </p>
           <div className="docs-table-wrap">
             <table className="docs-table">
@@ -933,8 +935,11 @@ docker compose exec app npm run seed`}</code>
           <p>
             Compose service <code>app</code> uses image{' '}
             <code>ghcr.io/OWNER/mainsite</code> with tag <code>IMAGE_TAG</code>{' '}
-            (default latest), joins the external proxy network{' '}
-            <code>PROXY_NETWORK</code> (default <code>npm_default</code>
+            (default latest), passes configuration variables through its{' '}
+            <code>environment</code> block from <code>.env</code> interpolation
+            (requiring <code>APP_URL</code> and <code>SESSION_SECRET</code>),
+            joins the external proxy network <code>PROXY_NETWORK</code> (default{' '}
+            <code>npm_default</code>
             ), and publishes no host port. Nginx Proxy Manager should point
             hostname <code>app</code> to port 3000 over HTTP, enable WebSockets,
             terminate SSL, enable Force SSL, and redirect www to apex. HSTS

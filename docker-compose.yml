@@ -1,12 +1,24 @@
 services:
   app:
     image: ghcr.io/mojoaar/mainsite:${IMAGE_TAG:-latest}
-    env_file:
-      - path: .env
-        required: false
     environment:
+      APP_URL: ${APP_URL:?Set APP_URL in .env or the shell}
       DATABASE_PATH: /data/site.db
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env or the shell}
+      ADMIN_BOOTSTRAP_USERNAME: ${ADMIN_BOOTSTRAP_USERNAME:-}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+      ADMIN_MFA_REQUIRED: ${ADMIN_MFA_REQUIRED:-true}
       SEASONAL_EFFECTS_DEFAULT: ${SEASONAL_EFFECTS_DEFAULT:-true}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      UMAMI_SCRIPT_URL: ${UMAMI_SCRIPT_URL:-}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+      UMAMI_API_URL: ${UMAMI_API_URL:-}
+      UMAMI_API_KEY: ${UMAMI_API_KEY:-}
+      RESOURCE_CGROUP_PATH: ${RESOURCE_CGROUP_PATH:-/sys/fs/cgroup}
+      RESOURCE_DATA_PATH: ${RESOURCE_DATA_PATH:-/data}
+      RESOURCE_NET_PATH: ${RESOURCE_NET_PATH:-/proc/net/dev}
+      TZ: ${TZ:-UTC}
     volumes:
       - site-data:/data
     restart: unless-stopped
