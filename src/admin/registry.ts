@@ -8,6 +8,8 @@ export const contentRegistryEntries: AdminNavEntry[] = [
   { type: 'project', label: 'Projects', href: '/admin/projects' },
   { type: 'experience', label: 'Experience', href: '/admin/experience' },
   { type: 'skill', label: 'Skills', href: '/admin/skills' },
+  { type: 'site', label: 'Site', href: '/admin/site' },
+  { type: 'profile', label: 'Profile', href: '/admin/profile' },
 ];
 
 export const fixedNavEntries: AdminNavEntry[] = [

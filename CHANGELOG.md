@@ -16,3 +16,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Polished "original" visual direction applied as the public home (fallback to Original for any stored design value); preview routes and experimental themes removed.
 - Admin auth core: argon2id passwords, TOTP MFA with replay protection, single-use recovery codes, hashed sliding sessions, rate limits, CSRF origin checks, and an `admin:reset` recovery script.
 - Admin shell, MFA login and enrollment pages, account management, API token service and management pages, bootstrap admin startup hook, and Playwright auth flow coverage.
+- Admin content editors for site settings, profile (EN/DA translations and social links), and projects (create, edit, publish, visibility, reorder, and delete) with server-side validation and revision logging.

@@ -27,3 +27,9 @@ export interface TokenFormState {
   token?: string;
   record?: TokenSummary;
 }
+
+export interface ContentFormState {
+  ok: boolean;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
