@@ -84,3 +84,51 @@ export type ProfilePatch = Partial<
     >
   >;
 };
+
+export interface ProjectView {
+  id: number;
+  slug: string;
+  name: string;
+  url: string | null;
+  repoUrl: string | null;
+  visibility: Visibility;
+  sortOrder: number;
+  published: boolean;
+  description: string;
+}
+
+export interface AdminProject extends ProjectView {
+  translations: LocalizedField;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExperienceView {
+  id: number;
+  company: string;
+  startDate: string;
+  endDate: string | null;
+  sortOrder: number;
+  published: boolean;
+  role: string;
+}
+
+export interface AdminExperience extends ExperienceView {
+  translations: LocalizedField;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SkillView {
+  id: number;
+  name: string;
+  sortOrder: number;
+  published: boolean;
+  label: string | null;
+}
+
+export interface AdminSkill extends SkillView {
+  translations: LocalizedField;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -263,6 +263,68 @@ export const reorderSchema = z.strictObject({
   ids: z.array(z.number().int().positive()),
 });
 
+const snapshotMeta = {
+  createdAt: z.string(),
+  updatedAt: z.string(),
+};
+
+export const projectSnapshotSchema = z.strictObject({
+  id: z.number().int().positive(),
+  slug: slugSchema,
+  name: requiredText,
+  url: httpUrlSchema.nullable(),
+  repoUrl: httpUrlSchema.nullable(),
+  visibility: visibilitySchema,
+  sortOrder: z.number().int().min(0),
+  published: z.boolean(),
+  description: z.string(),
+  translations: z.strictObject({
+    en: requiredText,
+    da: nullableText,
+  }),
+  ...snapshotMeta,
+});
+
+export const experienceSnapshotSchema = z.strictObject({
+  id: z.number().int().positive(),
+  company: requiredText,
+  startDate: dateSchema,
+  endDate: dateSchema.nullable(),
+  sortOrder: z.number().int().min(0),
+  published: z.boolean(),
+  role: z.string(),
+  translations: z.strictObject({
+    en: requiredText,
+    da: nullableText,
+  }),
+  ...snapshotMeta,
+});
+
+export const skillSnapshotSchema = z.strictObject({
+  id: z.number().int().positive(),
+  name: requiredText,
+  sortOrder: z.number().int().min(0),
+  published: z.boolean(),
+  label: z.string().nullable(),
+  translations: z.strictObject({
+    en: nullableText,
+    da: nullableText,
+  }),
+  ...snapshotMeta,
+});
+
+export const revisionActionSchema = z.enum([
+  'create',
+  'update',
+  'delete',
+  'reorder',
+]);
+
+export const contentRevisionSnapshotSchema = z.strictObject({
+  action: revisionActionSchema,
+  entity: z.unknown(),
+});
+
 export const tokenInputSchema = z.strictObject({
   name: z.string().trim().min(1).max(80),
   scope: tokenScopeSchema,
