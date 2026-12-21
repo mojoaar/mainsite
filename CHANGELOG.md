@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-21
+
 ### Added
 
 - Production error-boundary smoke test that boots `next start` against a temporary database and a seeded GitHub cache fixture, covering segment error recovery in English and Danish, bilingual global error recovery, GitHub section and navigation rendering, and Umami script presence on the home page and absence on 404, error, and global-error screens.
