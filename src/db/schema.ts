@@ -53,6 +53,20 @@ export const socials = sqliteTable('socials', {
   sortOrder: integer('sort_order').notNull(),
 });
 
+export const assets = sqliteTable('assets', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  slug: text('slug').notNull().unique(),
+  filename: text('filename').notNull(),
+  mime: text('mime').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  sha256: text('sha256').notNull(),
+  altEn: text('alt_en'),
+  altDa: text('alt_da'),
+  data: blob('data', { mode: 'buffer' }).notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export const projects = sqliteTable('projects', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   slug: text('slug').notNull().unique(),
@@ -66,6 +80,9 @@ export const projects = sqliteTable('projects', {
   published: integer('published', { mode: 'boolean' })
     .notNull()
     .default(sql`1`),
+  coverAssetId: integer('cover_asset_id').references(() => assets.id, {
+    onDelete: 'set null',
+  }),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

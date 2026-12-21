@@ -18,6 +18,7 @@ describe('database', () => {
         'profile_translations',
         'socials',
         'projects',
+        'assets',
         'project_translations',
         'experience',
         'experience_translations',

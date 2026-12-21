@@ -85,6 +85,20 @@ export type ProfilePatch = Partial<
   >;
 };
 
+export interface MediaAssetView {
+  id: number;
+  filename: string;
+  slug: string;
+  url: string;
+  mime: string;
+  sizeBytes: number;
+  sha256: string;
+  altEn: string | null;
+  altDa: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProjectView {
   id: number;
   slug: string;

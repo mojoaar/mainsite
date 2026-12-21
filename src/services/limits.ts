@@ -9,3 +9,7 @@ export const MAX_URL_LENGTH = 2048;
 export const MAX_LIST_LENGTH = 20;
 export const MAX_ASSET_PATH_LENGTH = 500;
 export const MAX_JSON_BODY_BYTES = 64 * 1024;
+export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+export const MAX_ASSET_ALT_LENGTH = 500;
+export const MAX_ASSET_FILENAME_LENGTH = 200;
+export const MAX_ASSET_SLUG_LENGTH = 100;
