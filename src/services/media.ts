@@ -111,7 +111,9 @@ function slugBase(filename: string): string {
 function makeSlug(filename: string): string {
   const suffix = randomBytes(3).toString('hex');
   const maxBase = MAX_ASSET_SLUG_LENGTH - suffix.length - 1;
-  return `${slugBase(filename).slice(0, maxBase)}-${suffix}`;
+  const base =
+    slugBase(filename).slice(0, maxBase).replace(/-+$/g, '') || 'image';
+  return `${base}-${suffix}`;
 }
 
 export function createAsset(input: {

@@ -79,4 +79,19 @@ describe('media serving route', () => {
       expect(traversal.status).toBe(404);
     });
   });
+
+  it('serves an asset with a long filename truncated at a hyphen boundary', async () => {
+    await withTestDb(async () => {
+      const asset = createAsset({
+        filename: `${'a'.repeat(92)}-cover.png`,
+        data: PNG,
+      });
+      const response = await GET(
+        new Request('http://localhost:3000'),
+        ctx(asset.url.slice('/media/'.length)),
+      );
+      expect(response.status).toBe(200);
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
+    });
+  });
 });

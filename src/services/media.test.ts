@@ -126,6 +126,23 @@ describe('media service', () => {
     });
   });
 
+  it('trims a trailing hyphen at the slug truncation boundary', async () => {
+    await withTestDb(() => {
+      // 92 'a's place the hyphen exactly at the 93-char slice boundary.
+      const asset = createAsset({
+        filename: `${'a'.repeat(92)}-cover.png`,
+        data: PNG,
+      });
+      expect(asset.slug).toMatch(SLUG_PATTERN);
+      expect(asset.slug.length).toBeLessThanOrEqual(100);
+      const content = getAssetContentByFilename(
+        asset.url.slice('/media/'.length),
+      );
+      expect(content).not.toBeNull();
+      expect(new Uint8Array(content!.data)).toEqual(PNG);
+    });
+  });
+
   it('lists metadata newest first and never selects blob data', async () => {
     await withTestDb(() => {
       createAsset({ filename: 'a.png', data: PNG });
