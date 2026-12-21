@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { updateSiteSettingsAction } from '../../app/(admin)/admin/actions/content';
 import type { ContentFormState } from '../../app/(admin)/admin/actions/types';
-import type { AdminProfile, DesignDirection } from '../../services/types';
+import type { AdminProfile } from '../../services/types';
 import { FormError } from './FormError';
 import { FormField } from './FormField';
 import { LocaleTabs } from './LocaleTabs';
@@ -15,10 +15,6 @@ const SECTIONS = [
   { id: 'experience', label: 'Experience' },
   { id: 'skills', label: 'Skills' },
 ] as const;
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
 
 export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
   const [state, formAction, pending] = useActionState<
@@ -35,11 +31,6 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
     verification.google ?? verification['google-site-verification'] ?? '';
   const bingVerification =
     verification.bing ?? verification['msvalidate.01'] ?? '';
-  const designOptions: DesignDirection[] = ['original'];
-  if (!designOptions.includes(profile.designDirection)) {
-    designOptions.push(profile.designDirection);
-  }
-
   return (
     <form action={formAction} noValidate className="admin-stack">
       <section className="admin-card" aria-labelledby="site-details-heading">
@@ -159,7 +150,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
         <FormField
           id="site-design-direction"
           label="Design direction"
-          hint="Only Original is currently active on the public site."
+          hint="Only Original is available."
           error={errors?.designDirection}
         >
           <select
@@ -168,13 +159,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
             className="admin-input"
             defaultValue={v?.designDirection ?? profile.designDirection}
           >
-            {designOptions.map((direction) => (
-              <option key={direction} value={direction}>
-                {direction === 'original'
-                  ? 'Original'
-                  : `${capitalize(direction)} (stored, not active)`}
-              </option>
-            ))}
+            <option value="original">Original</option>
           </select>
         </FormField>
       </section>

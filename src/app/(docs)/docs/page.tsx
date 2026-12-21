@@ -301,9 +301,10 @@ export default function DocsPage() {
                   </td>
                   <td>
                     Singleton row stores site name, handle, date of birth,
-                    avatar, enabled sections, design, optional search console
-                    verification, and localized tagline, intro, about, bio, meta
-                    description, location, and footer.
+                    avatar, enabled sections, design direction (Original only;
+                    legacy stored values fall back to Original), optional search
+                    console verification, and localized tagline, intro, about,
+                    bio, meta description, location, and footer.
                   </td>
                 </tr>
                 <tr>
@@ -430,7 +431,9 @@ export default function DocsPage() {
               fields, social links, enabled sections, avatar and favicon paths,
               and optional localized copy. Only site name, name, and handle are
               required; blank translated fields save as <code>null</code>. The
-              EN and DA tabs support ArrowLeft, ArrowRight, Home, and End keys.
+              design direction offers Original only; legacy stored values fall
+              back to Original. The EN and DA tabs support ArrowLeft,
+              ArrowRight, Home, and End keys.
             </li>
             <li>
               <strong>Revisions:</strong> filter snapshots by entity type or ID
@@ -572,7 +575,10 @@ export default function DocsPage() {
                   </td>
                   <td>Public</td>
                   <td>
-                    Returns <code>{'{ status, version }'}</code>.
+                    Checks SQLite with a probe query and returns{' '}
+                    <code>{'{ status, version }'}</code>. Returns HTTP 503 with{' '}
+                    <code>{'{ status: "error", version }'}</code> when the probe
+                    fails.
                   </td>
                 </tr>
                 <tr>
@@ -1112,11 +1118,15 @@ npm run e2e`}</code>
             public footer version links to the matching GitHub release tag when
             the Source repository URL is configured. Releases follow SemVer and
             Keep a Changelog in <code>CHANGELOG.md</code>. Before tagging, bump
-            the version, move changelog entries under the new heading, and
-            verify with <code>node scripts/check-version.mjs vX.Y.Z</code>. Tag{' '}
-            <code>vX.Y.Z</code> must match the package version. The release
-            workflow publishes a GitHub Release whose notes come from that
-            changelog section.
+            the version in <code>package.json</code> and the root{' '}
+            <code>{'packages[""].version'}</code> in{' '}
+            <code>package-lock.json</code>, move changelog entries under the new
+            heading, and verify with{' '}
+            <code>node scripts/check-version.mjs vX.Y.Z</code>. The check
+            verifies package.json, package-lock.json, the tag, and the changelog
+            heading. Tag <code>vX.Y.Z</code> must match the package version. The
+            release workflow publishes a GitHub Release whose notes come from
+            that changelog section.
           </p>
         </section>
       </article>

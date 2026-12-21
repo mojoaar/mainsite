@@ -26,7 +26,10 @@ function count(
 describe('seed', () => {
   it('seeds profile, 4 socials, 9 projects, 8 roles, 36 skills with EN+DA', async () => {
     await withTestDb((db) => {
-      runSeed(process.env.DATABASE_PATH!);
+      const output = runSeed(process.env.DATABASE_PATH!);
+      expect(output).toContain(
+        'seed: inserted profile, 9 projects, 8 experience, 36 skills',
+      );
 
       expect(count(db, 'profile')).toBe(1);
       expect(count(db, 'profile_translations')).toBe(2);

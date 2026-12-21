@@ -130,12 +130,12 @@ export function metadataForLocale(locale: Locale): Metadata {
       description: profile.metaDescription,
       images: [ogImage],
     },
-    icons: isFaviconAssetPath(profile.faviconPath)
-      ? {
-          icon: profile.faviconPath as string,
-          apple: profile.faviconPath as string,
-        }
-      : undefined,
+    icons: {
+      ...(isFaviconAssetPath(profile.faviconPath)
+        ? { icon: profile.faviconPath as string }
+        : {}),
+      apple: '/apple-touch-icon.png',
+    },
     verification,
   };
 }

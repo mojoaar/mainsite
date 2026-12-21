@@ -25,12 +25,14 @@ export const DESIGNS: Partial<Record<DesignDirection, typeof ORIGINAL_DESIGN>> =
     original: ORIGINAL_DESIGN,
   };
 
-export function designFor(direction: DesignDirection | null | undefined) {
-  return (direction && DESIGNS[direction]) || ORIGINAL_DESIGN;
+export function designFor(direction: string | null | undefined) {
+  return (
+    (direction && DESIGNS[direction as DesignDirection]) || ORIGINAL_DESIGN
+  );
 }
 
 export function isDesignDirection(
   value: string | null | undefined,
 ): value is DesignDirection {
-  return value === 'original' || value === 'editorial' || value === 'console';
+  return value === 'original';
 }

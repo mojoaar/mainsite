@@ -42,8 +42,9 @@ function emptyTranslation(): ProfileTranslation {
   };
 }
 
-function normalizeDesignDirection(value: string | null): DesignDirection {
-  return value === 'editorial' || value === 'console' ? value : 'original';
+function normalizeDesignDirection(): DesignDirection {
+  // Legacy stored editorial and console values fall back to Original.
+  return 'original';
 }
 
 // Brand-neutral empty state used until the singleton profile is first saved.
@@ -113,7 +114,7 @@ export function getAdminProfile(): AdminProfile {
         : null,
     sourceRepoUrl: row.sourceRepoUrl ?? null,
     enabledSections: [...(row.enabledSections ?? DEFAULT_SECTIONS)],
-    designDirection: normalizeDesignDirection(row.designDirection),
+    designDirection: normalizeDesignDirection(),
     searchConsoleVerification: row.searchConsoleVerification ?? null,
     socials: socialRows.map((social) => ({
       platform: social.platform,

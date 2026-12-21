@@ -21,11 +21,7 @@ export const localeSchema = z.enum(['en', 'da']);
 export const profileLocaleSchema = z.enum(['en', 'da', 'all']);
 export const rangeSchema = z.enum(['24h', '7d', '30d']);
 export const visibilitySchema = z.enum(['public', 'private']);
-export const designDirectionSchema = z.enum([
-  'original',
-  'editorial',
-  'console',
-]);
+export const designDirectionSchema = z.enum(['original']);
 export const tokenScopeSchema = z.enum(['read', 'write']);
 
 export const httpUrlSchema = z

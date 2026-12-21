@@ -213,6 +213,33 @@ describe('profile service', () => {
     });
   });
 
+  it('normalizes legacy editorial and console stored design directions to original', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      for (const legacy of ['editorial', 'console']) {
+        getDb()
+          .prepare('UPDATE profile SET design_direction = ? WHERE id = 1')
+          .run(legacy);
+        expect(getAdminProfile().designDirection).toBe('original');
+        expect(getPublicProfile('en').designDirection).toBe('original');
+      }
+    });
+  });
+
+  it('rejects legacy editorial and console design directions on update', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      for (const legacy of ['editorial', 'console'] as const) {
+        expectAppError(
+          () => updateProfile({ designDirection: legacy as 'original' }, actor),
+          'validation_error',
+          422,
+        );
+      }
+      expect(getAdminProfile().designDirection).toBe('original');
+    });
+  });
+
   it('renders legacy invalid stored avatar and favicon paths as absent', async () => {
     await withTestDb(() => {
       seedBaseProfile();

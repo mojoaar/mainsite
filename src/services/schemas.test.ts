@@ -237,6 +237,24 @@ describe('asset path schemas', () => {
     }
   });
 
+  it('accepts only original as a design direction', () => {
+    expect(
+      parseOrThrow(profilePatchSchema, { designDirection: 'original' })
+        .designDirection,
+    ).toBe('original');
+    for (const legacy of ['editorial', 'console']) {
+      expectValidationError(() =>
+        parseOrThrow(profilePatchSchema, { designDirection: legacy }),
+      );
+      expect(
+        profileSnapshotSchema.safeParse({
+          ...baseProfileSnapshot(),
+          designDirection: legacy,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
   it('applies asset format checks to snapshots', () => {
     expect(profileSnapshotSchema.safeParse(baseProfileSnapshot()).success).toBe(
       true,

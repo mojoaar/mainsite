@@ -124,14 +124,14 @@ For host-local development, `sqlite3 data/site.db ".backup 'site-backup.db'"` pr
 
 Base path: `/api/v1`. Responses are JSON with `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 
-- `GET /api/v1/health` is public and returns `{ "status": "ok", "version": "1.0.0" }`.
+- `GET /api/v1/health` is public, probes SQLite with `SELECT 1`, and returns `{ "status": "ok", "version": "1.0.2" }`. If the probe fails it returns HTTP 503 with `{ "status": "error", "version": "1.0.2" }` and no internal error details.
 - All other endpoints require `Authorization: Bearer mst_...` with an API token created in the admin area.
 - `read` tokens can read public content and stats. `write` tokens can also create, update, delete, reorder, restore revisions, and read admin views. Admin views: `GET /api/v1/profile?locale=all`, and list endpoints return admin fields for write tokens.
 - Public reads accept `?locale=en` or `?locale=da` (default `en`).
 
 | Method             | Path                                  | Scope        | Purpose                                                                                                          |
 | ------------------ | ------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| GET                | `/health`                             | Public       | Liveness check and app version.                                                                                  |
+| GET                | `/health`                             | Public       | SQLite probe and app version.                                                                                    |
 | GET, PATCH         | `/profile`                            | read / write | Public profile (`?locale=en\|da`), admin profile (`?locale=all`, write only), or patch profile and translations. |
 | GET, POST          | `/projects`                           | read / write | List projects or create one.                                                                                     |
 | GET, PATCH, DELETE | `/projects/{id}`                      | read / write | Read, update, or delete a project.                                                                               |
@@ -263,7 +263,7 @@ Release process:
 
 1. Bump the version in `package.json` and `package-lock.json` (for example `npm version 1.1.0 --no-git-tag-version`).
 2. Move `[Unreleased]` entries under a new `## [1.1.0] - YYYY-MM-DD` section in `CHANGELOG.md`.
-3. Verify locally: `node scripts/check-version.mjs v1.1.0` (checks the tag matches `v<package.json version>` and that `CHANGELOG.md` has `## [<version>]`). Running the script without a tag argument only checks the changelog.
+3. Verify locally: `node scripts/check-version.mjs v1.1.0` (checks the package.json version, the package-lock.json root `packages[""].version`, that the tag matches `v<package.json version>`, and that `CHANGELOG.md` has `## [<version>]`). Running the script without a tag argument checks package.json, package-lock.json, and the changelog.
 4. Commit, then tag after merging: `git tag v1.1.0 && git push origin v1.1.0`.
 
 GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: `npm ci`, typecheck, lint, format check, unit tests, production build, and Playwright e2e tests.
@@ -274,7 +274,7 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull
 - On `main`, it runs the same verification suite, then publishes tags `edge` and `sha-<commit>`.
 - The publish job has `packages: write`; the release job has `contents: write` to create GitHub Releases; other jobs only have `contents: read`.
 
-The first release is `v1.0.0`; create that tag after committing and pushing the release commit.
+The latest release is `v1.0.2`; see `CHANGELOG.md` for release notes.
 
 ## Tests and checks
 
@@ -285,7 +285,7 @@ npm run format:check
 npm test
 npm run build
 npm run e2e
-node scripts/check-version.mjs v1.0.0
+node scripts/check-version.mjs v1.0.2
 ```
 
 `npm run e2e` uses Playwright; install browsers once with `npx playwright install chromium`. The Playwright dev server uses port 3100 by default.

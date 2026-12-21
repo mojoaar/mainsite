@@ -77,7 +77,7 @@ describe('robots', () => {
     expect(rules).toHaveLength(1);
     expect(rules[0].userAgent).toBe('*');
     expect(rules[0].allow).toBe('/');
-    expect(rules[0].disallow).toEqual(['/admin', '/api', '/preview']);
+    expect(rules[0].disallow).toEqual(['/admin', '/api']);
     expect(result.sitemap).toBe('https://johansen.foo/sitemap.xml');
     expect(result.host).toBe('https://johansen.foo');
   });

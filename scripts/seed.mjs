@@ -147,6 +147,9 @@ try {
         }
       });
     })();
+    console.log(
+      `seed: inserted profile, ${content.projects.length} projects, ${content.experience.length} experience, ${content.skills.length} skills`,
+    );
   }
 } finally {
   sqlite.close();

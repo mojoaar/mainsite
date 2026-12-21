@@ -130,7 +130,10 @@ describe('SEO helpers', () => {
         card: 'summary_large_image',
         images: ['/da/opengraph-image'],
       });
-      expect(metadata.icons).toBeTruthy();
+      expect(metadata.icons).toEqual({
+        icon: '/favicon-mint.ico',
+        apple: '/apple-touch-icon.png',
+      });
     });
   });
 
@@ -138,7 +141,7 @@ describe('SEO helpers', () => {
     await withTestDb(() => {
       const metadata = metadataForLocale('en');
       expect(metadata.title).toBeTruthy();
-      expect(metadata.icons).toBeUndefined();
+      expect(metadata.icons).toEqual({ apple: '/apple-touch-icon.png' });
 
       const profile = getPublicProfile('en');
       const person = buildPersonJsonLd(profile, 'en');
@@ -151,7 +154,7 @@ describe('SEO helpers', () => {
     });
   });
 
-  it('omits image and icons for a legacy invalid stored asset path', async () => {
+  it('omits image and invalid favicon icon for a legacy invalid stored asset path', async () => {
     await withTestDb(() => {
       seedTestContent();
       getDb()
@@ -165,7 +168,7 @@ describe('SEO helpers', () => {
       expect(person.image).toBeUndefined();
 
       const metadata = metadataForLocale('en');
-      expect(metadata.icons).toBeUndefined();
+      expect(metadata.icons).toEqual({ apple: '/apple-touch-icon.png' });
       expect(() => serializeJsonLd(person)).not.toThrow();
     });
   });

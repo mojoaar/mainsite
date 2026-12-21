@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Remove legacy editorial and console design options from types, schemas, MCP input, and admin settings while legacy stored values still render as Original. Metadata now uses the shipped Apple touch icon, robots no longer disallows the removed preview path, and the health endpoint probes SQLite with a safe 503 response.
+- Seed and version-check scripts now print insertion and skip summaries, and check-version also verifies the package-lock root package version.
 - Deduplicate the admin Umami panel into a single three-fetch report, cache SQLite storage breakdowns for 30 seconds per active database path, and share request-scoped profile and skills reads across public metadata, layout, and home rendering while keeping mutations and API/MCP services uncached.
 - Throttle session expiry and last-seen writes to once per 60 seconds, leave pending sessions untouched, and make cookie renewal and admin layout session peeks read-only.
 - Throttle API token last-used writes to once per five minutes.

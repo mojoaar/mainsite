@@ -3,7 +3,7 @@ export type Actor = { type: 'session' | 'token' | 'seed'; id: string };
 export type Visibility = 'public' | 'private';
 export type TokenScope = 'read' | 'write';
 export type Range = '24h' | '7d' | '30d';
-export type DesignDirection = 'original' | 'editorial' | 'console';
+export type DesignDirection = 'original';
 
 export interface LocalizedField {
   en: string | null;

@@ -111,7 +111,7 @@ test.describe('SEO', () => {
     expect(robots).toContain('Allow: /');
     expect(robots).toContain('Disallow: /admin');
     expect(robots).toContain('Disallow: /api');
-    expect(robots).toContain('Disallow: /preview');
+    expect(robots).not.toContain('Disallow: /preview');
     expect(robots).toContain(`Sitemap: ${base}/sitemap.xml`);
   });
 
