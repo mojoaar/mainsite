@@ -1580,15 +1580,23 @@ button {
   margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.125rem 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.admin-nav ul::-webkit-scrollbar {
+  display: none;
 }
 
 .admin-nav a {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   min-height: 44px;
   padding: 0 0.625rem;
+  white-space: nowrap;
   border-radius: 999px;
   color: var(--muted);
   font-size: 0.9375rem;
@@ -1756,8 +1764,12 @@ button {
 }
 
 @media (min-width: 900px) {
+  .admin-header__inner {
+    flex-wrap: nowrap;
+  }
+
   .admin-nav {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     order: 0;
     margin-left: 0.5rem;
   }
