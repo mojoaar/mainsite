@@ -58,6 +58,22 @@ describe('normalizeWebdavPath', () => {
     expect(normalizeWebdavPath('/foo bar/')).toBe('/foo%20bar/');
   });
 
+  it('preserves pre-encoded characters and unicode names', () => {
+    expect(normalizeWebdavPath('/foo%20bar/')).toBe('/foo%20bar/');
+    expect(normalizeWebdavPath('/café/')).toBe('/caf%C3%A9/');
+  });
+
+  it('rejects double-encoded traversal and slashes', () => {
+    for (const bad of [
+      '/foo/%252e%252e/bar',
+      '/foo/%2e%2e/bar',
+      '/foo/%252e%252e%252f/bar',
+      '/foo/%252f/bar',
+    ]) {
+      expect(() => normalizeWebdavPath(bad), bad).toThrow(AppError);
+    }
+  });
+
   it('rejects dot and dot-dot traversal, raw and encoded', () => {
     for (const bad of [
       '/foo/../bar',
@@ -178,6 +194,29 @@ describe('createWebdavTarget', () => {
       'Content-Type': 'application/octet-stream',
     });
     expect(putInit.body).toEqual(Buffer.from('payload'));
+  });
+
+  it('targets the same single-encoded path for MKCOL and PUT with spaces and unicode', async () => {
+    const fetchMock = vi.fn<FetchMock>();
+    fetchMock.mockResolvedValue(new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const target = createWebdavTarget(
+      webdavEnv({ BACKUP_WEBDAV_PATH: '/foo bar/café/' }),
+    )!;
+    await target.upload(FILENAME, Buffer.from('x'));
+
+    const calls = fetchMock.mock.calls;
+    expect(calls.map((call) => call[1]?.method)).toEqual([
+      'MKCOL',
+      'MKCOL',
+      'PUT',
+    ]);
+    expect(calls[0][0]).toBe('https://webdav.pcloud.com/foo%20bar');
+    expect(calls[1][0]).toBe('https://webdav.pcloud.com/foo%20bar/caf%C3%A9');
+    expect(calls[2][0]).toBe(
+      `https://webdav.pcloud.com/foo%20bar/caf%C3%A9/${FILENAME}`,
+    );
   });
 
   it('treats an existing directory (405) as an acceptable MKCOL response', async () => {

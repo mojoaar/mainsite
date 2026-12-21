@@ -13,6 +13,24 @@ function invalidPath(): AppError {
   return new AppError('validation_error', 422, 'Invalid WebDAV path');
 }
 
+// Decodes a percent-encoded segment repeatedly until it stabilizes, peeling
+// double-encoded sequences (e.g. %252e%252e) so traversal is caught regardless
+// of encoding depth. A malformed percent sequence is treated as literal.
+function decodeFully(segment: string): string {
+  let current = segment;
+  for (let i = 0; i < 10; i += 1) {
+    let next: string;
+    try {
+      next = decodeURIComponent(current);
+    } catch {
+      return current;
+    }
+    if (next === current) return current;
+    current = next;
+  }
+  return current;
+}
+
 // Normalizes a user-supplied path into a leading/trailing-slash form, decoding
 // each segment to reject encoded traversal before re-encoding for safe URL use.
 export function normalizeWebdavPath(raw: string | undefined): string {
@@ -25,12 +43,7 @@ export function normalizeWebdavPath(raw: string | undefined): string {
   if (segments.length === 0) return '/';
   const normalized: string[] = [];
   for (const segment of segments) {
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(segment);
-    } catch {
-      throw invalidPath();
-    }
+    const decoded = decodeFully(segment);
     if (
       decoded === '.' ||
       decoded === '..' ||
@@ -120,10 +133,12 @@ export function createWebdavTarget(env: Env): BackupTarget | null {
   const authorization = `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
 
   async function ensureDirectory(): Promise<void> {
+    // normalizedPath is already percent-encoded; reuse its encoded segments
+    // verbatim so MKCOL targets the same path as PUT/GET/DELETE.
     const segments = normalizedPath.split('/').filter(Boolean);
     let current = base;
     for (const segment of segments) {
-      current += `/${encodeURIComponent(segment)}`;
+      current += `/${segment}`;
       let response: Response;
       try {
         response = await fetch(current, {
