@@ -70,8 +70,14 @@ function withBackupDir<T>(fn: (dir: string) => Promise<T> | T): Promise<T> {
   });
 }
 
+function resetGlobalBackupQueue(): void {
+  delete (globalThis as typeof globalThis & { __mainsiteBackupQueue?: unknown })
+    .__mainsiteBackupQueue;
+}
+
 afterEach(() => {
   vi.useRealTimers();
+  resetGlobalBackupQueue();
   resetTestDb();
 });
 
@@ -292,6 +298,20 @@ describe('backups service', () => {
     });
   });
 
+  it('serializes backups across duplicate module instances via the global queue', async () => {
+    await withBackupDir(async () => {
+      vi.resetModules();
+      const duplicate = await import('./backups');
+      const [a, b] = await Promise.all([
+        createLocalBackup('manual'),
+        duplicate.createLocalBackup('manual'),
+      ]);
+      expect(a.filename).not.toBe(b.filename);
+      expect(listLocalBackups()).toHaveLength(2);
+      expect(listBackupRuns()).toHaveLength(2);
+    });
+  });
+
   it('falls back to the DATABASE_PATH sibling backups dir when BACKUP_DIR is unset', async () => {
     await withTestDb(async () => {
       const saved = process.env.BACKUP_DIR;
@@ -358,6 +378,20 @@ describe('backup orchestration and remote restore', () => {
       const runs = listBackupRuns();
       expect(runs[0].webdavStatus).toBe('not_configured');
       expect(runs[0].s3Status).toBe('not_configured');
+    });
+  });
+
+  it('keeps the queue usable after a failed operation', async () => {
+    await withBackupDir(async () => {
+      vi.mocked(getBackupTargets).mockImplementationOnce(() => {
+        throw new Error('targets unavailable');
+      });
+      await expect(runBackup('manual')).rejects.toThrow('targets unavailable');
+
+      const run = await runBackup('manual');
+      expect(run.localStatus).toBe('ok');
+      expect(run.webdavStatus).toBe('not_configured');
+      expect(run.s3Status).toBe('not_configured');
     });
   });
 

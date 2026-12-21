@@ -65,12 +65,21 @@ export default async function AdminBackupsPage({
   let remoteEntries: RemoteBackupEntry[] = [];
   let remoteError: string | null = null;
   const browsingTarget = target === 'webdav' || target === 's3' ? target : null;
-  if (browsingTarget) {
+  const browsingSummary = browsingTarget
+    ? summaries.find((summary) => summary.id === browsingTarget)
+    : undefined;
+  if (browsingTarget && !browsingSummary?.configured) {
+    remoteError = 'Target is not configured.';
+  } else if (browsingTarget) {
     try {
       const targetObject = getBackupTargets().find(
         (candidate) => candidate.id === browsingTarget,
       );
-      remoteEntries = targetObject ? await targetObject.list() : [];
+      if (targetObject) {
+        remoteEntries = await targetObject.list();
+      } else {
+        remoteError = 'Target is not configured.';
+      }
     } catch {
       remoteError =
         'Could not load remote backups for this target. It may not be configured or reachable.';
@@ -120,12 +129,16 @@ export default async function AdminBackupsPage({
                       <code>{summary.pathLabel}</code>
                     </td>
                     <td data-label="Action">
-                      <Link
-                        href={`/admin/backups?target=${summary.id}`}
-                        className="admin-btn admin-btn--ghost"
-                      >
-                        Browse
-                      </Link>
+                      {summary.configured ? (
+                        <Link
+                          href={`/admin/backups?target=${summary.id}`}
+                          className="admin-btn admin-btn--ghost"
+                        >
+                          Browse
+                        </Link>
+                      ) : (
+                        <span className="admin-muted">-</span>
+                      )}
                     </td>
                   </tr>
                 ))}

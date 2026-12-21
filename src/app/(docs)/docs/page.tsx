@@ -795,8 +795,8 @@ curl -s -H "Authorization: Bearer mst_..." \\
           </pre>
           <p>
             Projects accept <code>coverAssetId</code> (a positive media asset
-            ID, or <code>null</code>/empty to clear the cover) on create and
-            update. Public and read-token project responses include{' '}
+            ID, or <code>null</code> to clear the cover) on create and update.
+            Public and read-token project responses include{' '}
             <code>coverImage</code> as <code>{'{ url, alt }'}</code> or{' '}
             <code>null</code>, with alt text in the requested locale and English
             fallback, and omit <code>coverAssetId</code>. Write-token and admin
@@ -1347,7 +1347,7 @@ gh workflow list`}</code>
             at 03:00 UTC). The scheduler skips overlapping runs, a stopped
             container misses scheduled runs without backfilling them, and{' '}
             <code>BACKUP_ENABLED=false</code> disables the scheduler only;
-            manual <strong>Back up now</strong> runs at{' '}
+            manual <strong>Create backup</strong> runs at{' '}
             <code>/admin/backups</code> still work. Invalid cron expressions log
             a warning and leave the scheduler off.
           </p>
@@ -1372,11 +1372,12 @@ gh workflow list`}</code>
           </p>
           <p>
             The admin page <code>/admin/backups</code> lists local backups and
-            recent runs, offers <strong>Back up now</strong>, downloads local
+            recent runs, offers <strong>Create backup</strong>, downloads local
             snapshots, shows each target&apos;s resolved path, and lets an admin
-            browse remote backups. Restoring from a remote target first
-            downloads the selected object into the local backup directory, then
-            runs the same validated restore as a local snapshot.
+            browse remote backups from configured targets. Restoring from a
+            remote target first downloads the selected object into the local
+            backup directory, then runs the same validated restore as a local
+            snapshot.
           </p>
           <h3>Restore behavior and risks</h3>
           <ul>
@@ -1582,14 +1583,16 @@ npm run e2e`}</code>
             seeded GitHub cache fixture, and requires <code>npm run build</code>{' '}
             first (CI builds before e2e; a local full e2e run also needs a
             build, or the spec skips with a message). The Playwright config sets{' '}
-            <code>BACKUP_ENABLED=false</code> so the scheduler stays off in
-            tests, while the admin backups spec still exercises manual backup
-            and restore against the seeded e2e database (local backups live in{' '}
-            <code>e2e/.data/backups</code> and are cleaned on each prepare). axe
-            WCAG 2 A/AA scans run inside e2e against the 404 (EN/DA), segment
-            error, global error, and GitHub calendar screens. Dead legacy CSS
-            was removed from <code>src/app/globals.css</code> while keeping the
-            shared primitives and admin, docs, status, and seasonal styles.
+            <code>BACKUP_ENABLED=false</code> and pins{' '}
+            <code>BACKUP_DIR=e2e/.data/backups</code> so the scheduler stays off
+            and cleanup is deterministic, while the admin backups spec still
+            exercises manual backup and restore against the seeded e2e database
+            (local backups live in <code>e2e/.data/backups</code> and are
+            cleaned on each prepare). axe WCAG 2 A/AA scans run inside e2e
+            against the 404 (EN/DA), segment error, global error, and GitHub
+            calendar screens. Dead legacy CSS was removed from{' '}
+            <code>src/app/globals.css</code> while keeping the shared primitives
+            and admin, docs, status, and seasonal styles.
           </p>
           <p>
             The version in <code>package.json</code> is shown in the health

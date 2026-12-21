@@ -9,6 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // to run against any other DATABASE_PATH so a developer cannot wipe a dev DB.
 const dataDir = path.resolve(root, 'e2e', '.data');
 const dbPath = path.join(dataDir, 'site.db');
+const backupDirPath = path.join(dataDir, 'backups');
 const requested = process.env.DATABASE_PATH;
 if (
   requested !== undefined &&
@@ -18,6 +19,18 @@ if (
   console.error(
     `e2e-prepare: DATABASE_PATH must be unset or ${path.relative(root, dbPath)}; ` +
       `refusing to touch "${requested}".`,
+  );
+  process.exit(1);
+}
+const requestedBackupDir = process.env.BACKUP_DIR;
+if (
+  requestedBackupDir !== undefined &&
+  requestedBackupDir !== '' &&
+  path.resolve(root, requestedBackupDir) !== backupDirPath
+) {
+  console.error(
+    `e2e-prepare: BACKUP_DIR must be unset or ${path.relative(root, backupDirPath)}; ` +
+      `refusing to touch "${requestedBackupDir}".`,
   );
   process.exit(1);
 }

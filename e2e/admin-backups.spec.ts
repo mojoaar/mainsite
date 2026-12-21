@@ -77,11 +77,17 @@ test('backups page fits a 390px viewport without horizontal scroll', async ({
     await expect(
       page.getByRole('heading', { name: 'Backups', level: 1 }),
     ).toBeVisible();
+    // Unconfigured targets have no Browse link and show a clear message.
+    await expect(page.getByRole('link', { name: 'Browse' })).toHaveCount(0);
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
     }));
     expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+    await page.goto('/admin/backups?target=webdav');
+    await expect(page.getByRole('alert')).toContainText(
+      'Target is not configured.',
+    );
   } finally {
     await context.close();
   }

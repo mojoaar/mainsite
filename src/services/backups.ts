@@ -78,13 +78,27 @@ export interface BackupRunPatch {
   sha256?: string | null;
 }
 
-// In-process promise mutex serializes backup and restore so they never run
-// concurrently against the same SQLite file.
-let backupQueue: Promise<unknown> = Promise.resolve();
+interface BackupQueueState {
+  queue: Promise<unknown>;
+}
+
+// Duplicate route bundles can evaluate this module separately; keep the
+// promise mutex on globalThis so backup and restore still serialize across
+// bundles against the same SQLite file.
+const globalBackupQueue = globalThis as typeof globalThis & {
+  __mainsiteBackupQueue?: BackupQueueState;
+};
+
+function getBackupQueue(): BackupQueueState {
+  return (globalBackupQueue.__mainsiteBackupQueue ??= {
+    queue: Promise.resolve(),
+  });
+}
 
 function withBackupLock<T>(fn: () => Promise<T>): Promise<T> {
-  const run = backupQueue.then(fn, fn);
-  backupQueue = run.then(
+  const state = getBackupQueue();
+  const run = state.queue.then(fn, fn);
+  state.queue = run.then(
     () => undefined,
     () => undefined,
   );

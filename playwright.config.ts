@@ -37,6 +37,7 @@ export default defineConfig({
       APP_URL,
       TRUSTED_PROXY_HOPS: '1',
       BACKUP_ENABLED: 'false',
+      BACKUP_DIR: 'e2e/.data/backups',
     },
   },
 });
