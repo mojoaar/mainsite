@@ -216,6 +216,17 @@ describe('bootstrap admin', () => {
       ).toBe(false);
     });
   });
+
+  it('rejects an invalid bootstrap password with a non-secret configuration error', async () => {
+    await withAuthTest(async (db) => {
+      process.env.ADMIN_BOOTSTRAP_USERNAME = 'admin';
+      process.env.ADMIN_BOOTSTRAP_PASSWORD = 'short-pass';
+      await expect(ensureBootstrapAdmin()).rejects.toThrow(/at least 12/);
+      process.env.ADMIN_BOOTSTRAP_PASSWORD = '   ';
+      await expect(ensureBootstrapAdmin()).rejects.toThrow(/blank/);
+      expect(db.select().from(adminUsers).all()).toHaveLength(0);
+    });
+  });
 });
 
 describe('TOTP', () => {
@@ -886,9 +897,10 @@ describe('login flow', () => {
           'admin-password',
           '203.0.113.6',
         );
-        expect(enrolled.stage).toBe('complete');
-        if (enrolled.stage !== 'complete') throw new Error('expected complete');
-        expect(verifySessionToken(enrolled.token)?.pending).toBe(false);
+        expect(enrolled.stage).toBe('totp');
+        if (enrolled.stage !== 'totp') throw new Error('expected totp');
+        expect(verifySessionToken(enrolled.pendingToken)?.pending).toBe(true);
+        expect('token' in enrolled).toBe(false);
       },
       { ADMIN_MFA_REQUIRED: 'false' },
     );
@@ -1048,13 +1060,22 @@ describe('account management', () => {
       await expect(
         changePassword(admin.id, 'admin-password', '   '),
       ).rejects.toMatchObject({ code: 'validation_error', status: 422 });
+      await expect(
+        changePassword(admin.id, 'admin-password', 'short'),
+      ).rejects.toMatchObject({
+        code: 'validation_error',
+        status: 422,
+        message: expect.stringContaining('at least 12'),
+      });
 
-      await changePassword(admin.id, 'admin-password', 'newpass');
+      await changePassword(admin.id, 'admin-password', 'new-password');
       const updated = getAdminRow(admin.id);
       expect(await verifyPassword(updated.passwordHash, 'admin-password')).toBe(
         false,
       );
-      expect(await verifyPassword(updated.passwordHash, 'newpass')).toBe(true);
+      expect(await verifyPassword(updated.passwordHash, 'new-password')).toBe(
+        true,
+      );
       expect(verifySessionToken(session.token)).toBeNull();
     });
   });

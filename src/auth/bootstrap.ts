@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { adminUsers } from '../db/schema';
 import { hashPassword } from './password';
+import { passwordPolicyError } from './password-policy';
 
 export type AdminUser = typeof adminUsers.$inferSelect;
 
@@ -26,7 +27,13 @@ export async function ensureBootstrapAdmin(): Promise<void> {
 
   const username = process.env.ADMIN_BOOTSTRAP_USERNAME?.trim();
   const password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
-  if (!username || !password || password.trim().length === 0) return;
+  if (!username || !password) return;
+  const policyError = passwordPolicyError(password);
+  if (policyError) {
+    throw new Error(
+      `Invalid ADMIN_BOOTSTRAP_PASSWORD configuration: ${policyError}`,
+    );
+  }
 
   const passwordHash = await hashPassword(password);
   const now = new Date().toISOString();

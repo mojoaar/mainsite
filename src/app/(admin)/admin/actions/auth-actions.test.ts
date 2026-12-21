@@ -400,6 +400,31 @@ describe('admin auth server actions', () => {
     });
   });
 
+  it('rejects a short new password with the policy message', async () => {
+    await withActionTest(async () => {
+      const admin = await seedAdmin();
+      await setFullSession(admin);
+
+      const result = await authActions.changePasswordAction(
+        {},
+        formData({
+          currentPassword: 'admin-password',
+          newPassword: 'short',
+          confirmPassword: 'short',
+        }),
+      );
+      expect(result).toEqual({
+        error: expect.stringContaining('at least 12'),
+      });
+      expect(
+        await verifyPassword(
+          getAdminRow(admin.id).passwordHash,
+          'admin-password',
+        ),
+      ).toBe(true);
+    });
+  });
+
   it('rate limits current-password re-auth across password change, re-enroll start, and recovery code regeneration', async () => {
     await withActionTest(async () => {
       const admin = await seedAdmin();

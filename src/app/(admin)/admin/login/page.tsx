@@ -19,11 +19,11 @@ export default async function AdminLoginPage() {
   if (session && !session.pending) redirect('/admin');
 
   let initialStage: 'password' | 'totp' = 'password';
-  if (session?.pending && getEnv().ADMIN_MFA_REQUIRED) {
+  if (session?.pending) {
     const admin = getAdminByUsername(session.username);
     if (admin?.totpEnabled) {
       initialStage = 'totp';
-    } else {
+    } else if (getEnv().ADMIN_MFA_REQUIRED) {
       redirect('/admin/enroll');
     }
   }

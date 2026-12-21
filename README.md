@@ -1,6 +1,6 @@
 # mainsite
 
-A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwind CSS, and SQLite (Drizzle ORM). It serves a localized public profile in English and Danish, a versioned REST API, a stateless MCP endpoint for AI clients, and an admin area with optional TOTP MFA (required by default) and API token management.
+A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwind CSS, and SQLite (Drizzle ORM). It serves a localized public profile in English and Danish, a versioned REST API, a stateless MCP endpoint for AI clients, and an admin area with TOTP MFA (enrollment required by default; enrolled TOTP always required) and API token management.
 
 ## Features
 
@@ -12,7 +12,7 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
 - In-app documentation at `/docs`, linked from the admin navigation.
 - Revision history for content changes, with snapshots and restore.
-- Admin authentication with argon2id passwords, TOTP MFA required by default (`ADMIN_MFA_REQUIRED=false` makes it optional), recovery codes, hashed sessions, CSRF checks, and rate limiting.
+- Admin authentication with argon2id passwords (12 to 256 characters when set), TOTP MFA (enrollment required by default; enrolled TOTP always required, `ADMIN_MFA_REQUIRED=false` only skips forced enrollment), recovery codes, hashed sessions, CSRF checks, and rate limiting.
 - Versioned REST API under `/api/v1` with bearer tokens and `read`/`write` scopes.
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` exposing content, revision, and stats tools.
 - Built-in resource sampler (CPU, memory, storage breakdown, network, and trend charts) with no external analytics required.
@@ -45,8 +45,8 @@ Scripts such as `db:migrate` and `seed` read environment variables from the shel
 | `DATABASE_PATH`            | No           | SQLite database file path. Default `./data/site.db`; container sets `/data/site.db`.                                                                                                                                                 |
 | `SESSION_SECRET`           | Yes          | Secret used to HMAC-sign session tokens. At least 32 characters; generate with `openssl rand -hex 32`.                                                                                                                               |
 | `ADMIN_BOOTSTRAP_USERNAME` | No           | Initial admin username, used only when no admin user exists yet.                                                                                                                                                                     |
-| `ADMIN_BOOTSTRAP_PASSWORD` | No           | Initial admin password, used only when no admin user exists yet.                                                                                                                                                                     |
-| `ADMIN_MFA_REQUIRED`       | No           | Require TOTP MFA for admin sign-in. Default `true`. Set `false` to make MFA optional; admins can still enable it from `/admin/account`.                                                                                              |
+| `ADMIN_BOOTSTRAP_PASSWORD` | No           | Initial admin password (12 to 256 characters), used only when no admin user exists yet.                                                                                                                                              |
+| `ADMIN_MFA_REQUIRED`       | No           | Force TOTP MFA enrollment for admins without TOTP. Default `true`. Set `false` to allow password-only sign-in until TOTP is enrolled; enrolled TOTP is always required. MFA can still be enabled from `/admin/account`.              |
 | `SEASONAL_EFFECTS_DEFAULT` | No           | Default state of December snow and New Year fireworks for visitors without a saved toggle preference. Default `true`; set `false` to start disabled. Also settable via `${SEASONAL_EFFECTS_DEFAULT:-true}` in `docker-compose.yml`.  |
 | `TRUSTED_PROXY_HOPS`       | No           | Number of reverse proxy hops trusted for `X-Forwarded-For` client IPs. Default `1` behind one proxy.                                                                                                                                 |
 | `UMAMI_SCRIPT_URL`         | No           | Umami tracking script URL, for example `https://cloud.umami.is/script.js` or your self-hosted instance script. Its origin is added to the CSP at runtime.                                                                            |
@@ -58,14 +58,14 @@ Scripts such as `db:migrate` and `seed` read environment variables from the shel
 | `RESOURCE_DATA_PATH`       | No           | Override for the data directory whose size and free space are reported. Default `/data`.                                                                                                                                             |
 | `RESOURCE_NET_PATH`        | No           | Override for the network statistics file. Default `/proc/net/dev`.                                                                                                                                                                   |
 | `TZ`                       | No           | Optional timezone for admin stats display. Defaults to UTC.                                                                                                                                                                          |
-| `NEW_ADMIN_PASSWORD`       | Command only | New password for `npm run admin:reset` / `docker compose exec -e NEW_ADMIN_PASSWORD=... app npm run admin:reset`. Do not store in `.env`.                                                                                            |
+| `NEW_ADMIN_PASSWORD`       | Command only | New password (12 to 256 characters) for `npm run admin:reset` / `docker compose exec -e NEW_ADMIN_PASSWORD=... app npm run admin:reset`. Do not store in `.env`.                                                                     |
 
 See `.env.example` for a ready-to-copy template.
 
 ## Admin, MFA, and lockout reset
 
-1. Set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` before first start. When no admin exists, startup creates one with an argon2id password hash. Later value changes are ignored.
-2. Sign in at `/admin/login`. By default, first login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the recovery codes shown once. Set `ADMIN_MFA_REQUIRED=false` to skip TOTP at login; it can then be enabled from `/admin/account`.
+1. Set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` (12 to 256 characters) before first start. When no admin exists, startup creates one with an argon2id password hash. Later value changes are ignored, and startup fails with a configuration error if the supplied bootstrap password violates the policy.
+2. Sign in at `/admin/login`. By default, first login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the recovery codes shown once. Set `ADMIN_MFA_REQUIRED=false` to skip forced enrollment until TOTP is enabled from `/admin/account`; an admin who has already enrolled TOTP is always challenged for TOTP or a recovery code.
 3. Create REST/MCP API tokens at `/admin/tokens`. Tokens are shown in plaintext once; only a hash and prefix are stored. Choose `read` or `write` scope and revoke tokens you no longer need.
 4. Change the password, sign out other sessions, and use recovery codes at `/admin/account`.
 5. See `/docs` in the running app for complete documentation of routes, content rules, API, MCP, stats, deployment, and backups.
@@ -80,7 +80,7 @@ NEW_ADMIN_PASSWORD='choose-a-strong-password' npm run admin:reset
 docker compose exec -e NEW_ADMIN_PASSWORD='choose-a-strong-password' app npm run admin:reset
 ```
 
-The command prints a confirmation on success and exits non-zero if no admin or more than one admin exists.
+The command validates that the new password is 12 to 256 characters, prints a confirmation on success, and exits non-zero if the password is invalid or if no admin or more than one admin exists.
 
 ## Database and migrations
 

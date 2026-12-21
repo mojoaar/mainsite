@@ -405,8 +405,9 @@ export default function DocsPage() {
               revoke tokens.
             </li>
             <li>
-              <strong>Account:</strong> change password, enable or re-enroll
-              TOTP MFA, regenerate recovery codes, and sign out other sessions.
+              <strong>Account:</strong> change password (12 to 256 characters),
+              enable or re-enroll TOTP MFA, regenerate recovery codes, and sign
+              out other sessions.
             </li>
             <li>
               <strong>Docs:</strong> every admin screen links to this page at{' '}
@@ -428,18 +429,22 @@ export default function DocsPage() {
           <h2>Authentication and security</h2>
           <ul>
             <li>
-              <strong>Passwords:</strong> hashed with Argon2id. Admin login
-              errors are generic and repeated failures are rate limited by
-              client IP and by username.
+              <strong>Passwords:</strong> new, changed, and reset passwords must
+              be 12 to 256 characters; spaces count. Passwords are hashed with
+              Argon2id, existing shorter passwords keep working until changed,
+              and admin login errors are generic. Repeated failures are rate
+              limited by client IP and by username.
             </li>
             <li>
-              <strong>MFA:</strong> TOTP is required by default. On first login
-              the admin scans a QR code or uses the secret, verifies a code, and
-              receives eight single-use recovery codes shown once. TOTP codes
-              are accepted within one 30-second step and a previously used time
-              step is rejected to prevent replay. Set{' '}
-              <code>ADMIN_MFA_REQUIRED=false</code> to make MFA optional; it can
-              still be enabled from the Account page.
+              <strong>MFA:</strong> TOTP enrollment is required by default. On
+              first login the admin scans a QR code or uses the secret, verifies
+              a code, and receives eight single-use recovery codes shown once.
+              TOTP codes are accepted within one 30-second step and a previously
+              used time step is rejected to prevent replay. Set{' '}
+              <code>ADMIN_MFA_REQUIRED=false</code> to stop forcing enrollment
+              for admins without TOTP; an admin who has already enrolled TOTP is
+              always challenged for TOTP or a recovery code. MFA can still be
+              enabled from the Account page.
             </li>
             <li>
               <strong>Sessions:</strong> a random session token is stored only
@@ -480,9 +485,10 @@ export default function DocsPage() {
             <li>
               <strong>Recovery:</strong> if access is lost, run{' '}
               <code>npm run admin:reset</code> with{' '}
-              <code>NEW_ADMIN_PASSWORD</code> set, or the equivalent{' '}
-              <code>docker compose exec</code> command. It sets a new password
-              and clears TOTP, recovery codes, and sessions. It exits non-zero
+              <code>NEW_ADMIN_PASSWORD</code> set to a 12 to 256 character
+              password, or the equivalent <code>docker compose exec</code>{' '}
+              command. It sets a new password and clears TOTP, recovery codes,
+              and sessions. It exits non-zero if the password violates policy or
               unless exactly one admin exists.
             </li>
           </ul>
@@ -826,7 +832,8 @@ curl -s -H "Authorization: Bearer mst_..." \\
                   <td>No</td>
                   <td>
                     First-run admin credentials, used only when no admin exists
-                    yet. Later changes are ignored.
+                    yet. The password must be 12 to 256 characters. Later
+                    changes are ignored.
                   </td>
                 </tr>
                 <tr>
@@ -835,8 +842,10 @@ curl -s -H "Authorization: Bearer mst_..." \\
                   </td>
                   <td>No, default true</td>
                   <td>
-                    Set false to allow password-only login without the TOTP
-                    step. MFA can still be enabled in Account.
+                    Force TOTP enrollment for admins without TOTP. Set false to
+                    allow password-only login until TOTP is enrolled. Enrolled
+                    TOTP is always required, and MFA can still be enabled in
+                    Account.
                   </td>
                 </tr>
                 <tr>
@@ -905,8 +914,9 @@ curl -s -H "Authorization: Bearer mst_..." \\
                   </td>
                   <td>Reset command only</td>
                   <td>
-                    New password for <code>npm run admin:reset</code>. Do not
-                    store it in <code>.env</code>.
+                    New password (12 to 256 characters) for{' '}
+                    <code>npm run admin:reset</code>. Do not store it in{' '}
+                    <code>.env</code>.
                   </td>
                 </tr>
               </tbody>

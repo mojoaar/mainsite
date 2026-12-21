@@ -2,11 +2,17 @@ import { Algorithm, hash } from '@node-rs/argon2';
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { passwordPolicyError } from '../src/auth/password-policy.ts';
 
 const password = process.env.NEW_ADMIN_PASSWORD;
 if (!password || password.trim().length === 0) {
   console.error('Usage: NEW_ADMIN_PASSWORD=<new password> npm run admin:reset');
   console.error('NEW_ADMIN_PASSWORD is required.');
+  process.exit(1);
+}
+const policyError = passwordPolicyError(password);
+if (policyError) {
+  console.error(`admin-reset: ${policyError}`);
   process.exit(1);
 }
 

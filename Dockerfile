@@ -29,6 +29,7 @@ COPY --chown=node:node --from=builder /app/public ./public
 COPY --chown=node:node --from=builder /app/drizzle ./drizzle
 COPY --chown=node:node --from=builder /app/scripts/migrate.mjs /app/scripts/seed.mjs /app/scripts/admin-reset.mjs ./scripts/
 COPY --chown=node:node --from=builder /app/src/seed ./src/seed
+COPY --chown=node:node --from=builder /app/src/auth/password-policy.ts ./src/auth/password-policy.ts
 COPY --chown=node:node --from=builder /app/package.json ./package.json
 
 RUN mkdir -p /data && chown node:node /data

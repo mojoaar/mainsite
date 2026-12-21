@@ -60,7 +60,8 @@ export async function loginPassword(
     return { stage: 'invalid' };
   }
 
-  if (!getEnv().ADMIN_MFA_REQUIRED) {
+  const mfaRequired = getEnv().ADMIN_MFA_REQUIRED || user.totpEnabled;
+  if (!mfaRequired) {
     const session = await createSession(user.id, { pending: false });
     return { stage: 'complete', ...session };
   }

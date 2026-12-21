@@ -45,8 +45,14 @@ export function ChangePasswordForm() {
           className="admin-input"
           type="password"
           autoComplete="new-password"
+          minLength={12}
+          maxLength={256}
+          aria-describedby="new-password-hint"
           required
         />
+        <p id="new-password-hint" className="sr-only">
+          Use 12 to 256 characters.
+        </p>
       </div>
       <div className="admin-field">
         <label className="admin-label" htmlFor="confirm-password">
@@ -58,6 +64,8 @@ export function ChangePasswordForm() {
           className="admin-input"
           type="password"
           autoComplete="new-password"
+          minLength={12}
+          maxLength={256}
           required
         />
       </div>

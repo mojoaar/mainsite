@@ -5,6 +5,7 @@ import { adminUsers, profile, recoveryCodes } from '../db/schema';
 import { AppError } from '../lib/errors';
 import type { AdminUser } from './bootstrap';
 import { hashPassword, verifyPassword } from './password';
+import { passwordPolicyError } from './password-policy';
 import { generateRecoveryCodes } from './recovery-codes';
 import { revokeAllSessions } from './sessions';
 import { generateTotpSecret, totpUri, verifyTotpCode } from './totp';
@@ -49,8 +50,9 @@ export async function changePassword(
   if (!valid) {
     throw new AppError('invalid_credentials', 401, 'Invalid credentials');
   }
-  if (nextPassword.trim().length === 0) {
-    throw new AppError('validation_error', 422, 'New password is required');
+  const policyError = passwordPolicyError(nextPassword);
+  if (policyError) {
+    throw new AppError('validation_error', 422, policyError);
   }
   const passwordHash = await hashPassword(nextPassword);
   getDb()

@@ -240,7 +240,7 @@ export async function changePasswordAction(
       return { error: INVALID_PASSWORD_ERROR };
     }
     if (error instanceof AppError && error.code === 'validation_error') {
-      return { error: 'New password is required.' };
+      return { error: error.message };
     }
     throw error;
   }

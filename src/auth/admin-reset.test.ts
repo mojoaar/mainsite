@@ -97,7 +97,7 @@ describe('admin reset script', () => {
     const dbPath = makeDbPath();
     await seedAdminState(dbPath);
 
-    const result = runReset(dbPath, { NEW_ADMIN_PASSWORD: 'newpass' });
+    const result = runReset(dbPath, { NEW_ADMIN_PASSWORD: 'new-password' });
     expect(result.status, String(result.stderr)).toBe(0);
 
     const sqlite = new Database(dbPath);
@@ -113,9 +113,11 @@ describe('admin reset script', () => {
         totp_enabled: number;
         last_totp_step: number | null;
       };
-      expect(admin.password_hash).not.toBe('newpass');
+      expect(admin.password_hash).not.toBe('new-password');
       expect(await verifyPassword(admin.password_hash, 'oldpass')).toBe(false);
-      expect(await verifyPassword(admin.password_hash, 'newpass')).toBe(true);
+      expect(await verifyPassword(admin.password_hash, 'new-password')).toBe(
+        true,
+      );
       expect(admin.totp_secret).toBeNull();
       expect(admin.totp_enabled).toBe(0);
       expect(admin.last_totp_step).toBeNull();
@@ -140,9 +142,32 @@ describe('admin reset script', () => {
     expect(result.stderr).toContain('NEW_ADMIN_PASSWORD');
   });
 
+  it('rejects a short NEW_ADMIN_PASSWORD and leaves the password unchanged', async () => {
+    const dbPath = makeDbPath();
+    await seedAdminState(dbPath);
+    const result = runReset(dbPath, { NEW_ADMIN_PASSWORD: 'short' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('at least 12');
+
+    const sqlite = new Database(dbPath);
+    try {
+      const admin = sqlite
+        .prepare(
+          `SELECT password_hash, totp_enabled
+           FROM admin_users WHERE username = 'admin'`,
+        )
+        .get() as { password_hash: string; totp_enabled: number };
+      expect(await verifyPassword(admin.password_hash, 'oldpass')).toBe(true);
+      expect(await verifyPassword(admin.password_hash, 'short')).toBe(false);
+      expect(admin.totp_enabled).toBe(1);
+    } finally {
+      sqlite.close();
+    }
+  });
+
   it('exits non-zero when no admin user exists', () => {
     const dbPath = makeDbPath();
-    const result = runReset(dbPath, { NEW_ADMIN_PASSWORD: 'newpass' });
+    const result = runReset(dbPath, { NEW_ADMIN_PASSWORD: 'new-password' });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('admin');
   });
