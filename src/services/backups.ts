@@ -9,11 +9,20 @@ import {
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import { closeDb, getDb, runMigrations } from '../db/client';
 import { getEnv } from '../lib/env';
 import { AppError } from '../lib/errors';
+import {
+  BACKUP_FILENAME_PATTERN,
+  BackupTargetError,
+  getBackupTargets,
+  type RemoteBackupEntry,
+} from './backup-targets';
+
+export { BACKUP_FILENAME_PATTERN };
 
 export type BackupTrigger = 'scheduled' | 'manual' | 'pre_restore';
 
@@ -36,8 +45,6 @@ export interface BackupRun {
   startedAt: string;
   finishedAt: string | null;
 }
-
-export const BACKUP_FILENAME_PATTERN = /^mainsite-\d{8}-\d{6}\.sqlite$/;
 
 const REQUIRED_TABLES = ['profile', 'admin_users', 'sessions'] as const;
 
@@ -463,4 +470,164 @@ export async function restoreLocalBackup(filename: string): Promise<void> {
     throw new AppError('backup_not_found', 404, 'Backup not found');
   }
   await restoreBackupFile(path.join(dir, filename));
+}
+
+function targetErrorCode(error: unknown): string {
+  return error instanceof BackupTargetError
+    ? error.code
+    : 'remote_target_failed';
+}
+
+async function performRunBackup(
+  trigger: 'scheduled' | 'manual',
+): Promise<BackupRun> {
+  const startedAt = new Date().toISOString();
+
+  let result: BackupResult;
+  try {
+    result = await backupToFile();
+  } catch {
+    recordBackupRun({
+      trigger,
+      filename: 'unknown',
+      sizeBytes: null,
+      sha256: null,
+      localStatus: 'failed',
+      webdavStatus: 'not_configured',
+      s3Status: 'not_configured',
+      error: 'Local backup failed',
+      startedAt,
+      finishedAt: new Date().toISOString(),
+    });
+    throw new AppError('backup_failed', 500, 'Backup failed');
+  }
+
+  const run = recordBackupRun({
+    trigger,
+    filename: result.filename,
+    sizeBytes: result.sizeBytes,
+    sha256: result.sha256,
+    localStatus: 'ok',
+    webdavStatus: null,
+    s3Status: null,
+    startedAt,
+  });
+
+  const targets = getBackupTargets();
+  const webdav = targets.find((target) => target.id === 'webdav');
+  const s3 = targets.find((target) => target.id === 's3');
+
+  let webdavStatus: 'ok' | 'failed' | 'not_configured' = 'not_configured';
+  let s3Status: 'ok' | 'failed' | 'not_configured' = 'not_configured';
+  const failures: string[] = [];
+
+  let data: Buffer | null = null;
+  const loadData = (): Buffer => {
+    if (!data) data = readFileSync(result.path);
+    return data;
+  };
+
+  if (webdav) {
+    try {
+      await webdav.upload(result.filename, loadData());
+      webdavStatus = 'ok';
+    } catch (error) {
+      webdavStatus = 'failed';
+      failures.push(targetErrorCode(error));
+    }
+  }
+  if (s3) {
+    try {
+      await s3.upload(result.filename, loadData());
+      s3Status = 'ok';
+    } catch (error) {
+      s3Status = 'failed';
+      failures.push(targetErrorCode(error));
+    }
+  }
+
+  // Prune each successful target to its retention window. Pruning is
+  // best-effort and never fails the run.
+  const remoteRetention = getEnv().BACKUP_REMOTE_RETENTION_DAYS;
+  const cutoff = new Date(Date.now() - remoteRetention * 86_400_000);
+  if (webdav && webdavStatus === 'ok') {
+    try {
+      await webdav.prune(cutoff);
+    } catch {
+      // Ignore prune failures.
+    }
+  }
+  if (s3 && s3Status === 'ok') {
+    try {
+      await s3.prune(cutoff);
+    } catch {
+      // Ignore prune failures.
+    }
+  }
+
+  const error = failures.length > 0 ? failures.join('; ') : null;
+  const finishedAt = new Date().toISOString();
+  updateBackupRun(run.id, {
+    webdavStatus,
+    s3Status,
+    error,
+    finishedAt,
+  });
+
+  return { ...run, webdavStatus, s3Status, error, finishedAt };
+}
+
+export function runBackup(trigger: 'scheduled' | 'manual'): Promise<BackupRun> {
+  return withBackupLock(() => performRunBackup(trigger));
+}
+
+export async function restoreFromRemote(
+  source: 'webdav' | 's3',
+  filename: string,
+): Promise<void> {
+  if (!BACKUP_FILENAME_PATTERN.test(filename)) {
+    throw new AppError('invalid_backup', 400, 'Invalid backup filename');
+  }
+  return withBackupLock(async () => {
+    const target = getBackupTargets().find(
+      (candidate) => candidate.id === source,
+    );
+    if (!target) {
+      throw new AppError(
+        'backup_not_found',
+        404,
+        'Remote target not configured',
+      );
+    }
+
+    let entries: RemoteBackupEntry[];
+    try {
+      entries = await target.list();
+    } catch {
+      throw new AppError('backup_not_found', 404, 'Backup not found');
+    }
+    if (!entries.some((entry) => entry.filename === filename)) {
+      throw new AppError('backup_not_found', 404, 'Backup not found');
+    }
+
+    let data: Buffer;
+    try {
+      data = await target.download(filename);
+    } catch {
+      throw new AppError('restore_failed', 500, 'Restore failed');
+    }
+
+    const dir = resolveBackupDir();
+    const finalPath = path.join(dir, filename);
+    const tempPath = `${finalPath}.restore-tmp`;
+    try {
+      writeFileSync(tempPath, data);
+      renameSync(tempPath, finalPath);
+    } catch {
+      rmSync(tempPath, { force: true });
+      throw new AppError('restore_failed', 500, 'Restore failed');
+    }
+
+    await restoreBackupFileLocked(finalPath);
+  });
 }

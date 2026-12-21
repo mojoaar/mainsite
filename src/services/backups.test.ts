@@ -3,15 +3,21 @@ import {
   existsSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../db/client';
 import { resetTestDb, withTestDb } from '../db/test-db';
+import {
+  BackupTargetError,
+  getBackupTargets,
+  type BackupTarget,
+} from './backup-targets';
 import {
   BACKUP_FILENAME_PATTERN,
   createLocalBackup,
@@ -20,9 +26,28 @@ import {
   pruneLocalBackups,
   resolveBackupDir,
   restoreBackupFile,
+  restoreFromRemote,
   restoreLocalBackup,
+  runBackup,
   validateBackupFile,
 } from './backups';
+
+vi.mock('./backup-targets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./backup-targets')>();
+  return { ...actual, getBackupTargets: vi.fn() };
+});
+
+function makeTarget(id: 'webdav' | 's3'): BackupTarget {
+  return {
+    id,
+    label: id === 'webdav' ? 'WebDAV' : 'S3',
+    pathLabel: `${id} path`,
+    upload: vi.fn<BackupTarget['upload']>(),
+    list: vi.fn<BackupTarget['list']>(),
+    download: vi.fn<BackupTarget['download']>(),
+    prune: vi.fn<BackupTarget['prune']>(),
+  };
+}
 
 function withBackupDir<T>(fn: (dir: string) => Promise<T> | T): Promise<T> {
   return withTestDb(async () => {
@@ -283,6 +308,120 @@ describe('backups service', () => {
         if (saved === undefined) delete process.env.BACKUP_DIR;
         else process.env.BACKUP_DIR = saved;
       }
+    });
+  });
+});
+
+describe('backup orchestration and remote restore', () => {
+  beforeEach(() => {
+    vi.mocked(getBackupTargets).mockReturnValue([]);
+  });
+
+  it('uploads to configured targets and records per-target statuses', async () => {
+    await withBackupDir(async () => {
+      const webdav = makeTarget('webdav');
+      const s3 = makeTarget('s3');
+      vi.mocked(s3.upload).mockRejectedValueOnce(
+        new BackupTargetError('s3_upload_failed', 'S3 upload failed'),
+      );
+      vi.mocked(getBackupTargets).mockReturnValue([webdav, s3]);
+
+      const run = await runBackup('manual');
+
+      expect(run.localStatus).toBe('ok');
+      expect(run.webdavStatus).toBe('ok');
+      expect(run.s3Status).toBe('failed');
+      expect(run.error).toBe('s3_upload_failed');
+      expect(webdav.upload).toHaveBeenCalledWith(
+        expect.stringMatching(/^mainsite-\d{8}-\d{6}\.sqlite$/),
+        expect.any(Buffer),
+      );
+      expect(s3.upload).toHaveBeenCalled();
+      expect(webdav.prune).toHaveBeenCalled();
+      expect(s3.prune).not.toHaveBeenCalled();
+
+      const runs = listBackupRuns();
+      expect(runs).toHaveLength(1);
+      expect(runs[0].webdavStatus).toBe('ok');
+      expect(runs[0].s3Status).toBe('failed');
+      expect(runs[0].error).toBe('s3_upload_failed');
+    });
+  });
+
+  it('records not_configured for targets that are not configured', async () => {
+    await withBackupDir(async () => {
+      const run = await runBackup('scheduled');
+      expect(run.localStatus).toBe('ok');
+      expect(run.webdavStatus).toBe('not_configured');
+      expect(run.s3Status).toBe('not_configured');
+
+      const runs = listBackupRuns();
+      expect(runs[0].webdavStatus).toBe('not_configured');
+      expect(runs[0].s3Status).toBe('not_configured');
+    });
+  });
+
+  it('restores from a remote target by downloading and swapping the database', async () => {
+    await withBackupDir(async () => {
+      const before = await createLocalBackup('manual');
+      const bytes = readFileSync(before.path);
+
+      const db = getDb();
+      db.prepare(
+        `INSERT INTO socials (platform, url, sort_order) VALUES (?, ?, ?)`,
+      ).run('github', 'https://example.com', 1);
+      expect(
+        (db.prepare(`SELECT COUNT(*) AS c FROM socials`).get() as { c: number })
+          .c,
+      ).toBe(1);
+
+      const webdav = makeTarget('webdav');
+      vi.mocked(webdav.list).mockResolvedValue([
+        {
+          source: 'webdav',
+          filename: before.filename,
+          sizeBytes: bytes.length,
+          modifiedAt: new Date().toISOString(),
+        },
+      ]);
+      vi.mocked(webdav.download).mockResolvedValue(bytes);
+      vi.mocked(getBackupTargets).mockReturnValue([webdav]);
+
+      await restoreFromRemote('webdav', before.filename);
+
+      expect(webdav.list).toHaveBeenCalled();
+      expect(webdav.download).toHaveBeenCalledWith(before.filename);
+      expect(
+        (
+          getDb().prepare(`SELECT COUNT(*) AS c FROM socials`).get() as {
+            c: number;
+          }
+        ).c,
+      ).toBe(0);
+    });
+  });
+
+  it('rejects remote restore for invalid filenames and unconfigured targets', async () => {
+    await withBackupDir(async () => {
+      await expect(
+        restoreFromRemote('webdav', '../../etc/passwd'),
+      ).rejects.toThrow('Invalid backup filename');
+      await expect(
+        restoreFromRemote('webdav', 'mainsite-20261221-000000.sqlite'),
+      ).rejects.toThrow('Remote target not configured');
+    });
+  });
+
+  it('rejects remote restore when the filename is absent remotely', async () => {
+    await withBackupDir(async () => {
+      const webdav = makeTarget('webdav');
+      vi.mocked(webdav.list).mockResolvedValue([]);
+      vi.mocked(getBackupTargets).mockReturnValue([webdav]);
+
+      await expect(
+        restoreFromRemote('webdav', 'mainsite-20261221-000000.sqlite'),
+      ).rejects.toThrow('Backup not found');
+      expect(webdav.download).not.toHaveBeenCalled();
     });
   });
 });
