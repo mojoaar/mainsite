@@ -4,11 +4,15 @@ import { revalidatePath } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
+  MAX_ADMIN_AVATAR_BYTES,
   changePassword,
+  clearAdminAvatar,
   confirmTotpEnrollment,
   confirmTotpReenrollment,
   enrollTotp,
   regenerateRecoveryCodes,
+  setAdminAvatar,
+  updateAdminDisplayName,
 } from '../../../../auth/account';
 import { getAdminByUsername } from '../../../../auth/bootstrap';
 import {
@@ -46,6 +50,7 @@ import { getEnv } from '../../../../lib/env';
 import { AppError } from '../../../../lib/errors';
 import { assertServerActionOrigin } from './guard';
 import type {
+  AccountFormState,
   AuthFormState,
   EnrollmentFormState,
   RecoveryCodesState,
@@ -243,6 +248,60 @@ export async function changePasswordAction(
   cookieStore.delete(ADMIN_SESSION_COOKIE);
   revalidatePath('/(admin)/admin', 'layout');
   redirect('/admin/login');
+}
+
+export async function updateDisplayNameAction(
+  _prevState: AccountFormState,
+  formData: FormData,
+): Promise<AccountFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const displayName = String(formData.get('displayName') ?? '');
+  try {
+    await updateAdminDisplayName(admin.userId, displayName);
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'validation_error') {
+      return { error: error.message };
+    }
+    throw error;
+  }
+  revalidatePath('/(admin)/admin', 'layout');
+  return { success: 'Display name updated.' };
+}
+
+export async function uploadAvatarAction(
+  _prevState: AccountFormState,
+  formData: FormData,
+): Promise<AccountFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const file = formData.get('avatar');
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: 'Choose an image to upload.' };
+  }
+  if (file.size > MAX_ADMIN_AVATAR_BYTES) {
+    return { error: 'Avatar must be 2 MB or smaller.' };
+  }
+  try {
+    setAdminAvatar(admin.userId, new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'validation_error') {
+      return { error: error.message };
+    }
+    throw error;
+  }
+  revalidatePath('/(admin)/admin', 'layout');
+  return { success: 'Avatar updated.' };
+}
+
+export async function removeAvatarAction(): Promise<void> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  clearAdminAvatar(admin.userId);
+  revalidatePath('/(admin)/admin', 'layout');
 }
 
 export async function startTotpReenrollAction(

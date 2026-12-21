@@ -279,6 +279,7 @@ describe('API v1 stats', () => {
         error: {
           code: 'umami_unavailable',
           message: 'Umami is unavailable',
+          details: { reason: 'upstream_error', upstreamStatus: 502 },
         },
       });
     });

@@ -62,7 +62,8 @@ export default function DocsPage() {
               <p>
                 English at <code>/</code>, Danish at <code>/da</code>. One-page
                 profile with projects, about, experience, and skills, plus
-                optional GitHub activity.
+                optional GitHub activity with a GitHub link in the top
+                navigation.
               </p>
             </div>
             <div className="docs-card">
@@ -180,7 +181,8 @@ export default function DocsPage() {
             with next-intl. Content sections are controlled by the{' '}
             <code>enabledSections</code> setting: Home, Projects, About,
             Experience, and Skills. When Home is disabled the page still keeps a
-            single accessible <code>h1</code>.
+            single accessible <code>h1</code>. When <code>GITHUB_TOKEN</code> is
+            configured, the top navigation also links to the GitHub section.
           </p>
           <p>
             Public pages stay dynamic and are not cached across requests. Within
@@ -449,9 +451,11 @@ export default function DocsPage() {
               revoke tokens.
             </li>
             <li>
-              <strong>Account:</strong> change password (12 to 256 characters),
-              enable or re-enroll TOTP MFA, regenerate recovery codes, and sign
-              out other sessions.
+              <strong>Account:</strong> set a display name and upload a PNG,
+              JPEG, or WebP avatar (up to 2 MB) shown in the admin top bar,
+              change password (12 to 256 characters), enable or re-enroll TOTP
+              MFA, regenerate recovery codes, and sign out other sessions. The
+              admin username menu links to this page.
             </li>
             <li>
               <strong>Docs:</strong> every admin screen links to this page at{' '}
@@ -465,7 +469,8 @@ export default function DocsPage() {
             <code>/admin/profile</code>, <code>/admin/projects</code>,{' '}
             <code>/admin/experience</code>, <code>/admin/skills</code>,{' '}
             <code>/admin/revisions</code>, <code>/admin/tokens</code>, and{' '}
-            <code>/admin/account</code>, with create and edit pages nested under
+            <code>/admin/account</code>, plus the authenticated avatar endpoint{' '}
+            <code>/admin/avatar</code>, with create and edit pages nested under
             projects, experience, and skills.
           </p>
         </section>
@@ -713,8 +718,12 @@ export default function DocsPage() {
             Common statuses are 401 unauthorized, 403 forbidden, 404 not found,
             409 conflict, 413 payload too large, 422 validation error, 500
             internal error, 502 umami_unavailable, and 503 umami_not_configured.
-            Unexpected 5xx errors return a generic code rather than internal
-            details.
+            A 502 umami_unavailable response includes{' '}
+            <code>details.reason</code> (unauthorized, forbidden, not_found,
+            rate_limited, upstream_error, invalid_url, timeout, network, or
+            bad_response) and an optional <code>details.upstreamStatus</code>;
+            MCP tool errors include the same details. Unexpected 5xx errors
+            return a generic code rather than internal details.
           </p>
           <pre>
             <code>{`curl -s "$APP_URL/api/v1/health"
@@ -837,6 +846,12 @@ curl -s -H "Authorization: Bearer mst_..." \\
               the instance origin or an explicit <code>/api</code> base.
             </li>
             <li>
+              Create <code>UMAMI_API_KEY</code> in Umami under Settings -&gt;
+              API keys; keys start with <code>umami_</code>. It is only needed
+              for the admin stats panel and REST/MCP analytics, not for page
+              tracking.
+            </li>
+            <li>
               The admin Umami panel loads overview and pages together in one
               report using three upstream fetches total (stats, path metrics,
               and referrer metrics). The REST and MCP overview and pages
@@ -846,8 +861,19 @@ curl -s -H "Authorization: Bearer mst_..." \\
               When not configured, the Umami panel explains that it is off and
               API/MCP analytics calls return 503{' '}
               <code>umami_not_configured</code>. Upstream failures return 502{' '}
-              <code>umami_unavailable</code>, with a short timeout so the rest
-              of the dashboard is never blocked.
+              <code>umami_unavailable</code> with safe{' '}
+              <code>details.reason</code> values and an optional{' '}
+              <code>upstreamStatus</code>, with a short timeout so the rest of
+              the dashboard is never blocked.
+            </li>
+            <li>
+              The admin panel turns the failure reason into specific guidance
+              (rejected key, denied access, missing website or API path, rate
+              limit, timeout, unreachable host, or unexpected response), and the
+              server logs one structured <code>umami_failure</code> warning per
+              failed call with the operation, reason, and optional upstream
+              status. API keys, configured URLs, and website IDs are never
+              logged or rendered in error messages.
             </li>
           </ul>
         </section>

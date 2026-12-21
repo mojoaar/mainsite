@@ -22,6 +22,11 @@ export interface RecoveryCodesState {
   recoveryCodes?: string[];
 }
 
+export interface AccountFormState {
+  error?: string;
+  success?: string;
+}
+
 export interface TokenFormState {
   error?: string;
   token?: string;

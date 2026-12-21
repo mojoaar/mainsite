@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  blob,
   index,
   integer,
   primaryKey,
@@ -156,6 +157,10 @@ export const adminUsers = sqliteTable('admin_users', {
   pendingTotpSecret: text('pending_totp_secret'),
   totpEnabled: integer('totp_enabled', { mode: 'boolean' }).default(sql`0`),
   lastTotpStep: integer('last_totp_step'),
+  displayName: text('display_name'),
+  avatarData: blob('avatar_data', { mode: 'buffer' }),
+  avatarMime: text('avatar_mime'),
+  avatarUpdatedAt: text('avatar_updated_at'),
   createdAt: text('created_at'),
   updatedAt: text('updated_at'),
 });

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added an admin username dropdown linking to `/admin/account`, with a display name and uploaded PNG, JPEG, or WebP avatar (up to 2 MB) shown in the admin top bar. Avatars are stored in SQLite and served through an authenticated route.
+- Show a GitHub navigation link when the GitHub activity widget is configured.
 - Added the MIT license and a Buy Me a Coffee funding link.
 
 ### Security
@@ -23,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Umami failures now report a safe reason (`details.reason` and optional `details.upstreamStatus` on `umami_unavailable` REST responses, matching MCP details), log one structured `umami_failure` warning per failed call without secrets, and show specific admin panel guidance for rejected API keys, denied access, wrong website IDs or API paths, rate limits, timeouts, network errors, and malformed responses.
 - Share ID and form-field parsing helpers across actions and API routes, detect SQLite unique constraint errors by error code, and reuse the exported site base URL helper for robots and SEO.
 - Remove legacy editorial and console design options from types, schemas, MCP input, and admin settings while legacy stored values still render as Original; restoring a snapshot with a legacy design value is rejected as `invalid_revision`. Metadata now uses the shipped Apple touch icon, robots no longer disallows the removed preview path, and the health endpoint probes SQLite with a safe 503 response.
 - Split GitHub Actions verification into a reusable workflow called once by CI on pull requests and main pushes and by releases on tags; main pushes publish `edge` and sha images without running verification twice, and tags verify before publishing semver images and GitHub Releases with least-privilege job permissions.

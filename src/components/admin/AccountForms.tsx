@@ -5,14 +5,173 @@ import {
   changePasswordAction,
   confirmTotpReenrollAction,
   regenerateRecoveryCodesAction,
+  removeAvatarAction,
   startTotpReenrollAction,
+  updateDisplayNameAction,
+  uploadAvatarAction,
 } from '../../app/(admin)/admin/actions/auth';
 import type {
+  AccountFormState,
   AuthFormState,
   RecoveryCodesState,
   ReenrollStartState,
 } from '../../app/(admin)/admin/actions/types';
 import { CopyButton } from './CopyButton';
+
+export function DisplayNameForm({
+  displayName,
+  username,
+}: {
+  displayName: string;
+  username: string;
+}) {
+  const [state, action, pending] = useActionState<AccountFormState, FormData>(
+    updateDisplayNameAction,
+    {},
+  );
+
+  return (
+    <form action={action} className="admin-form">
+      <div className="admin-field">
+        <label className="admin-label" htmlFor="admin-display-name">
+          Display name
+        </label>
+        <input
+          id="admin-display-name"
+          name="displayName"
+          className="admin-input"
+          type="text"
+          autoComplete="name"
+          maxLength={100}
+          defaultValue={displayName}
+          aria-describedby="admin-display-name-hint"
+        />
+        <p id="admin-display-name-hint" className="admin-muted">
+          Shown in the admin top bar. Leave blank to use your username (
+          {username}).
+        </p>
+      </div>
+      {state.error && (
+        <p className="admin-error" role="alert">
+          {state.error}
+        </p>
+      )}
+      {state.success && (
+        <p
+          className="admin-muted"
+          role="status"
+          data-testid="display-name-success"
+        >
+          {state.success}
+        </p>
+      )}
+      <div className="admin-form__actions">
+        <button
+          type="submit"
+          className="admin-btn admin-btn--primary"
+          disabled={pending}
+        >
+          {pending ? 'Saving...' : 'Save display name'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function AvatarForm({
+  avatarUrl,
+  name,
+}: {
+  avatarUrl: string | null;
+  name: string;
+}) {
+  const [state, action, pending] = useActionState<AccountFormState, FormData>(
+    uploadAvatarAction,
+    {},
+  );
+  const initial = name.trim().slice(0, 1).toUpperCase() || '?';
+
+  return (
+    <div className="admin-form">
+      <div className="admin-profile-preview">
+        {avatarUrl ? (
+          // The avatar is served from an authenticated dynamic route, not a public file.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatarUrl}
+            alt="Current avatar"
+            className="admin-avatar admin-avatar--large"
+            width={72}
+            height={72}
+            data-testid="account-avatar"
+          />
+        ) : (
+          <span
+            className="admin-avatar admin-avatar--large admin-avatar--fallback"
+            aria-hidden="true"
+            data-testid="account-avatar-fallback"
+          >
+            {initial}
+          </span>
+        )}
+      </div>
+      <form action={action} className="admin-form">
+        <div className="admin-field">
+          <label className="admin-label" htmlFor="admin-avatar-input">
+            Upload avatar
+          </label>
+          <input
+            id="admin-avatar-input"
+            name="avatar"
+            className="admin-input"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            aria-describedby="admin-avatar-hint"
+            required
+          />
+          <p id="admin-avatar-hint" className="admin-muted">
+            PNG, JPEG, or WebP, up to 2 MB.
+          </p>
+        </div>
+        {state.error && (
+          <p className="admin-error" role="alert">
+            {state.error}
+          </p>
+        )}
+        {state.success && (
+          <p
+            className="admin-muted"
+            role="status"
+            data-testid="avatar-upload-success"
+          >
+            {state.success}
+          </p>
+        )}
+        <div className="admin-form__actions">
+          <button
+            type="submit"
+            className="admin-btn admin-btn--primary"
+            disabled={pending}
+            data-testid="upload-avatar"
+          >
+            {pending ? 'Uploading...' : 'Upload avatar'}
+          </button>
+        </div>
+      </form>
+      {avatarUrl && (
+        <form action={removeAvatarAction}>
+          <button
+            type="submit"
+            className="admin-btn admin-btn--ghost"
+            data-testid="remove-avatar"
+          >
+            Remove avatar
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
 
 export function ChangePasswordForm() {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(

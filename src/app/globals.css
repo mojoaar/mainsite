@@ -2018,13 +2018,117 @@ button {
   min-width: 0;
 }
 
+.admin-user-menu {
+  position: relative;
+}
+
+.admin-user-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  max-width: 14rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.875rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.admin-user-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.admin-user-trigger:hover,
+.admin-user-menu[open] > .admin-user-trigger {
+  background: var(--surface-2);
+}
+
+.admin-user-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .admin-user {
-  max-width: 10rem;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.admin-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.admin-avatar--fallback {
+  background: var(--surface-2);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.admin-avatar--large {
+  width: 72px;
+  height: 72px;
+  font-size: 1.5rem;
+}
+
+.admin-profile-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-user-menu__panel {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 12rem;
+  max-width: min(18rem, calc(100vw - 1.5rem));
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+}
+
+.admin-user-menu__meta {
+  margin: 0;
+  padding: 0.25rem 0.65rem;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-user-menu__link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.65rem;
+  border-radius: 0.5rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-user-menu__link:hover {
+  background: var(--surface-2);
+  color: var(--accent);
 }
 
 .admin-header__actions form {

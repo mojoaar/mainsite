@@ -1,7 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { generate } from 'otplib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmTotpEnrollment, enrollTotp } from '../../../../auth/account';
+import {
+  MAX_ADMIN_AVATAR_BYTES,
+  confirmTotpEnrollment,
+  enrollTotp,
+} from '../../../../auth/account';
 import { hashPassword, verifyPassword } from '../../../../auth/password';
 import { resetRateLimits } from '../../../../auth/rate-limit';
 import { verifyAndConsumeRecoveryCode } from '../../../../auth/recovery-codes';
@@ -496,6 +500,83 @@ describe('admin auth server actions', () => {
       expect(
         await verifyAndConsumeRecoveryCode(admin.id, recoveryCodes[0]),
       ).toBe(true);
+    });
+  });
+
+  it('updates and validates the admin display name', async () => {
+    await withActionTest(async () => {
+      const admin = await seedAdmin();
+      await setFullSession(admin);
+
+      const ok = await authActions.updateDisplayNameAction(
+        {},
+        formData({ displayName: '  Morten   Admin  ' }),
+      );
+      expect(ok).toEqual({ success: 'Display name updated.' });
+      expect(getAdminRow(admin.id).displayName).toBe('Morten Admin');
+      expect(mocks.revalidatePath).toHaveBeenCalledWith(
+        '/(admin)/admin',
+        'layout',
+      );
+
+      const tooLong = await authActions.updateDisplayNameAction(
+        {},
+        formData({ displayName: 'a'.repeat(101) }),
+      );
+      expect(tooLong).toEqual({
+        error: 'Display name must be 100 characters or fewer.',
+      });
+      expect(getAdminRow(admin.id).displayName).toBe('Morten Admin');
+    });
+  });
+
+  it('uploads, rejects invalid avatars, and removes the admin avatar', async () => {
+    await withActionTest(async () => {
+      const admin = await seedAdmin();
+      await setFullSession(admin);
+      const png = new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01,
+      ]);
+
+      const upload = new FormData();
+      upload.set(
+        'avatar',
+        new File([png], 'avatar.png', { type: 'image/png' }),
+      );
+      const ok = await authActions.uploadAvatarAction({}, upload);
+      expect(ok).toEqual({ success: 'Avatar updated.' });
+      expect(getAdminRow(admin.id).avatarMime).toBe('image/png');
+      expect(getAdminRow(admin.id).avatarData).toEqual(Buffer.from(png));
+
+      const empty = new FormData();
+      expect(await authActions.uploadAvatarAction({}, empty)).toEqual({
+        error: 'Choose an image to upload.',
+      });
+
+      const tooLarge = new FormData();
+      tooLarge.set(
+        'avatar',
+        new File([new Uint8Array(MAX_ADMIN_AVATAR_BYTES + 1)], 'big.png', {
+          type: 'image/png',
+        }),
+      );
+      expect(await authActions.uploadAvatarAction({}, tooLarge)).toEqual({
+        error: 'Avatar must be 2 MB or smaller.',
+      });
+
+      const invalid = new FormData();
+      invalid.set(
+        'avatar',
+        new File(['<svg></svg>'], 'avatar.svg', { type: 'image/svg+xml' }),
+      );
+      expect(await authActions.uploadAvatarAction({}, invalid)).toEqual({
+        error: 'Avatar must be a PNG, JPEG, or WebP image.',
+      });
+
+      await authActions.removeAvatarAction();
+      expect(getAdminRow(admin.id).avatarData).toBeNull();
+      expect(getAdminRow(admin.id).avatarMime).toBeNull();
+      expect(getAdminRow(admin.id).avatarUpdatedAt).toBeNull();
     });
   });
 });

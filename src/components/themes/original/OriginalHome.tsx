@@ -6,7 +6,10 @@ import type { HomeViewProps } from '../../../lib/design';
 import { getEnv } from '../../../lib/env';
 import { isAvatarAssetPath, safeHttpUrl } from '../../../lib/links';
 import { apiVersion } from '../../../lib/version';
-import { githubRepoFromUrl } from '../../../services/github';
+import {
+  githubRepoFromUrl,
+  isGithubConfigured,
+} from '../../../services/github';
 import { BackToTop } from '../../BackToTop';
 import { GitHubIcon } from '../../GitHubIcon';
 import { SeasonalEffect } from '../../SeasonalEffect';
@@ -34,6 +37,7 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
   const currentYear = new Date().getFullYear();
   const enabled = new Set(profile.enabledSections);
   const nav = enabledNav(profile);
+  const githubEnabled = isGithubConfigured();
   const socials = safeSocials(profile);
   const age = profileAge(profile);
   const seasonalDefault = getEnv().SEASONAL_EFFECTS_DEFAULT;
@@ -82,6 +86,11 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                   <a href={`#${section}`}>{t(`nav.${section}`)}</a>
                 </li>
               ))}
+              {githubEnabled && (
+                <li>
+                  <a href="#github">{t('nav.github')}</a>
+                </li>
+              )}
             </ul>
           </nav>
           <div className="or-header__actions">

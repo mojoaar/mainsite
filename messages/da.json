@@ -9,7 +9,8 @@
     "projects": "Projekter",
     "about": "Om mig",
     "experience": "Erfaring",
-    "skills": "Kompetencer"
+    "skills": "Kompetencer",
+    "github": "GitHub"
   },
   "theme": {
     "label": "Skift mellem lyst og mørkt tema"

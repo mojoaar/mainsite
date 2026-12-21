@@ -7,6 +7,7 @@ import {
   getUmamiScriptConfig,
   isUmamiApiConfigured,
   isUmamiScriptConfigured,
+  umamiFailureDetails,
   UMAMI_FETCH_TIMEOUT_MS,
 } from './umami';
 import { rangeMs } from './stats';
@@ -88,17 +89,21 @@ function setApiEnv(): void {
   process.env.UMAMI_WEBSITE_ID = WEBSITE_ID;
 }
 
+let warnSpy: ReturnType<typeof vi.spyOn>;
+
 beforeEach(() => {
   savedEnv = {};
   for (const key of UMAMI_KEYS) {
     savedEnv[key] = process.env[key];
     delete process.env[key];
   }
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  warnSpy.mockRestore();
   for (const key of UMAMI_KEYS) {
     const value = savedEnv[key];
     if (value === undefined) delete process.env[key];
@@ -291,9 +296,14 @@ describe('Umami service', () => {
       code: 'umami_unavailable',
       status: 502,
       message: 'Umami is unavailable',
+      details: { reason: 'upstream_error', upstreamStatus: 500 },
     });
     expect(String(error.message)).not.toContain(API_KEY);
     expect(String(error.message)).not.toContain(API_URL);
+    expect(umamiFailureDetails(error)).toEqual({
+      reason: 'upstream_error',
+      upstreamStatus: 500,
+    });
   });
 
   it('maps malformed JSON to umami_unavailable', async () => {
@@ -313,6 +323,7 @@ describe('Umami service', () => {
       code: 'umami_unavailable',
       status: 502,
       message: 'Umami is unavailable',
+      details: { reason: 'bad_response' },
     });
   });
 
@@ -329,6 +340,7 @@ describe('Umami service', () => {
       code: 'umami_unavailable',
       status: 502,
       message: 'Umami is unavailable',
+      details: { reason: 'bad_response' },
     });
   });
 
@@ -345,6 +357,7 @@ describe('Umami service', () => {
       code: 'umami_unavailable',
       status: 502,
       message: 'Umami is unavailable',
+      details: { reason: 'network' },
     });
   });
 
@@ -365,9 +378,117 @@ describe('Umami service', () => {
     const assertion = expect(pending).rejects.toMatchObject({
       code: 'umami_unavailable',
       status: 502,
+      details: { reason: 'timeout' },
     });
     await vi.advanceTimersByTimeAsync(UMAMI_FETCH_TIMEOUT_MS + 1000);
     await assertion;
     expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it.each([
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
+    [404, 'not_found'],
+    [429, 'rate_limited'],
+    [500, 'upstream_error'],
+    [503, 'upstream_error'],
+  ] as const)(
+    'classifies HTTP %i as %s with the upstream status',
+    async (status, reason) => {
+      setApiEnv();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response('failure', { status })),
+      );
+
+      const error = await getUmamiOverview('24h').catch((caught) => caught);
+      expect(error).toMatchObject({
+        code: 'umami_unavailable',
+        status: 502,
+        message: 'Umami is unavailable',
+        details: { reason, upstreamStatus: status },
+      });
+      expect(JSON.stringify(error)).not.toContain(API_KEY);
+      expect(JSON.stringify(error)).not.toContain(API_URL);
+    },
+  );
+
+  it('maps an invalid API URL to invalid_url', async () => {
+    setApiEnv();
+    process.env.UMAMI_API_URL = 'not a url';
+    const fetchMock = vi.fn(async () => jsonResponse({}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getUmamiOverview('24h')).rejects.toMatchObject({
+      code: 'umami_unavailable',
+      status: 502,
+      details: { reason: 'invalid_url' },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('maps a TimeoutError fetch rejection to timeout', async () => {
+    setApiEnv();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new DOMException('The operation timed out', 'TimeoutError');
+      }),
+    );
+
+    await expect(getUmamiPages('24h')).rejects.toMatchObject({
+      code: 'umami_unavailable',
+      details: { reason: 'timeout' },
+    });
+  });
+
+  it('logs one safe structured warning per failed operation and never logs secrets', async () => {
+    setApiEnv();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('failure', { status: 401 })),
+    );
+
+    await expect(getUmamiReport('24h')).rejects.toMatchObject({
+      details: { reason: 'unauthorized' },
+    });
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const line = String(warnSpy.mock.calls[0][0]);
+    expect(JSON.parse(line)).toEqual({
+      category: 'umami_failure',
+      operation: 'report',
+      reason: 'unauthorized',
+      upstreamStatus: 401,
+    });
+    expect(line).not.toContain(API_KEY);
+    expect(line).not.toContain(API_URL);
+    expect(line).not.toContain(WEBSITE_ID);
+  });
+
+  it('does not log expected not-configured failures', async () => {
+    await expect(getUmamiOverview('24h')).rejects.toMatchObject({
+      code: 'umami_not_configured',
+    });
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('extracts failure details only from umami_unavailable errors', () => {
+    expect(umamiFailureDetails(new AppError('other', 500, 'Error'))).toBeNull();
+    expect(umamiFailureDetails(null)).toBeNull();
+    expect(
+      umamiFailureDetails(
+        new AppError('umami_unavailable', 502, 'Umami is unavailable', {
+          reason: 'bogus',
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      umamiFailureDetails(
+        new AppError('umami_unavailable', 502, 'Umami is unavailable', {
+          reason: 'bad_response',
+        }),
+      ),
+    ).toEqual({ reason: 'bad_response' });
   });
 });

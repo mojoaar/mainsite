@@ -96,12 +96,71 @@ export function isUmamiApiConfigured(): boolean {
   return Boolean(trimmed(env.UMAMI_API_URL) && trimmed(env.UMAMI_API_KEY));
 }
 
+export type UmamiFailureReason =
+  | 'invalid_url'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'rate_limited'
+  | 'upstream_error'
+  | 'timeout'
+  | 'network'
+  | 'bad_response';
+
+export interface UmamiFailureDetails {
+  reason: UmamiFailureReason;
+  upstreamStatus?: number;
+}
+
+const umamiFailureDetailsSchema = z.object({
+  reason: z.enum([
+    'invalid_url',
+    'unauthorized',
+    'forbidden',
+    'not_found',
+    'rate_limited',
+    'upstream_error',
+    'timeout',
+    'network',
+    'bad_response',
+  ]),
+  upstreamStatus: z.number().int().optional(),
+});
+
 function notConfigured(): AppError {
   return new AppError('umami_not_configured', 503, 'Umami is not configured');
 }
 
-function unavailable(): AppError {
-  return new AppError('umami_unavailable', 502, 'Umami is unavailable');
+function unavailable(
+  reason: UmamiFailureReason,
+  upstreamStatus?: number,
+): AppError {
+  const details: UmamiFailureDetails =
+    upstreamStatus === undefined ? { reason } : { reason, upstreamStatus };
+  return new AppError(
+    'umami_unavailable',
+    502,
+    'Umami is unavailable',
+    details,
+  );
+}
+
+export function umamiFailureDetails(
+  error: unknown,
+): UmamiFailureDetails | null {
+  if (!(error instanceof AppError) || error.code !== 'umami_unavailable') {
+    return null;
+  }
+  const parsed = umamiFailureDetailsSchema.safeParse(error.details);
+  return parsed.success ? parsed.data : null;
+}
+
+function statusFailureReason(status: number): UmamiFailureReason {
+  if (status === 401) return 'unauthorized';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'not_found';
+  if (status === 429) return 'rate_limited';
+  return 'upstream_error';
 }
 
 const umamiStatsSchema = z.object({
@@ -157,7 +216,7 @@ async function umamiFetch<T>(
     }
     requestUrl = url.toString();
   } catch {
-    throw unavailable();
+    throw unavailable('invalid_url');
   }
 
   let response: Response;
@@ -170,19 +229,27 @@ async function umamiFetch<T>(
       cache: 'no-store',
       signal: AbortSignal.timeout(UMAMI_FETCH_TIMEOUT_MS),
     });
-  } catch {
-    throw unavailable();
+  } catch (error) {
+    const name =
+      typeof error === 'object' && error !== null && 'name' in error
+        ? (error as { name?: unknown }).name
+        : undefined;
+    throw unavailable(
+      name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'network',
+    );
   }
-  if (!response.ok) throw unavailable();
+  if (!response.ok) {
+    throw unavailable(statusFailureReason(response.status), response.status);
+  }
 
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
-    throw unavailable();
+    throw unavailable('bad_response');
   }
   const parsed = schema.safeParse(payload);
-  if (!parsed.success) throw unavailable();
+  if (!parsed.success) throw unavailable('bad_response');
   return parsed.data;
 }
 
@@ -224,35 +291,68 @@ function overviewFrom(
   };
 }
 
-export async function getUmamiOverview(
-  range: StatsRange,
-): Promise<UmamiOverview> {
-  const params = rangeParams(range);
-  const [stats, topPages] = await Promise.all([
-    fetchStats(params),
-    fetchEntries(params, 'path'),
-  ]);
-  return overviewFrom(stats, topPages);
+type UmamiOperation = 'overview' | 'pages' | 'report';
+
+function logUmamiFailure(operation: UmamiOperation, error: unknown): void {
+  const details = umamiFailureDetails(error);
+  if (!details) return;
+  console.warn(
+    JSON.stringify({
+      category: 'umami_failure',
+      operation,
+      reason: details.reason,
+      ...(details.upstreamStatus === undefined
+        ? {}
+        : { upstreamStatus: details.upstreamStatus }),
+    }),
+  );
 }
 
-export async function getUmamiPages(range: StatsRange): Promise<UmamiPages> {
-  const params = rangeParams(range);
-  const [topPages, referrers] = await Promise.all([
-    fetchEntries(params, 'path'),
-    fetchEntries(params, 'referrer'),
-  ]);
-  return { topPages, referrers };
+async function withUmamiFailureLog<T>(
+  operation: UmamiOperation,
+  fn: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    logUmamiFailure(operation, error);
+    throw error;
+  }
 }
 
-export async function getUmamiReport(range: StatsRange): Promise<UmamiReport> {
-  const params = rangeParams(range);
-  const [stats, topPages, referrers] = await Promise.all([
-    fetchStats(params),
-    fetchEntries(params, 'path'),
-    fetchEntries(params, 'referrer'),
-  ]);
-  return {
-    overview: overviewFrom(stats, topPages),
-    pages: { topPages, referrers },
-  };
+export function getUmamiOverview(range: StatsRange): Promise<UmamiOverview> {
+  return withUmamiFailureLog('overview', async () => {
+    const params = rangeParams(range);
+    const [stats, topPages] = await Promise.all([
+      fetchStats(params),
+      fetchEntries(params, 'path'),
+    ]);
+    return overviewFrom(stats, topPages);
+  });
+}
+
+export function getUmamiPages(range: StatsRange): Promise<UmamiPages> {
+  return withUmamiFailureLog('pages', async () => {
+    const params = rangeParams(range);
+    const [topPages, referrers] = await Promise.all([
+      fetchEntries(params, 'path'),
+      fetchEntries(params, 'referrer'),
+    ]);
+    return { topPages, referrers };
+  });
+}
+
+export function getUmamiReport(range: StatsRange): Promise<UmamiReport> {
+  return withUmamiFailureLog('report', async () => {
+    const params = rangeParams(range);
+    const [stats, topPages, referrers] = await Promise.all([
+      fetchStats(params),
+      fetchEntries(params, 'path'),
+      fetchEntries(params, 'referrer'),
+    ]);
+    return {
+      overview: overviewFrom(stats, topPages),
+      pages: { topPages, referrers },
+    };
+  });
 }

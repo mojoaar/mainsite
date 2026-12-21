@@ -276,6 +276,44 @@ test('account: sign out all sessions invalidates another context, recovery code 
   currentPassword = nextPassword;
 });
 
+test('admin user menu links to profile and updates display name and avatar', async ({
+  browser,
+}) => {
+  const baseURL = test.info().project.use.baseURL as string;
+  const page = await getSharedPage(browser, baseURL);
+  await page.goto('/admin');
+  await expect(page.getByTestId('admin-user-name')).toHaveText('admin');
+
+  await page.getByTestId('admin-user-menu-trigger').click();
+  await page.getByTestId('admin-account-link').click();
+  await expect(page).toHaveURL(/\/admin\/account$/);
+
+  await page.locator('#admin-display-name').fill('Site Admin');
+  await page.getByRole('button', { name: 'Save display name' }).click();
+  await expect(page.getByTestId('display-name-success')).toBeVisible();
+  await expect(page.getByTestId('admin-user-name')).toHaveText('Site Admin');
+  await expect(page.getByTestId('admin-user-avatar-fallback')).toBeVisible();
+
+  await page
+    .locator('#admin-avatar-input')
+    .setInputFiles('public/avatar-2024.png');
+  await page.getByTestId('upload-avatar').click();
+  await expect(page.getByTestId('avatar-upload-success')).toBeVisible();
+  await expect(page.getByTestId('admin-user-avatar')).toBeVisible();
+  await expect(page.getByTestId('account-avatar')).toBeVisible();
+  const avatarResponse = await page.request.get('/admin/avatar');
+  expect(avatarResponse.status()).toBe(200);
+  expect(avatarResponse.headers()['content-type']).toBe('image/png');
+
+  await page.getByTestId('remove-avatar').click();
+  await expect(page.getByTestId('admin-user-avatar-fallback')).toBeVisible();
+  await expect(page.getByTestId('account-avatar-fallback')).toBeVisible();
+
+  await page.locator('#admin-display-name').fill('admin');
+  await page.getByRole('button', { name: 'Save display name' }).click();
+  await expect(page.getByTestId('admin-user-name')).toHaveText('admin');
+});
+
 test('admin pages fit a 390px viewport with 16px inputs', async ({
   browser,
 }) => {

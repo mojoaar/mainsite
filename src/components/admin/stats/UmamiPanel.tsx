@@ -3,9 +3,42 @@ import type { StatsRange } from '../../../services/stats';
 import {
   getUmamiReport,
   isUmamiApiConfigured,
+  umamiFailureDetails,
   type UmamiEntry,
+  type UmamiFailureDetails,
   type UmamiReport,
 } from '../../../services/umami';
+
+const UNAVAILABLE = 'Umami data is currently unavailable';
+
+export function umamiUnavailableMessage(
+  details: UmamiFailureDetails | null,
+): string {
+  switch (details?.reason) {
+    case 'unauthorized':
+      return `${UNAVAILABLE} - the API key was rejected. Check UMAMI_API_KEY.`;
+    case 'forbidden':
+      return `${UNAVAILABLE} - access was denied. Check the API key permissions and UMAMI_WEBSITE_ID.`;
+    case 'not_found':
+      return `${UNAVAILABLE} - the website or API path was not found. Check UMAMI_API_URL and UMAMI_WEBSITE_ID.`;
+    case 'rate_limited':
+      return `${UNAVAILABLE} - Umami is rate limiting requests. Try again shortly.`;
+    case 'upstream_error':
+      return details.upstreamStatus === undefined
+        ? `${UNAVAILABLE} - Umami returned an error. Check the Umami service.`
+        : `${UNAVAILABLE} - Umami returned HTTP ${details.upstreamStatus}. Check the Umami service.`;
+    case 'invalid_url':
+      return `${UNAVAILABLE} - UMAMI_API_URL is not a valid URL.`;
+    case 'timeout':
+      return `${UNAVAILABLE} - Umami did not respond in time. Check UMAMI_API_URL and network access.`;
+    case 'network':
+      return `${UNAVAILABLE} - Umami could not be reached. Check UMAMI_API_URL and network access.`;
+    case 'bad_response':
+      return `${UNAVAILABLE} - Umami returned an unexpected response. Check UMAMI_API_URL points to the API (https://host/api or https://api.umami.is/v1).`;
+    default:
+      return `${UNAVAILABLE}.`;
+  }
+}
 
 type UmamiPanelProps = {
   range: StatsRange;
@@ -85,10 +118,12 @@ export default async function UmamiPanel({
   let report: UmamiReport;
   try {
     report = await getUmamiReport(range);
-  } catch {
+  } catch (error) {
     return (
       <UmamiSection>
-        <p className="admin-note">Umami data is currently unavailable.</p>
+        <p className="admin-note">
+          {umamiUnavailableMessage(umamiFailureDetails(error))}
+        </p>
       </UmamiSection>
     );
   }

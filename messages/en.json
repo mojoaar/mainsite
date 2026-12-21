@@ -9,7 +9,8 @@
     "projects": "Projects",
     "about": "About",
     "experience": "Experience",
-    "skills": "Skills"
+    "skills": "Skills",
+    "github": "GitHub"
   },
   "theme": {
     "label": "Toggle light/dark theme"
