@@ -259,7 +259,11 @@ export default function DocsPage() {
               link, and language switch, and adapt to small screens. If the root
               layout itself fails, a static bilingual fallback renders outside
               the next-intl and theme providers using the operating system color
-              scheme.
+              scheme. The 404 title and description are still served server-side
+              for crawlers; because the client-side not-found metadata boundary
+              resets them to layout defaults during hydration, a small{' '}
+              <code>DocumentMetadataSync</code> effect re-applies them after
+              mount so readers see the correct title and description.
             </li>
             <li>
               <strong>Links and assets:</strong> content links accept only HTTP
@@ -492,7 +496,9 @@ export default function DocsPage() {
               be 12 to 256 characters; spaces count. Passwords are hashed with
               Argon2id, existing shorter passwords keep working until changed,
               and admin login errors are generic. Repeated failures are rate
-              limited by client IP and by username.
+              limited by client IP and by username, with keys hashed using
+              HMAC-SHA256 keyed by <code>SESSION_SECRET</code> so the key itself
+              never stores a plaintext value.
             </li>
             <li>
               <strong>Usernames:</strong> admin usernames are capped at 256
@@ -844,8 +850,11 @@ curl -s -H "Authorization: Bearer mst_..." \\
           <ul>
             <li>
               Set <code>UMAMI_SCRIPT_URL</code> and{' '}
-              <code>UMAMI_WEBSITE_ID</code> to load the tracking script on
-              public pages. Its origin is added to the runtime CSP.
+              <code>UMAMI_WEBSITE_ID</code> to load the tracking script on the
+              home page. Its origin is added to the runtime CSP. The script is
+              intentionally scoped to the home page, so 404 and error/global-
+              error screens are not tracked; move the script back to the layout
+              if those pageviews should be counted.
             </li>
             <li>
               Set <code>UMAMI_API_URL</code>, <code>UMAMI_API_KEY</code>, and{' '}
@@ -907,16 +916,26 @@ curl -s -H "Authorization: Bearer mst_..." \\
             and requests time out after four seconds.
           </p>
           <p>
+            Calendar days intentionally have no hover or touch tooltip: a
+            tooltip would be clipped by the calendar scroll and unreliable on
+            touch. Per-day counts are exposed to assistive technology through
+            localized <code>aria-label</code>s, and the section links to the
+            GitHub profile, so axe coverage and the profile link stand in for a
+            tooltip.
+          </p>
+          <p>
             Public projects that link to github.com also show a star count badge
             inside their card badges through a Suspense boundary, and cards with
             both a website and repository URL link to both with a GitHub icon.
             Star counts come from the GitHub REST API and use the same six-hour
-            SQLite cache. Each card reads the cached count for its repository,
-            and each stale or missing repository refreshes at most once
-            concurrently. Fetching uses the token when configured and works
-            unauthenticated at a lower rate limit; failures keep stale counts or
-            simply hide the badge. Private projects never show stars or
-            repository links publicly.
+            SQLite cache. Instead of each card reading the cache independently,
+            the home page resolves the enabled public repositories once per
+            render and passes one shared star lookup promise to the per-card
+            Suspense badges, so a single cache read (and at most one background
+            refresh per stale or missing repository) serves every card. Fetching
+            uses the token when configured and works unauthenticated at a lower
+            rate limit; failures keep stale counts or simply hide the badge.
+            Private projects never show stars or repository links publicly.
           </p>
         </section>
 
@@ -965,13 +984,14 @@ curl -s -H "Authorization: Bearer mst_..." \\
                   </td>
                   <td>Yes</td>
                   <td>
-                    At least 32 characters; HMAC-signs session tokens and
-                    recovery codes. Generate with{' '}
+                    At least 32 characters; HMAC-signs session tokens, recovery
+                    codes, and rate-limit keys. Generate with{' '}
                     <code>openssl rand -hex 32</code>. Rotating it invalidates
-                    existing sessions and newly issued HMAC recovery codes, so
-                    regenerate recovery codes after a rotation. Legacy
-                    SHA-256-hashed recovery codes do not use the secret and stay
-                    valid until consumed or replaced.
+                    existing sessions, newly issued HMAC recovery codes, and
+                    in-memory rate-limit keys, so regenerate recovery codes
+                    after a rotation. Legacy SHA-256-hashed recovery codes do
+                    not use the secret and stay valid until consumed or
+                    replaced.
                   </td>
                 </tr>
                 <tr>
@@ -1131,21 +1151,48 @@ docker compose exec app npm run seed`}</code>
             <code>.github/workflows/security.yml</code>: CodeQL analysis
             (advanced setup, <code>build-mode: none</code>,
             JavaScript/TypeScript) on pushes, pull requests, and a weekly
-            schedule, plus a production-only{' '}
-            <code>npm audit --omit=dev --audit-level=high</code> on the weekly
-            schedule and manual dispatch. The same production audit also runs in
+            schedule, plus a full dependency audit{' '}
+            <code>npm audit --audit-level=high</code> on the weekly schedule and
+            manual dispatch. The production audit{' '}
+            <code>npm audit --omit=dev --audit-level=high</code> also runs in
             the reusable verification workflow, so it gates CI and every image
-            publish. Published images carry a generated SBOM and{' '}
+            publish. A full audit is clean via an npm override that pins{' '}
+            <code>@esbuild-kit/core-utils</code> to esbuild <code>0.25.12</code>{' '}
+            to resolve dev-only findings; the runtime image is unaffected either
+            way. Published images carry a generated SBOM and{' '}
             <code>provenance: mode=max</code> build attestations, and{' '}
             <code>.github/dependabot.yml</code> keeps npm and GitHub Actions
             dependencies current with grouped weekly pull requests and Docker
-            dependencies with individual weekly pull requests. Repository
-            settings: secret scanning and push protection are already enabled;
-            enable Dependabot security updates in repository settings if
-            desired; keep CodeQL default setup off because the workflow is
-            advanced setup. Dev-only <code>npm audit</code> findings in{' '}
-            <code>drizzle-kit</code> are not shipped in the runtime image and
-            stay outside the production gate.
+            dependencies with individual weekly pull requests.
+          </p>
+          <h3>Operator settings runbook</h3>
+          <p>
+            Repository settings are documented here and are not mutated by
+            automation. Current state: the repository is public; secret scanning
+            is enabled; secret scanning push protection is enabled; Dependabot
+            security updates are disabled (enable in repository settings if
+            desired); secret scanning non-provider patterns and validity checks
+            are disabled (optional, enable manually); CodeQL default setup is
+            not configured (leave off because the advanced workflow stays
+            active); the CI, Release, Security, and Verify workflows are
+            present.
+          </p>
+          <p>
+            Read-only checks (no <code>gh</code> command here writes settings):
+          </p>
+          <pre>
+            <code>{`gh api repos/OWNER/mainsite --jq '.security_and_analysis'
+gh api repos/OWNER/mainsite/code-scanning/default-setup
+gh workflow list`}</code>
+          </pre>
+          <p>
+            Replace <code>OWNER</code> with the repository owner account. The
+            first command shows secret scanning, push protection, and Dependabot
+            security-update status; the second shows CodeQL default setup; the
+            third lists the workflows. Manual UI steps: enable Dependabot
+            security updates if desired, leave CodeQL default setup disabled,
+            and optionally enable secret scanning non-provider patterns or
+            validity checks. Do not change these settings from automation.
           </p>
         </section>
 
@@ -1205,6 +1252,18 @@ npm run e2e`}</code>
             copy belongs in the seed data or database, and{' '}
             <code>src/branding.test.ts</code> guards against personal strings in
             source and package metadata.
+          </p>
+          <p>
+            <code>npm run e2e</code> runs Playwright against a dev server on
+            port 3100. The production error-boundary smoke spec additionally
+            boots <code>next start</code> against a temporary database and a
+            seeded GitHub cache fixture, and requires <code>npm run build</code>{' '}
+            first (CI builds before e2e; a local full e2e run also needs a
+            build, or the spec skips with a message). axe WCAG 2 A/AA scans run
+            inside e2e against the 404 (EN/DA), segment error, global error, and
+            GitHub calendar screens. Dead legacy CSS was removed from{' '}
+            <code>src/app/globals.css</code> while keeping the shared primitives
+            and admin, docs, status, and seasonal styles.
           </p>
           <p>
             The version in <code>package.json</code> is shown in the health

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Production error-boundary smoke test that boots `next start` against a temporary database and a seeded GitHub cache fixture, covering segment error recovery in English and Danish, bilingual global error recovery, GitHub section and navigation rendering, and Umami script presence on the home page and absence on 404, error, and global-error screens.
+- axe WCAG 2 A/AA accessibility scans for the 404 (EN/DA), segment error, global error, and GitHub calendar screens, all with zero violations.
+
+### Changed
+
+- Read GitHub star counts once per home render through a shared promise passed to per-card Suspense badges, instead of one cache read per card.
+- Share pure translation-map, merge, and reorder helpers across the projects, experience, and skills services.
+- Scope the Umami tracking script to the home page; 404, error, and global-error screens no longer load it.
+- Remove dead legacy CSS from the global stylesheet while preserving the shared primitives and admin, docs, status, and seasonal styles.
+- Resolve remaining dev-only audit findings with an esbuild override for `@esbuild-kit/core-utils` so a full `npm audit --audit-level=high` is clean.
+
+### Fixed
+
+- Reapply localized 404 document title and description after hydration, so the client-side not-found metadata boundary no longer reverts them to layout defaults.
+
+### Security
+
+- Hash rate-limit keys with HMAC-SHA256 keyed by `SESSION_SECRET` instead of a plain digest.
+- Run a full dependency audit (`npm audit --audit-level=high`) weekly and on manual dispatch in the security workflow, while the reusable verification workflow keeps gating CI and image publishes on the production audit (`npm audit --omit=dev --audit-level=high`).
+
 ## [1.1.1] - 2026-12-21
 
 ### Added
