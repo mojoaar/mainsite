@@ -66,6 +66,7 @@
     "repositories": "Offentlige repos",
     "topLanguages": "Top sprog",
     "recentRepositories": "Seneste repositories",
+    "calendarRegionLabel": "Bidragskalender",
     "calendarLabel": "{count} bidrag de sidste 12 måneder",
     "dayContributions": "{date}: {count} bidrag",
     "less": "Mindre",

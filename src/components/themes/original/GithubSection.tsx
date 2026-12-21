@@ -94,12 +94,16 @@ export async function GithubSection({ activity, locale }: GithubSectionProps) {
             <div
               className="or-gh-calendar-scroll"
               role="region"
-              aria-label={t('calendarLabel', {
-                count: activity.totalContributions,
-              })}
+              aria-label={t('calendarRegionLabel')}
               tabIndex={0}
             >
-              <div className="or-gh-calendar" role="group">
+              <div
+                className="or-gh-calendar"
+                role="group"
+                aria-label={t('calendarLabel', {
+                  count: activity.totalContributions,
+                })}
+              >
                 {activity.weeks.map((week, weekIndex) => (
                   <div className="or-gh-week" key={weekIndex}>
                     {week.days.map((day) => (
@@ -112,7 +116,6 @@ export async function GithubSection({ activity, locale }: GithubSectionProps) {
                           date: day.date,
                           count: day.count,
                         })}
-                        title={`${day.date}: ${day.count}`}
                       />
                     ))}
                   </div>

@@ -66,6 +66,7 @@
     "repositories": "Public repos",
     "topLanguages": "Top languages",
     "recentRepositories": "Recent repositories",
+    "calendarRegionLabel": "Contributions calendar",
     "calendarLabel": "{count} contributions in the last 12 months",
     "dayContributions": "{date}: {count} contributions",
     "less": "Less",

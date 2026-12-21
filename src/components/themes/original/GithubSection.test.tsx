@@ -47,10 +47,16 @@ describe('GithubSection', () => {
     const html = renderToStaticMarkup(
       await GithubSection({ activity, locale: 'en' }),
     );
+    const region = html.match(/<div class="or-gh-calendar-scroll"[^>]*>/)?.[0];
+    expect(region).toContain('role="region"');
+    expect(region).toContain('aria-label="Contributions calendar"');
     const calendar = html.match(/<div class="or-gh-calendar"[^>]*>/)?.[0];
     expect(calendar).toContain('role="group"');
-    expect(calendar).not.toContain('aria-hidden="true"');
+    expect(calendar).toContain(
+      'aria-label="3 contributions in the last 12 months"',
+    );
     expect(html).toContain('aria-label="2026-12-01: 3 contributions"');
+    expect(html).not.toContain('title="2026-12-01');
     expect(html).toContain('aria-label="2026-12-02: 0 contributions"');
   });
 
@@ -58,6 +64,8 @@ describe('GithubSection', () => {
     const html = renderToStaticMarkup(
       await GithubSection({ activity, locale: 'da' }),
     );
+    expect(html).toContain('aria-label="Bidragskalender"');
+    expect(html).toContain('aria-label="3 bidrag de sidste 12 måneder"');
     expect(html).toContain('aria-label="2026-12-01: 3 bidrag"');
     expect(html).toContain('aria-label="2026-12-02: 0 bidrag"');
   });
