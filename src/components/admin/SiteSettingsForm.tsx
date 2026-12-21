@@ -83,6 +83,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
           <FormField
             id="site-avatar-path"
             label="Avatar path"
+            hint="Root-relative path, e.g. /media/my-avatar.png from the media library."
             error={errors?.avatarPath}
           >
             <input
@@ -96,6 +97,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
           <FormField
             id="site-favicon-path"
             label="Favicon path"
+            hint="Root-relative path, e.g. /favicon.ico or a /media/my-icon.png upload."
             error={errors?.faviconPath}
           >
             <input

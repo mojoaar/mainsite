@@ -3,6 +3,7 @@ import { POST, GET, DELETE } from '../app/api/mcp/route';
 import { POST as restCreateProject } from '../app/api/v1/projects/route';
 import { PATCH as restUpdateProject } from '../app/api/v1/projects/[id]/route';
 import { resetTestDb, withTestDb } from '../db/test-db';
+import { createAsset, updateAssetAlt } from '../services/media';
 import { insertResourceSample } from '../lib/resources';
 import content from '../seed/content.json';
 import { listRevisions } from '../services/revision-log';
@@ -535,6 +536,62 @@ describe('MCP /api/mcp', () => {
       expect(writeGet.structuredContent.repoUrl).toBe(
         'https://example.test/mcp-private',
       );
+    });
+  });
+
+  it('round-trips project covers through create, update, and clear', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const asset = createAsset({
+        filename: 'cover.png',
+        data: new Uint8Array([
+          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03,
+          0x04,
+        ]),
+        altEn: 'Cover EN',
+      });
+
+      const missing = await callTool(tokens.writeToken, 'create_project', {
+        slug: 'mcp-cover-missing',
+        name: 'MCP Cover Missing',
+        coverAssetId: 999_999,
+        translations: { en: { description: 'Missing' } },
+      });
+      expect(missing.isError).toBe(true);
+      expect(missing.text).toMatch(/cover asset not found/i);
+
+      const created = await callTool(tokens.writeToken, 'create_project', {
+        slug: 'mcp-cover',
+        name: 'MCP Cover',
+        coverAssetId: asset.id,
+        translations: { en: { description: 'Cover EN' } },
+      });
+      expect(created.isError).toBe(false);
+      const projectId = created.structuredContent.id as number;
+      expect(created.structuredContent.coverAssetId).toBe(asset.id);
+      expect(created.structuredContent.coverImage).toEqual({
+        url: asset.url,
+        alt: 'Cover EN',
+      });
+
+      updateAssetAlt(asset.id, { altDa: 'Cover DA' });
+      const daRead = await callTool(tokens.readToken, 'get_project', {
+        id: projectId,
+        locale: 'da',
+      });
+      expect(daRead.structuredContent.coverImage).toEqual({
+        url: asset.url,
+        alt: 'Cover DA',
+      });
+      expect(daRead.structuredContent.coverAssetId).toBeUndefined();
+
+      const cleared = await callTool(tokens.writeToken, 'update_project', {
+        id: projectId,
+        coverAssetId: null,
+      });
+      expect(cleared.isError).toBe(false);
+      expect(cleared.structuredContent.coverAssetId).toBeNull();
+      expect(cleared.structuredContent.coverImage).toBeNull();
     });
   });
 

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireAdminOrRedirect } from '../../../../../auth/require-admin';
 import { ProjectForm } from '../../../../../components/admin/ProjectForm';
+import { listAssetsAdmin } from '../../../../../services/media';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: 'New project' };
 
 export default async function AdminNewProjectPage() {
   await requireAdminOrRedirect();
+  const assets = listAssetsAdmin();
 
   return (
     <div className="admin-page">
@@ -18,7 +20,7 @@ export default async function AdminNewProjectPage() {
           Back to projects
         </Link>
       </div>
-      <ProjectForm />
+      <ProjectForm assets={assets} />
     </div>
   );
 }

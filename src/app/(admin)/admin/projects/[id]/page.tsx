@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdminOrRedirect } from '../../../../../auth/require-admin';
 import { ProjectForm } from '../../../../../components/admin/ProjectForm';
+import { listAssetsAdmin } from '../../../../../services/media';
 import { getProjectAdmin } from '../../../../../services/projects';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ export default async function AdminEditProjectPage({
   const id = /^\d+$/.test(rawId) ? Number(rawId) : NaN;
   const project = Number.isInteger(id) && id > 0 ? getProjectAdmin(id) : null;
   if (!project) notFound();
+  const assets = listAssetsAdmin();
 
   return (
     <div className="admin-page">
@@ -28,7 +30,7 @@ export default async function AdminEditProjectPage({
           Back to projects
         </Link>
       </div>
-      <ProjectForm project={project} />
+      <ProjectForm project={project} assets={assets} />
     </div>
   );
 }

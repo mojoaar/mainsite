@@ -116,6 +116,12 @@ export const projectSnapshotSchema = z
     visibility: visibilitySchema,
     sortOrder: z.number().int().min(0),
     published: z.boolean(),
+    coverAssetId: z.number().int().positive().nullable().optional(),
+    // Derived from coverAssetId; tolerated in snapshots but never applied.
+    coverImage: z
+      .strictObject({ url: z.string(), alt: z.string() })
+      .nullable()
+      .optional(),
     description: z.string().max(MAX_DESCRIPTION_LENGTH),
     translations: z.strictObject({
       en: requiredText(MAX_DESCRIPTION_LENGTH),

@@ -281,6 +281,18 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                       className={`or-card${isPrivate ? ' or-card--private' : ''}`}
                       data-testid="project-card"
                     >
+                      {project.coverImage && (
+                        <div className="or-card__media">
+                          {/* The media route serves uploaded bytes outside the Next image pipeline. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={project.coverImage.url}
+                            alt={project.coverImage.alt}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </div>
+                      )}
                       <div className="or-card__top">
                         <span className="or-card__index" aria-hidden="true">
                           {String(index + 1).padStart(2, '0')}

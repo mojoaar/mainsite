@@ -146,6 +146,13 @@ function readVerification(
   return Object.keys(next).length > 0 ? next : null;
 }
 
+function coverAssetIdFromForm(formData: FormData): number | null {
+  const raw = fieldString(formData, 'coverAssetId').trim();
+  if (raw === '') return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 function projectInputFromForm(formData: FormData): ProjectInput {
   const visibility = fieldString(formData, 'visibility') as Visibility;
   return {
@@ -153,6 +160,7 @@ function projectInputFromForm(formData: FormData): ProjectInput {
     name: fieldString(formData, 'name'),
     url: visibility === 'private' ? '' : fieldString(formData, 'url'),
     repoUrl: fieldString(formData, 'repoUrl'),
+    coverAssetId: coverAssetIdFromForm(formData),
     visibility,
     published: fieldString(formData, 'published') === 'true',
     translations: {

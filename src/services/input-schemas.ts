@@ -184,12 +184,15 @@ const privateProjectRule = {
   },
 };
 
+const coverAssetIdSchema = z.number().int().positive().nullable().optional();
+
 export const projectCreateInputSchema = z
   .strictObject({
     slug: slugSchema,
     name: requiredText(MAX_NAME_LENGTH),
     url: clearableHttpUrl.optional(),
     repoUrl: clearableHttpUrl.optional(),
+    coverAssetId: coverAssetIdSchema,
     visibility: visibilitySchema.default('public'),
     published: z.boolean().default(true),
     translations: z.strictObject({
@@ -209,6 +212,7 @@ export const projectPatchInputSchema = z
     name: requiredText(MAX_NAME_LENGTH).optional(),
     url: clearableHttpUrl.optional(),
     repoUrl: clearableHttpUrl.optional(),
+    coverAssetId: coverAssetIdSchema,
     visibility: visibilitySchema.optional(),
     published: z.boolean().optional(),
     translations: z

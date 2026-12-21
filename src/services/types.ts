@@ -99,6 +99,11 @@ export interface MediaAssetView {
   updatedAt: string;
 }
 
+export interface ProjectCoverImage {
+  url: string;
+  alt: string;
+}
+
 export interface ProjectView {
   id: number;
   slug: string;
@@ -109,9 +114,11 @@ export interface ProjectView {
   sortOrder: number;
   published: boolean;
   description: string;
+  coverImage: ProjectCoverImage | null;
 }
 
 export interface AdminProject extends ProjectView {
+  coverAssetId: number | null;
   translations: LocalizedField;
   createdAt: string;
   updatedAt: string;

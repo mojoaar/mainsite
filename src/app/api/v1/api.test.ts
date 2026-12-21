@@ -6,6 +6,7 @@ import { adminUsers, apiTokens } from '../../../db/schema';
 import { resetTestDb, withTestDb } from '../../../db/test-db';
 import { AppError } from '../../../lib/errors';
 import { withApiAuth } from '../../../lib/http';
+import { createAsset, updateAssetAlt } from '../../../services/media';
 import content from '../../../seed/content.json';
 import { listRevisions, recordRevision } from '../../../services/revision-log';
 import { createApiToken, revokeApiToken } from '../../../services/tokens';
@@ -41,6 +42,10 @@ import {
 import { POST as skillReorderPost } from './skills/reorder/route';
 
 const adminActor: Actor = { type: 'session', id: '1' };
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
+]);
 
 interface Tokens {
   readToken: string;
@@ -525,6 +530,99 @@ describe('API v1 profile', () => {
 });
 
 describe('API v1 projects', () => {
+  it('accepts coverAssetId on create and update and returns coverImage with locale alt fallback', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const asset = createAsset({
+        filename: 'cover.png',
+        data: PNG,
+        altEn: 'Cover EN',
+      });
+
+      const missing = await projectPost(
+        makeRequest('POST', '/api/v1/projects', {
+          token: tokens.writeToken,
+          body: {
+            slug: 'cover-missing',
+            name: 'Cover Missing',
+            coverAssetId: 999_999,
+            translations: { en: { description: 'Missing' } },
+          },
+        }),
+      );
+      expect(missing.status).toBe(422);
+      expect((await missing.json()).error.code).toBe('validation_error');
+
+      const createdRes = await projectPost(
+        makeRequest('POST', '/api/v1/projects', {
+          token: tokens.writeToken,
+          body: {
+            slug: 'cover-project',
+            name: 'Cover Project',
+            coverAssetId: asset.id,
+            translations: { en: { description: 'Cover project EN' } },
+          },
+        }),
+      );
+      expect(createdRes.status).toBe(201);
+      const created = await createdRes.json();
+      expect(created.coverAssetId).toBe(asset.id);
+      expect(created.coverImage).toEqual({ url: asset.url, alt: 'Cover EN' });
+
+      const readGet = await (
+        await projectGet(
+          makeRequest('GET', `/api/v1/projects/${created.id}`, {
+            token: tokens.readToken,
+          }),
+          context(created.id),
+        )
+      ).json();
+      expect(readGet.coverImage).toEqual({ url: asset.url, alt: 'Cover EN' });
+      expect(readGet).not.toHaveProperty('coverAssetId');
+
+      updateAssetAlt(asset.id, { altDa: 'Cover DA' });
+      const daGet = await (
+        await projectGet(
+          makeRequest('GET', `/api/v1/projects/${created.id}?locale=da`, {
+            token: tokens.readToken,
+          }),
+          context(created.id),
+        )
+      ).json();
+      expect(daGet.coverImage).toEqual({ url: asset.url, alt: 'Cover DA' });
+
+      // Private projects keep the cover while urls stay masked for read tokens.
+      await projectPatch(
+        makeRequest('PATCH', `/api/v1/projects/${created.id}`, {
+          token: tokens.writeToken,
+          body: { visibility: 'private', url: null },
+        }),
+        context(created.id),
+      );
+      const privGet = await (
+        await projectGet(
+          makeRequest('GET', `/api/v1/projects/${created.id}`, {
+            token: tokens.readToken,
+          }),
+          context(created.id),
+        )
+      ).json();
+      expect(privGet.url).toBeNull();
+      expect(privGet.coverImage).toEqual({ url: asset.url, alt: 'Cover EN' });
+
+      const clearedRes = await projectPatch(
+        makeRequest('PATCH', `/api/v1/projects/${created.id}`, {
+          token: tokens.writeToken,
+          body: { visibility: 'public', url: null, coverAssetId: null },
+        }),
+        context(created.id),
+      );
+      const cleared = await clearedRes.json();
+      expect(cleared.coverAssetId).toBeNull();
+      expect(cleared.coverImage).toBeNull();
+    });
+  });
+
   it('masks url and repoUrl for private projects to read tokens but keeps repoUrl for write tokens', async () => {
     await withTestDb(async () => {
       const tokens = await seedTokens();

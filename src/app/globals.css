@@ -807,6 +807,20 @@ button {
   gap: 0.5rem;
 }
 
+.or-card__media {
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--surface-2);
+  aspect-ratio: 16 / 9;
+}
+
+.or-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .or-card__badges {
   display: inline-flex;
   align-items: center;

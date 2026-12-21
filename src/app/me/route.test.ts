@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { resetTestDb, withTestDb } from '../../db/test-db';
+import { createAsset } from '../../services/media';
+import { createProject } from '../../services/projects';
 import content from '../../seed/content.json';
 import { seedTestContent } from '../../test/seed';
 import { GET } from './route';
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
+]);
 
 afterEach(() => resetTestDb());
 
@@ -91,6 +97,41 @@ describe('GET /me', () => {
       expect(
         body.projects.some((p: { name: string }) => p.name === 'pillar'),
       ).toBe(false);
+    });
+  });
+
+  it('keeps the exact project keys when a project has a cover image', async () => {
+    await withTestDb(async () => {
+      seedTestContent();
+      const asset = createAsset({
+        filename: 'cover.png',
+        data: PNG,
+        altEn: 'Cover alt',
+      });
+      createProject(
+        {
+          slug: 'cover-project',
+          name: 'Cover Project',
+          url: 'https://example.test/cover',
+          visibility: 'public',
+          published: true,
+          coverAssetId: asset.id,
+          translations: { en: { description: 'Cover EN' } },
+        },
+        { type: 'seed', id: 'seed' },
+      );
+      const res = await GET(new Request('http://localhost/me'));
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      const project = body.projects.find(
+        (p: { name: string }) => p.name === 'Cover Project',
+      );
+      expect(project).toEqual({
+        name: 'Cover Project',
+        url: 'https://example.test/cover',
+        description: 'Cover EN',
+      });
+      expect(Object.keys(project)).toEqual(['name', 'url', 'description']);
     });
   });
 

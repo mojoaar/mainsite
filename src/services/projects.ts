@@ -11,6 +11,7 @@ import {
   type LocalizedTranslationMap,
 } from './localized-content';
 import { recordRevision } from './revision-log';
+import { assetAltForLocale, getAssetAdmin } from './media';
 import {
   localeSchema,
   parseOrThrow,
@@ -20,11 +21,35 @@ import {
   type ProjectInput,
   type ProjectPatch,
 } from './schemas';
-import type { Actor, AdminProject, Locale, ProjectView } from './types';
+import type {
+  Actor,
+  AdminProject,
+  Locale,
+  ProjectCoverImage,
+  ProjectView,
+} from './types';
 
 const LOCALES: Locale[] = ['en', 'da'];
 
 type ProjectRow = typeof projects.$inferSelect;
+
+function validateCoverAsset(coverAssetId: number | null | undefined): void {
+  if (coverAssetId != null && !getAssetAdmin(coverAssetId)) {
+    throw new AppError('validation_error', 422, 'Cover asset not found', [
+      { path: ['coverAssetId'], message: 'Cover asset not found' },
+    ]);
+  }
+}
+
+function resolveCoverImage(
+  coverAssetId: number | null,
+  locale: Locale,
+): ProjectCoverImage | null {
+  if (coverAssetId == null) return null;
+  const asset = getAssetAdmin(coverAssetId);
+  if (!asset) return null;
+  return { url: asset.url, alt: assetAltForLocale(asset, locale) };
+}
 
 function toAdminProject(
   row: ProjectRow,
@@ -36,6 +61,8 @@ function toAdminProject(
     name: row.name,
     url: row.url ?? null,
     repoUrl: row.repoUrl ?? null,
+    coverAssetId: row.coverAssetId ?? null,
+    coverImage: resolveCoverImage(row.coverAssetId ?? null, 'en'),
     visibility: row.visibility,
     sortOrder: row.sortOrder,
     published: row.published,
@@ -53,6 +80,7 @@ function toProjectView(admin: AdminProject, locale: Locale): ProjectView {
     name: admin.name,
     url: admin.visibility === 'private' ? null : admin.url,
     repoUrl: admin.visibility === 'private' ? null : admin.repoUrl,
+    coverImage: resolveCoverImage(admin.coverAssetId, locale),
     visibility: admin.visibility,
     sortOrder: admin.sortOrder,
     published: admin.published,
@@ -134,6 +162,7 @@ export function getProject(
 
 export function createProject(input: ProjectInput, actor: Actor): AdminProject {
   const parsed = parseOrThrow(projectInputSchema, input);
+  validateCoverAsset(parsed.coverAssetId);
   const db = getDb();
   const now = new Date().toISOString();
   const url = parsed.visibility === 'private' ? null : (parsed.url ?? null);
@@ -148,6 +177,7 @@ export function createProject(input: ProjectInput, actor: Actor): AdminProject {
           name: parsed.name,
           url,
           repoUrl: parsed.repoUrl ?? null,
+          coverAssetId: parsed.coverAssetId ?? null,
           visibility: parsed.visibility,
           sortOrder: nextSortOrder(),
           published: parsed.published,
@@ -192,6 +222,7 @@ export function updateProject(
   const parsed = parseOrThrow(projectPatchSchema, patch);
   const current = getProjectAdmin(id);
   if (!current) throw new AppError('not_found', 404, 'Project not found');
+  validateCoverAsset(parsed.coverAssetId);
 
   const visibility = parsed.visibility ?? current.visibility;
   const requestedUrl = parsed.url !== undefined ? parsed.url : current.url;
@@ -223,6 +254,10 @@ export function updateProject(
           url,
           repoUrl:
             parsed.repoUrl !== undefined ? parsed.repoUrl : current.repoUrl,
+          coverAssetId:
+            parsed.coverAssetId !== undefined
+              ? parsed.coverAssetId
+              : current.coverAssetId,
           visibility,
           published: parsed.published ?? current.published,
           updatedAt: now,
@@ -293,6 +328,11 @@ export function applyProjectSnapshot(
     );
   }
   const data = parsed.data;
+  if (data.coverAssetId != null && !getAssetAdmin(data.coverAssetId)) {
+    throw new AppError('invalid_revision', 422, 'Invalid project snapshot', [
+      { path: ['coverAssetId'], message: 'Cover asset not found' },
+    ]);
+  }
   const db = getDb();
   const now = new Date().toISOString();
   const url = data.visibility === 'private' ? null : data.url;
@@ -323,6 +363,7 @@ export function applyProjectSnapshot(
           name: data.name,
           url,
           repoUrl: data.repoUrl,
+          coverAssetId: data.coverAssetId ?? null,
           visibility: data.visibility,
           sortOrder: data.sortOrder,
           published: data.published,
@@ -336,6 +377,7 @@ export function applyProjectSnapshot(
             name: data.name,
             url,
             repoUrl: data.repoUrl,
+            coverAssetId: data.coverAssetId ?? null,
             visibility: data.visibility,
             sortOrder: data.sortOrder,
             published: data.published,

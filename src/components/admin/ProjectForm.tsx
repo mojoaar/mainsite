@@ -7,12 +7,22 @@ import {
   updateProjectAction,
 } from '../../app/(admin)/admin/actions/content';
 import type { ContentFormState } from '../../app/(admin)/admin/actions/types';
-import type { AdminProject, Visibility } from '../../services/types';
+import type {
+  AdminProject,
+  MediaAssetView,
+  Visibility,
+} from '../../services/types';
 import { FormError } from './FormError';
 import { FormField } from './FormField';
 import { LocaleTabs } from './LocaleTabs';
 
-export function ProjectForm({ project }: { project?: AdminProject }) {
+export function ProjectForm({
+  project,
+  assets,
+}: {
+  project?: AdminProject;
+  assets: MediaAssetView[];
+}) {
   const isEdit = Boolean(project);
   const [state, formAction, pending] = useActionState<
     ContentFormState,
@@ -111,6 +121,30 @@ export function ProjectForm({ project }: { project?: AdminProject }) {
           inputMode="url"
           defaultValue={v?.repoUrl ?? project?.repoUrl ?? ''}
         />
+      </FormField>
+      <FormField
+        id="project-cover"
+        label="Cover image"
+        hint="Optional. Uses the asset alt text for the public card."
+        error={errors?.coverAssetId}
+      >
+        <select
+          id="project-cover"
+          name="coverAssetId"
+          className="admin-input"
+          defaultValue={
+            v?.coverAssetId ??
+            (project?.coverAssetId != null ? String(project.coverAssetId) : '')
+          }
+        >
+          <option value="">None</option>
+          {assets.map((asset) => (
+            <option key={asset.id} value={asset.id}>
+              {asset.filename}
+              {asset.altEn ? ` - ${asset.altEn}` : ''}
+            </option>
+          ))}
+        </select>
       </FormField>
       <label className="admin-check">
         <input

@@ -28,6 +28,7 @@ describe('asset path helpers', () => {
     for (const valid of [
       '/avatar-2024.png',
       '/images/team.png',
+      '/media/foo.png',
       '/x.jpg',
       '/x.jpeg',
     ]) {

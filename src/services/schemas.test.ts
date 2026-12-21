@@ -229,6 +229,25 @@ describe('input schema bounds', () => {
     ).not.toThrow();
   });
 
+  it('accepts a positive or null coverAssetId and rejects invalid ids', () => {
+    for (const valid of [1, 42, null, undefined]) {
+      expect(() =>
+        parseOrThrow(projectInputSchema, {
+          ...baseProject,
+          coverAssetId: valid,
+        }),
+      ).not.toThrow();
+    }
+    for (const invalid of [0, -1, 1.5, '1']) {
+      expectValidationError(() =>
+        parseOrThrow(projectInputSchema, {
+          ...baseProject,
+          coverAssetId: invalid,
+        }),
+      );
+    }
+  });
+
   it('rejects overlong URLs and descriptions', () => {
     const longUrl = `https://example.test/${'a'.repeat(2048)}`;
     expectValidationError(() =>

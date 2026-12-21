@@ -228,7 +228,7 @@ export function registerTools(
     'create_project',
     {
       description:
-        'Create a project. Required: slug (lowercase kebab-case), name, translations.en.description. Optional: url and repoUrl (http(s) links), visibility public|private (default public; private forces url null), published boolean (default true), translations.da.description. Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
+        'Create a project. Required: slug (lowercase kebab-case), name, translations.en.description. Optional: url and repoUrl (http(s) links), coverAssetId (positive media asset id or null for none), visibility public|private (default public; private forces url null), published boolean (default true), translations.da.description. Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
       inputSchema: projectCreateInputSchema,
     },
     runTool((args: z.infer<typeof projectCreateInputSchema>) => {
@@ -248,7 +248,7 @@ export function registerTools(
     'update_project',
     {
       description:
-        'Update a project with merge semantics. Required: id (positive integer). Optional fields: slug, name, url and repoUrl (http(s) links or null/empty to clear), visibility, published, translations. Omitted fields and locales stay unchanged; partial translations update only given locales; null clears a DA description (public falls back to EN); empty required EN description is rejected. Requires write scope. sortOrder remains in zero-based integer units until reordered.',
+        'Update a project with merge semantics. Required: id (positive integer). Optional fields: slug, name, url and repoUrl (http(s) links or null/empty to clear), coverAssetId (positive media asset id or null to clear the cover), visibility, published, translations. Omitted fields and locales stay unchanged; partial translations update only given locales; null clears a DA description (public falls back to EN); empty required EN description is rejected. Requires write scope. sortOrder remains in zero-based integer units until reordered.',
       inputSchema: projectPatchInputSchema.extend({ id: positiveIdSchema }),
     },
     runTool(

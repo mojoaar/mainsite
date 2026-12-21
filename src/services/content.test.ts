@@ -18,6 +18,7 @@ import {
   reorderExperience,
   updateExperience,
 } from './experience';
+import { createAsset, deleteAsset, updateAssetAlt } from './media';
 import { getAdminProfile, updateProfile } from './profile';
 import {
   createProject,
@@ -45,6 +46,10 @@ import {
 import type { Actor } from './types';
 
 const actor: Actor = { type: 'token', id: 'tok_1' };
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
+]);
 
 const baseProject: ProjectInput = {
   slug: 'alpha',
@@ -295,6 +300,162 @@ describe('content services', () => {
         409,
       );
       expect(getProjectAdmin(other.id)?.slug).toBe('other');
+    });
+  });
+
+  it('creates, updates, and clears project covers with locale alt fallback', async () => {
+    await withTestDb(() => {
+      const asset = createAsset({
+        filename: 'cover.png',
+        data: PNG,
+        altEn: 'Cover EN',
+      });
+      const created = createProject(
+        { ...baseProject, coverAssetId: asset.id },
+        actor,
+      );
+      expect(created.coverAssetId).toBe(asset.id);
+      expect(getProject(created.id, { locale: 'en' })?.coverImage).toEqual({
+        url: asset.url,
+        alt: 'Cover EN',
+      });
+      // DA falls back to EN when the DA alt is missing.
+      expect(getProject(created.id, { locale: 'da' })?.coverImage).toEqual({
+        url: asset.url,
+        alt: 'Cover EN',
+      });
+      expect(listProjects({ locale: 'en' })[0].coverImage).toEqual({
+        url: asset.url,
+        alt: 'Cover EN',
+      });
+
+      updateAssetAlt(asset.id, { altDa: 'Cover DA' });
+      expect(getProject(created.id, { locale: 'da' })?.coverImage).toEqual({
+        url: asset.url,
+        alt: 'Cover DA',
+      });
+
+      // A cover with no alt text resolves to an empty alt string.
+      const bare = createAsset({ filename: 'bare.png', data: PNG });
+      const two = createProject(
+        { ...baseProject, slug: 'two', name: 'Two', coverAssetId: bare.id },
+        actor,
+      );
+      expect(getProject(two.id, { locale: 'da' })?.coverImage).toEqual({
+        url: bare.url,
+        alt: '',
+      });
+
+      // Clearing sets null; omitting the field leaves the cover unchanged.
+      const cleared = updateProject(created.id, { coverAssetId: null }, actor);
+      expect(cleared.coverAssetId).toBeNull();
+      expect(getProject(created.id, { locale: 'en' })?.coverImage).toBeNull();
+      updateProject(two.id, { name: 'Two v2' }, actor);
+      expect(getProjectAdmin(two.id)?.coverAssetId).toBe(bare.id);
+
+      // Referencing a missing asset is rejected.
+      const createErr = expectAppError(
+        () =>
+          createProject(
+            {
+              ...baseProject,
+              slug: 'missing-cover',
+              name: 'Missing Cover',
+              coverAssetId: 999_999,
+            },
+            actor,
+          ),
+        'validation_error',
+        422,
+      );
+      expect(createErr.message).toBe('Cover asset not found');
+      const updateErr = expectAppError(
+        () => updateProject(two.id, { coverAssetId: 999_999 }, actor),
+        'validation_error',
+        422,
+      );
+      expect(updateErr.message).toBe('Cover asset not found');
+      expect(getProjectAdmin(two.id)?.coverAssetId).toBe(bare.id);
+
+      // Media delete is blocked while a project references the cover.
+      expectAppError(() => deleteAsset(bare.id), 'asset_in_use', 409);
+    });
+  });
+
+  it('keeps the cover image for private projects while masking urls', async () => {
+    await withTestDb(() => {
+      const asset = createAsset({
+        filename: 'private.png',
+        data: PNG,
+        altEn: 'Private cover',
+      });
+      const priv = createProject(
+        {
+          ...baseProject,
+          slug: 'priv',
+          name: 'Priv',
+          visibility: 'private',
+          url: null,
+          coverAssetId: asset.id,
+        },
+        actor,
+      );
+      const view = getProject(priv.id, { locale: 'en' });
+      expect(view?.url).toBeNull();
+      expect(view?.repoUrl).toBeNull();
+      expect(view?.coverImage).toEqual({
+        url: asset.url,
+        alt: 'Private cover',
+      });
+    });
+  });
+
+  it('restores a project cover from a snapshot and rejects a missing cover asset', async () => {
+    await withTestDb(() => {
+      const asset = createAsset({
+        filename: 'restore.png',
+        data: PNG,
+        altEn: 'Restore cover',
+      });
+      const created = createProject(
+        { ...baseProject, coverAssetId: asset.id },
+        actor,
+      );
+      deleteProject(created.id, actor);
+      const del = listRevisions({
+        entityType: 'project',
+        entityId: created.id,
+      })[0];
+      expect(JSON.parse(del.snapshot).entity.coverAssetId).toBe(asset.id);
+      restoreRevision(del.id, actor);
+      expect(getProjectAdmin(created.id)?.coverAssetId).toBe(asset.id);
+      expect(getProject(created.id, { locale: 'en' })?.coverImage).toEqual({
+        url: asset.url,
+        alt: 'Restore cover',
+      });
+
+      recordRevision(
+        'project',
+        created.id,
+        {
+          action: 'update',
+          entity: {
+            ...getProjectAdmin(created.id),
+            coverAssetId: 999_999,
+          },
+        },
+        actor,
+      );
+      const bad = listRevisions({
+        entityType: 'project',
+        entityId: created.id,
+      })[0];
+      expectAppError(
+        () => restoreRevision(bad.id, actor),
+        'invalid_revision',
+        422,
+      );
+      expect(getProjectAdmin(created.id)?.coverAssetId).toBe(asset.id);
     });
   });
 

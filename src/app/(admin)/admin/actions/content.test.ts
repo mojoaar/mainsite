@@ -7,6 +7,7 @@ import {
   profileTranslations,
 } from '../../../../db/schema';
 import { resetTestDb, withTestDb } from '../../../../db/test-db';
+import { createAsset } from '../../../../services/media';
 import {
   getAdminProfile,
   getPublicProfile,
@@ -62,6 +63,10 @@ vi.mock('next/cache', () => ({
 
 import * as actions from './content';
 import * as revisionActions from './revisions';
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
+]);
 
 function formData(entries: Record<string, string>): FormData {
   const data = new FormData();
@@ -434,6 +439,45 @@ describe('admin content server actions', () => {
       expect(paths).toEqual(
         expect.arrayContaining(['/', '/da', '/me', '/(admin)/admin']),
       );
+    });
+  });
+
+  it('parses coverAssetId from the project form and rejects a missing asset', async () => {
+    await withActionTest(async () => {
+      await signIn();
+      const asset = createAsset({
+        filename: 'cover.png',
+        data: PNG,
+        altEn: 'Cover',
+      });
+      const created = await actions
+        .createProjectAction(
+          { ok: false },
+          projectForm({ coverAssetId: String(asset.id) }),
+        )
+        .catch((error: unknown) => {
+          if (error instanceof mocks.RedirectSignal) return null;
+          throw error;
+        });
+      expect(created).toBeNull();
+      expect(listProjectsAdmin()[0].coverAssetId).toBe(asset.id);
+
+      const missing = await actions.createProjectAction(
+        { ok: false },
+        projectForm({ slug: 'missing-cover', coverAssetId: '999999' }),
+      );
+      expect(missing.ok).toBe(false);
+      expect(missing.error).toBe('Cover asset not found');
+      expect(listProjectsAdmin()).toHaveLength(1);
+
+      await actions.updateProjectAction(
+        { ok: false },
+        projectForm({
+          id: String(listProjectsAdmin()[0].id),
+          coverAssetId: '',
+        }),
+      );
+      expect(listProjectsAdmin()[0].coverAssetId).toBeNull();
     });
   });
 
