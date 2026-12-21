@@ -31,6 +31,11 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
         <FormField
           id={`${prefix}-tagline`}
           label={`Tagline (${suffix})`}
+          hint={
+            locale === 'da'
+              ? 'Optional. Falls back to English when empty.'
+              : 'Optional.'
+          }
           error={errors?.[`translations.${locale}.tagline`]}
         >
           <input
@@ -44,6 +49,11 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
         <FormField
           id={`${prefix}-intro`}
           label={`Intro (${suffix})`}
+          hint={
+            locale === 'da'
+              ? 'Optional. Falls back to English when empty.'
+              : 'Optional.'
+          }
           error={errors?.[`translations.${locale}.intro`]}
         >
           <textarea
@@ -57,6 +67,11 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
         <FormField
           id={`${prefix}-about`}
           label={`About (${suffix})`}
+          hint={
+            locale === 'da'
+              ? 'Optional. Falls back to English when empty.'
+              : 'Optional.'
+          }
           error={errors?.[`translations.${locale}.about`]}
         >
           <textarea
@@ -70,6 +85,11 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
         <FormField
           id={`${prefix}-bio`}
           label={`Bio (${suffix})`}
+          hint={
+            locale === 'da'
+              ? 'Optional. Falls back to English when empty.'
+              : 'Optional.'
+          }
           error={errors?.[`translations.${locale}.bio`]}
         >
           <textarea
@@ -83,6 +103,11 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
         <FormField
           id={`${prefix}-location`}
           label={`Location (${suffix})`}
+          hint={
+            locale === 'da'
+              ? 'Optional. Falls back to English when empty.'
+              : 'Optional.'
+          }
           error={errors?.[`translations.${locale}.location`]}
         >
           <input
@@ -96,6 +121,11 @@ export function ProfileForm({ profile }: { profile: AdminProfile }) {
         <FormField
           id={`${prefix}-footer`}
           label={`Footer (${suffix})`}
+          hint={
+            locale === 'da'
+              ? 'Optional. Falls back to English when empty.'
+              : 'Optional.'
+          }
           error={errors?.[`translations.${locale}.footer`]}
         >
           <input

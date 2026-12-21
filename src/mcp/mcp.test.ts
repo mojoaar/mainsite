@@ -739,7 +739,11 @@ describe('MCP /api/mcp', () => {
       const emptyEn = await callTool(tokens.writeToken, 'update_profile', {
         translations: { en: { tagline: '' } },
       });
-      expect(emptyEn.isError).toBe(true);
+      expect(emptyEn.isError).toBe(false);
+      const emptyEnTranslations = emptyEn.structuredContent.translations as {
+        en: { tagline: string | null };
+      };
+      expect(emptyEnTranslations.en.tagline).toBeNull();
 
       const profileRevision = listRevisions({
         entityType: 'profile',

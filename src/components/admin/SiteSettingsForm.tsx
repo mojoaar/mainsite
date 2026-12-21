@@ -51,6 +51,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="siteName"
               className="admin-input"
               type="text"
+              required
               defaultValue={v?.siteName ?? profile.siteName}
             />
           </FormField>
@@ -60,6 +61,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="handle"
               className="admin-input"
               type="text"
+              required
               defaultValue={v?.handle ?? profile.handle}
             />
           </FormField>
@@ -69,6 +71,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               name="name"
               className="admin-input"
               type="text"
+              required
               defaultValue={v?.name ?? profile.name}
             />
           </FormField>
@@ -182,6 +185,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
             <FormField
               id="site-meta-description-en"
               label="Meta description (EN)"
+              hint="Optional."
               error={errors?.['translations.en.metaDescription']}
             >
               <textarea

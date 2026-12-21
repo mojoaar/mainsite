@@ -7,7 +7,10 @@ import {
   profileTranslations,
 } from '../../../../db/schema';
 import { resetTestDb, withTestDb } from '../../../../db/test-db';
-import { getAdminProfile } from '../../../../services/profile';
+import {
+  getAdminProfile,
+  getPublicProfile,
+} from '../../../../services/profile';
 import {
   listProjectsAdmin,
   createProject,
@@ -254,23 +257,90 @@ describe('admin content server actions', () => {
     });
   });
 
-  it('returns field errors for empty required EN text without writing', async () => {
+  it('saves blank site settings on an empty database and creates the profile row', async () => {
     await withActionTest(async () => {
-      seedProfile();
+      expect(getDb().select().from(profile).all()).toHaveLength(0);
       await signIn();
+      const result = await actions.updateSiteSettingsAction(
+        { ok: false },
+        formData({
+          siteName: 'Mainsite',
+          name: 'Site Owner',
+          handle: 'admin',
+          designDirection: 'original',
+          'translations.en.metaDescription': '',
+          'translations.da.metaDescription': '',
+        }),
+      );
+      expect(result).toEqual({ ok: true });
+      expect(getDb().select().from(profile).all()).toHaveLength(1);
+      const saved = getAdminProfile();
+      expect(saved.siteName).toBe('Mainsite');
+      expect(saved.name).toBe('Site Owner');
+      expect(saved.translations.en.metaDescription).toBeNull();
+      expect(saved.translations.da.metaDescription).toBeNull();
+    });
+  });
+
+  it('saves blank optional profile copy on an empty database with null translations', async () => {
+    await withActionTest(async () => {
+      expect(getDb().select().from(profile).all()).toHaveLength(0);
+      await signIn();
+      const blankFields = {
+        'translations.en.tagline': '',
+        'translations.en.intro': '',
+        'translations.en.about': '',
+        'translations.en.bio': '',
+        'translations.en.location': '',
+        'translations.en.footer': '',
+        'translations.da.tagline': '',
+        'translations.da.intro': '',
+        'translations.da.about': '',
+        'translations.da.bio': '',
+        'translations.da.location': '',
+        'translations.da.footer': '',
+      };
       const result = await actions.updateProfileAction(
         { ok: false },
-        profileForm({ 'translations.en.tagline': '' }),
+        profileForm(blankFields),
+      );
+      expect(result).toEqual({ ok: true });
+      expect(getDb().select().from(profile).all()).toHaveLength(1);
+      const expected = {
+        tagline: null,
+        intro: null,
+        about: null,
+        bio: null,
+        metaDescription: null,
+        location: null,
+        footer: null,
+      };
+      const saved = getAdminProfile();
+      expect(saved.translations.en).toEqual(expected);
+      expect(saved.translations.da).toEqual(expected);
+      expect(getPublicProfile('en').tagline).toBe('');
+    });
+  });
+
+  it('still requires site identity fields when saving site settings', async () => {
+    await withActionTest(async () => {
+      await signIn();
+      const result = await actions.updateSiteSettingsAction(
+        { ok: false },
+        formData({
+          siteName: '',
+          name: 'Site Owner',
+          handle: 'admin',
+          designDirection: 'original',
+          'translations.en.metaDescription': '',
+          'translations.da.metaDescription': '',
+        }),
       );
       expect(result.ok).toBe(false);
       expect(result.error).toBe('This field is required.');
       expect(result.fieldErrors).toEqual({
-        'translations.en.tagline': 'This field is required.',
+        siteName: 'This field is required.',
       });
-      expect(getAdminProfile().translations.en.tagline).toBe('Old EN tagline');
-      expect(
-        listRevisions({ entityType: 'profile', entityId: 1 }),
-      ).toHaveLength(0);
     });
   });
 

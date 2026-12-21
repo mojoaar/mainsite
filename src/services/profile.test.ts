@@ -11,6 +11,7 @@ import {
   updateProfile,
 } from './profile';
 import { getRevision, listRevisions } from './revision-log';
+import { profileSnapshotSchema } from './schemas';
 
 const actor = { type: 'token', id: 'tok_1' } as const;
 
@@ -102,28 +103,31 @@ describe('profile service', () => {
     });
   });
 
-  it('rejects an empty required EN value with AppError 422 and writes no revision', async () => {
+  it('normalizes blank EN values to null and keeps DA fallback to EN', async () => {
     await withTestDb(() => {
       seedBaseProfile();
-      const err = expectAppError(
-        () => updateProfile({ translations: { en: { tagline: '' } } }, actor),
-        'validation_error',
-        422,
+      updateProfile(
+        { translations: { en: { tagline: '   ', intro: '' } } },
+        actor,
       );
-      expect(err.details).toBeTruthy();
-      expect(
-        listRevisions({ entityType: 'profile', entityId: 1 }),
-      ).toHaveLength(0);
-      expectAppError(
-        () =>
-          updateProfile(
-            { translations: { en: { tagline: null } } } as never,
-            actor,
-          ),
-        'validation_error',
-        422,
-      );
-      expect(getAdminProfile().translations.en.tagline).toBe('EN old');
+      expect(getAdminProfile().translations.en.tagline).toBeNull();
+      expect(getAdminProfile().translations.en.intro).toBeNull();
+      expect(getPublicProfile('en').tagline).toBe('');
+      expect(getPublicProfile('da').tagline).toBe('');
+
+      updateProfile({ translations: { en: { tagline: 'EN new' } } }, actor);
+      expect(getPublicProfile('da').tagline).toBe('EN new');
+
+      updateProfile({ translations: { da: { tagline: 'DA new' } } }, actor);
+      expect(getPublicProfile('da').tagline).toBe('DA new');
+      updateProfile({ translations: { da: { tagline: null } } }, actor);
+      expect(getAdminProfile().translations.da.tagline).toBeNull();
+      expect(getPublicProfile('da').tagline).toBe('EN new');
+
+      updateProfile({ translations: { da: { tagline: 'DA again' } } }, actor);
+      updateProfile({ translations: { da: { tagline: '' } } }, actor);
+      expect(getAdminProfile().translations.da.tagline).toBeNull();
+      expect(getPublicProfile('da').tagline).toBe('EN new');
     });
   });
 
@@ -261,6 +265,58 @@ describe('empty database profile', () => {
       const da = getPublicProfile('da');
       expect(da.name).toBe('Site Owner');
       expect(da.location).toBe('');
+    });
+  });
+
+  it('creates the singleton with null optional translations from blank copy', async () => {
+    await withTestDb(() => {
+      updateProfile(
+        {
+          siteName: 'Mainsite',
+          name: 'Site Owner',
+          handle: 'admin',
+          translations: {
+            en: {
+              tagline: '',
+              intro: '',
+              about: '',
+              bio: '',
+              metaDescription: '',
+              location: '',
+              footer: '',
+            },
+            da: {
+              tagline: '',
+              intro: '',
+              about: '',
+              bio: '',
+              metaDescription: '',
+              location: '',
+              footer: '',
+            },
+          },
+        },
+        actor,
+      );
+      const expected = {
+        tagline: null,
+        intro: null,
+        about: null,
+        bio: null,
+        metaDescription: null,
+        location: null,
+        footer: null,
+      };
+      const saved = getAdminProfile();
+      expect(saved.translations.en).toEqual(expected);
+      expect(saved.translations.da).toEqual(expected);
+      expect(getPublicProfile('en').tagline).toBe('');
+      expect(profileSnapshotSchema.safeParse(profileSnapshot()).success).toBe(
+        true,
+      );
+      expect(
+        listRevisions({ entityType: 'profile', entityId: 1 }),
+      ).toHaveLength(0);
     });
   });
 

@@ -263,6 +263,7 @@ export async function updateSiteSettingsAction(
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
   const checkedSections = formData.getAll('enabledSections').map(String);
+  const designDirection = fieldString(formData, 'designDirection');
   try {
     const current = getAdminProfile();
     const patch: ProfilePatch = {
@@ -276,10 +277,9 @@ export async function updateSiteSettingsAction(
       enabledSections: SECTIONS.filter((section) =>
         checkedSections.includes(section),
       ),
-      designDirection: fieldString(
-        formData,
-        'designDirection',
-      ) as DesignDirection,
+      designDirection: designDirection
+        ? (designDirection as DesignDirection)
+        : undefined,
       searchConsoleVerification: readVerification(
         formData,
         current.searchConsoleVerification,

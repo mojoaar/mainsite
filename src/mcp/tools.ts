@@ -175,7 +175,7 @@ export function registerTools(
     'update_profile',
     {
       description:
-        'Update the site profile with merge semantics. Required: send only fields to change. Omitted fields stay unchanged; partial translations update only given locales; null clears a DA translation and public reads fall back to EN; empty generated EN text is rejected. Requires write scope. Social and source URLs must be http(s) links; dob uses YYYY-MM-DD date units.',
+        'Update the site profile with merge semantics. Required: send only fields to change; siteName, name, and handle must stay non-empty when sent. Omitted fields stay unchanged; partial translations update only given locales; null or blank text clears a translation and public reads fall back from DA to EN. Requires write scope. Social and source URLs must be http(s) links; dob uses YYYY-MM-DD date units.',
       inputSchema: profilePatchInputSchema,
     },
     runTool((args: z.infer<typeof profilePatchInputSchema>) => {

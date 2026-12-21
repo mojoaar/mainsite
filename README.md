@@ -29,7 +29,7 @@ cp .env.example .env
 # Edit .env and set SESSION_SECRET (openssl rand -hex 32) and admin bootstrap values.
 set -a; . ./.env; set +a
 npm run db:migrate
-npm run seed # optional; otherwise create the profile in /admin
+npm run seed # optional; otherwise save Site settings and Profile in /admin
 npm run dev
 ```
 
@@ -163,6 +163,8 @@ Errors use a consistent envelope:
 
 JSON request bodies are limited to 64 KiB; larger bodies return `413 payload_too_large`, while malformed JSON remains `422 validation_error`. Text inputs are bounded: site names, names, handles, platforms, companies, skill names, and roles 200 characters; slugs 100; taglines 300; meta descriptions, locations, footers, and verification values 500; project and experience descriptions 5000; intro, about, and bio 10000; URLs 2048. Socials, enabled sections, and verification entries are limited to 20 (verification keys 200). Avatar and favicon paths must be root-relative static paths up to 500 characters with no `%`, query/hash, backslashes, control characters, `//`, empty or trailing segments, or `.`/`..` segments. Avatars must be `.png`, `.jpg`, or `.jpeg`; favicons must be `.ico`, `.png`, or `.svg`. Legacy invalid stored paths render as absent.
 
+Profile translation fields are optional in both English and Danish. Blank strings normalize to `null` on save, clearing a translation makes Danish public reads fall back to English, and only `siteName`, `name`, and `handle` are required identity fields.
+
 Example:
 
 ```bash
@@ -221,7 +223,7 @@ docker compose up -d
 docker compose exec app npm run seed
 ```
 
-Migrations and bootstrap-admin creation run automatically when the container starts. A fresh, unseeded database boots to a generic branded-empty site, and the public pages (`/`, `/da`, `/me`, sitemap, and metadata) render without crashing. Sign in to `/admin` and use the Site settings and Profile editors to save the singleton profile; that first save creates the profile row. `npm run seed` is optional: it inserts Morten's content only when the profile table is empty, so it is safe to skip or rerun.
+Migrations and bootstrap-admin creation run automatically when the container starts. A fresh, unseeded database boots to a generic branded-empty site, and the public pages (`/`, `/da`, `/me`, sitemap, and metadata) render without crashing. Sign in to `/admin` and use the Site settings and Profile editors to save the singleton profile; that first save creates the profile row. Only Site name, Name, and Handle are required: optional profile and SEO copy can be left blank, saves as `null`, and is omitted publicly or filled from the English fallback. `npm run seed` is optional: it inserts Morten's content only when the profile table is empty, so it is safe to skip or rerun.
 
 `docker-compose.yml` runs service `app` with image `ghcr.io/mojoaar/mainsite:${IMAGE_TAG:-latest}` and passes every configuration variable explicitly in its `environment` block. Compose reads `.env` for `${VAR}` interpolation; `APP_URL` and `SESSION_SECRET` are required, `DATABASE_PATH` is fixed to `/data/site.db`, and optional variables fall back to their defaults. It mounts the named volume `site-data` at `/data`, restarts unless stopped, and joins the external proxy network `${PROXY_NETWORK:-npm_default}`. It publishes no host ports.
 

@@ -156,20 +156,24 @@ test('profile: edit EN/DA tagline and DA bio, reflected on public pages and /me'
   expect(body.bio).toBe(profileDaBio);
 });
 
-test('profile: empty EN tagline shows validation error and keeps public content', async ({
+test('profile: empty EN tagline saves, omits the terminal, and DA copy still renders', async ({
   browser,
 }) => {
   const page = await openAdminPage(browser);
   await page.goto('/admin/profile');
   await page.getByLabel('Tagline (EN)').fill('');
   await page.getByRole('button', { name: 'Save profile' }).click();
-  await expect(page.locator('.admin-error')).toContainText(
-    'This field is required.',
-  );
-  await expect(page.locator('.admin-field-error').first()).toBeVisible();
-  await expect(page.getByText('Profile saved.')).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Profile saved.');
+  await expect(page.locator('.admin-error')).toHaveCount(0);
   await page.goto('/');
-  await expect(page.locator('.or-terminal__text')).toHaveText(profileEnTagline);
+  await expect(page.locator('.or-terminal__text')).toHaveCount(0);
+  await page.goto('/da');
+  await expect(page.locator('.or-terminal__text')).toHaveText(profileDaTagline);
+
+  await page.goto('/admin/profile');
+  await page.getByLabel('Tagline (EN)').fill(profileEnTagline);
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expect(page.getByRole('status')).toContainText('Profile saved.');
 });
 
 test('site settings: toggling skills hides and restores the public section', async ({

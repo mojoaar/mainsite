@@ -239,7 +239,8 @@ export default function DocsPage() {
             <li>
               <strong>Locale:</strong> the language switch links between{' '}
               <code>/</code> and <code>/da</code>. Localized fields fall back to
-              English when a Danish value is missing or null.
+              English when a Danish value is missing, null, or blank. Empty
+              optional profile copy is omitted from the page.
             </li>
             <li>
               <strong>Links and assets:</strong> content links accept only HTTP
@@ -350,11 +351,15 @@ export default function DocsPage() {
           <p>
             PATCH and update operations use merge semantics. Omitted fields and
             locales stay unchanged, partial locale maps update only the keys
-            provided, and <code>null</code> clears a translation so the English
-            value becomes the fallback. Empty or whitespace-only required text
-            is rejected. Every accepted mutation is validated with zod, records
-            a revision snapshot with its actor, and makes the change visible on
-            the next read.
+            provided, and <code>null</code> or blank text clears a translation
+            so the English value becomes the fallback. Profile translation
+            fields are optional in both English and Danish, and blank strings
+            normalize to <code>null</code>. Only <code>siteName</code>,{' '}
+            <code>name</code>, and <code>handle</code> are required identity
+            fields; empty or whitespace-only values for those are rejected.
+            Every accepted mutation is validated with zod, records a revision
+            snapshot with its actor, and makes the change visible on the next
+            read.
           </p>
           <h3>Input limits</h3>
           <p>
@@ -383,8 +388,10 @@ export default function DocsPage() {
             </li>
             <li>
               A fresh unseeded database still renders generic empty public
-              pages. The Site settings and Profile editors create the singleton
-              profile on first save. Seeding is optional.
+              pages. On first run, sign in and save Site settings or Profile to
+              create the singleton row; only Site name, Name, and Handle are
+              required, while blank optional copy saves as <code>null</code> and
+              renders as omitted or English fallback. Seeding is optional.
             </li>
           </ul>
         </section>
@@ -411,7 +418,8 @@ export default function DocsPage() {
             <li>
               <strong>Site and Profile:</strong> edit site settings, profile
               fields, social links, enabled sections, avatar and favicon paths,
-              and localized copy.
+              and optional localized copy. Only site name, name, and handle are
+              required; blank translated fields save as <code>null</code>.
             </li>
             <li>
               <strong>Revisions:</strong> filter snapshots by entity type or ID
@@ -962,7 +970,10 @@ curl -s -H "Authorization: Bearer mst_..." \\
             non-root <code>node</code> user, exposes port 3000, persists SQLite
             in the <code>/data</code> volume, and defines a health check against{' '}
             <code>/api/v1/health</code>. Migrations and first-run admin
-            bootstrap run automatically at startup.
+            bootstrap run automatically at startup. On an unseeded first run,
+            sign in and save Site settings or Profile to create the singleton
+            row; site name, name, and handle are required and blank optional
+            copy saves as <code>null</code>.
           </p>
           <pre>
             <code>{`cp .env.example .env

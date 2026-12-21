@@ -121,16 +121,7 @@ export const profileTranslationLimits: Record<
   footer: MAX_SHORT_TEXT_LENGTH,
 };
 
-const profileTranslationEnPatch = z.strictObject(
-  Object.fromEntries(
-    profileTranslationFields.map((field) => [
-      field,
-      requiredText(profileTranslationLimits[field]).optional(),
-    ]),
-  ),
-);
-
-const profileTranslationDaPatch = z.strictObject(
+const profileTranslationPatch = z.strictObject(
   Object.fromEntries(
     profileTranslationFields.map((field) => [
       field,
@@ -167,8 +158,8 @@ export const profilePatchInputSchema = z.strictObject({
   socials: z.array(socialInputSchema).max(MAX_LIST_LENGTH).optional(),
   translations: z
     .strictObject({
-      en: profileTranslationEnPatch.optional(),
-      da: profileTranslationDaPatch.optional(),
+      en: profileTranslationPatch.optional(),
+      da: profileTranslationPatch.optional(),
     })
     .optional(),
 });

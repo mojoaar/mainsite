@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Throttle API token last-used writes to once per five minutes.
 - Validate environment configuration at Node.js startup before running migrations so invalid configuration fails fast.
 
+### Fixed
+
+- Allow fresh installs to save Site settings and Profile with blank optional copy. Blank profile translations for English and Danish now normalize to null while site name, name, and handle remain required.
+
 ## [1.0.2] - 2026-12-20
 
 ### Added

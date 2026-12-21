@@ -409,7 +409,7 @@ describe('API v1 profile', () => {
     });
   });
 
-  it('merges patches per locale, validates EN and unknown fields, and records the token actor', async () => {
+  it('merges patches per locale, normalizes blanks, rejects unknown fields, and records the token actor', async () => {
     await withTestDb(async () => {
       const tokens = await seedTokens();
       const originalDa = content.profileTranslations.da.tagline;
@@ -465,11 +465,10 @@ describe('API v1 profile', () => {
           body: { translations: { en: { tagline: '' } } },
         }),
       );
-      expect(emptyEn.status).toBe(422);
+      expect(emptyEn.status).toBe(200);
       const emptyBody = await emptyEn.json();
-      expect(Object.keys(emptyBody)).toEqual(['error']);
-      expect(emptyBody.error.code).toBe('validation_error');
-      expect(emptyBody.error.details).toBeTruthy();
+      expect(emptyBody.translations.en.tagline).toBeNull();
+      expect(emptyBody.translations.da.tagline).toBeNull();
 
       const unknown = await profilePatch(
         makeRequest('PATCH', '/api/v1/profile', {
