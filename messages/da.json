@@ -81,6 +81,12 @@
     "github": "GitHub",
     "version": "Version {version}"
   },
+  "notFound": {
+    "kicker": "404",
+    "title": "Siden blev ikke fundet",
+    "body": "Siden, du leder efter, findes ikke eller er flyttet.",
+    "home": "Gå til forsiden"
+  },
   "themes": {
     "original": {
       "windowLabel": "Terminal",
