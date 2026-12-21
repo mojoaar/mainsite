@@ -163,34 +163,46 @@ export function updateProfile(patch: ProfilePatch, actor: Actor): AdminProfile {
   const now = new Date().toISOString();
 
   db.transaction((tx) => {
+    // Preserve raw legacy avatar/design values that getAdminProfile()
+    // normalizes away, so an unrelated PATCH neither rewrites them in SQLite
+    // nor drops them from the recorded prior revision.
+    const prior = existing
+      ? {
+          ...current,
+          avatarPath: existing.avatarPath ?? null,
+          faviconPath: existing.faviconPath ?? null,
+          designDirection: existing.designDirection ?? 'original',
+        }
+      : current;
+
     // No prior state exists on first save, so there is nothing to snapshot.
     if (existing) {
-      recordRevision('profile', 1, current, actor);
+      recordRevision('profile', 1, prior, actor);
     }
 
     const next = {
-      siteName: validated.siteName ?? current.siteName,
-      name: validated.name ?? current.name,
-      handle: validated.handle ?? current.handle,
-      dob: validated.dob !== undefined ? validated.dob : current.dob,
+      siteName: validated.siteName ?? prior.siteName,
+      name: validated.name ?? prior.name,
+      handle: validated.handle ?? prior.handle,
+      dob: validated.dob !== undefined ? validated.dob : prior.dob,
       avatarPath:
         validated.avatarPath !== undefined
           ? validated.avatarPath
-          : current.avatarPath,
+          : prior.avatarPath,
       faviconPath:
         validated.faviconPath !== undefined
           ? validated.faviconPath
-          : current.faviconPath,
+          : prior.faviconPath,
       sourceRepoUrl:
         validated.sourceRepoUrl !== undefined
           ? validated.sourceRepoUrl
-          : current.sourceRepoUrl,
-      enabledSections: validated.enabledSections ?? current.enabledSections,
-      designDirection: validated.designDirection ?? current.designDirection,
+          : prior.sourceRepoUrl,
+      enabledSections: validated.enabledSections ?? prior.enabledSections,
+      designDirection: validated.designDirection ?? prior.designDirection,
       searchConsoleVerification:
         validated.searchConsoleVerification !== undefined
           ? validated.searchConsoleVerification
-          : current.searchConsoleVerification,
+          : prior.searchConsoleVerification,
     };
     if (existing) {
       tx.update(profile)

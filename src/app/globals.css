@@ -1699,7 +1699,7 @@ button {
     min-width: 0;
   }
 
-  .or-gh-day {
+  .or-gh-week .or-gh-day {
     width: 100%;
   }
 }

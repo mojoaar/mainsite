@@ -10,7 +10,8 @@ import {
   profileSnapshot,
   updateProfile,
 } from './profile';
-import { getRevision, listRevisions } from './revision-log';
+import { getRevision, listRevisions, recordRevision } from './revision-log';
+import { restoreRevision } from './revisions';
 import { profileSnapshotSchema } from './schemas';
 
 const actor = { type: 'token', id: 'tok_1' } as const;
@@ -270,6 +271,91 @@ describe('profile service', () => {
       );
       expect(revs[0].actorType).toBe('session');
       expect(revs[0].actorId).toBe('user-1');
+    });
+  });
+
+  it('preserves raw legacy avatar and design across translation-only edits and records them in the revision', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      getDb()
+        .prepare(
+          "UPDATE profile SET avatar_path = '/avatar.gif', design_direction = 'editorial' WHERE id = 1",
+        )
+        .run();
+
+      updateProfile({ translations: { en: { bio: 'EN bio v2' } } }, actor);
+
+      const row = getDb().select().from(profile).get();
+      expect(row?.avatarPath).toBe('/avatar.gif');
+      expect(row?.designDirection).toBe('editorial');
+
+      const rev = JSON.parse(
+        listRevisions({ entityType: 'profile', entityId: 1 })[0].snapshot,
+      );
+      expect(rev.avatarPath).toBe('/avatar.gif');
+      expect(rev.designDirection).toBe('editorial');
+      expect(rev.translations.en.bio).toBe('EN bio');
+
+      // An explicit clear still clears the raw legacy value.
+      updateProfile({ avatarPath: null }, actor);
+      expect(getDb().select().from(profile).get()?.avatarPath).toBeNull();
+    });
+  });
+
+  it('rejects restoring a snapshot with 21 verification entries before writing', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      const verification = Object.fromEntries(
+        Array.from({ length: 21 }, (_, index) => [`key-${index}`, 'value']),
+      );
+      recordRevision(
+        'profile',
+        1,
+        { ...getAdminProfile(), searchConsoleVerification: verification },
+        actor,
+      );
+      const rev = listRevisions({ entityType: 'profile', entityId: 1 })[0];
+      expectAppError(
+        () => restoreRevision(rev.id, actor),
+        'invalid_revision',
+        422,
+      );
+      expect(getAdminProfile().searchConsoleVerification).toBeNull();
+    });
+  });
+
+  it('allows a site-name save after restoring a valid verification map', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      const verification = Object.fromEntries(
+        Array.from({ length: 20 }, (_, index) => [`key-${index}`, 'value']),
+      );
+      recordRevision(
+        'profile',
+        1,
+        { ...getAdminProfile(), searchConsoleVerification: verification },
+        actor,
+      );
+      const rev = listRevisions({ entityType: 'profile', entityId: 1 })[0];
+      restoreRevision(rev.id, actor);
+      expect(getAdminProfile().searchConsoleVerification).toEqual(verification);
+      updateProfile({ siteName: 'New Site' }, actor);
+      expect(getAdminProfile().siteName).toBe('New Site');
+    });
+  });
+
+  it('replaces the verification map when searchConsoleVerification is provided', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      getDb()
+        .prepare(
+          'UPDATE profile SET search_console_verification = ? WHERE id = 1',
+        )
+        .run(JSON.stringify({ 'custom-1': 'x', 'custom-2': 'y' }));
+      updateProfile({ searchConsoleVerification: { google: 'g' } }, actor);
+      expect(getAdminProfile().searchConsoleVerification).toEqual({
+        google: 'g',
+      });
     });
   });
 });

@@ -163,6 +163,57 @@ describe('input schema bounds', () => {
     ).not.toThrow();
   });
 
+  it('shares the verification bound between PATCH and snapshot (20 entries, 500-char values)', () => {
+    const entries20 = Object.fromEntries(
+      Array.from({ length: 20 }, (_, index) => [
+        `key-${index}`,
+        'x'.repeat(500),
+      ]),
+    );
+    const entries21 = { ...entries20, 'key-20': 'x' };
+
+    expect(() =>
+      parseOrThrow(profilePatchSchema, {
+        searchConsoleVerification: entries20,
+      }),
+    ).not.toThrow();
+    expectValidationError(() =>
+      parseOrThrow(profilePatchSchema, {
+        searchConsoleVerification: entries21,
+      }),
+    );
+
+    expect(
+      profileSnapshotSchema.safeParse({
+        ...baseProfileSnapshot(),
+        searchConsoleVerification: entries20,
+      }).success,
+    ).toBe(true);
+    expect(
+      profileSnapshotSchema.safeParse({
+        ...baseProfileSnapshot(),
+        searchConsoleVerification: entries21,
+      }).success,
+    ).toBe(false);
+
+    expect(() =>
+      parseOrThrow(profilePatchSchema, {
+        searchConsoleVerification: { google: 'x'.repeat(500) },
+      }),
+    ).not.toThrow();
+    expectValidationError(() =>
+      parseOrThrow(profilePatchSchema, {
+        searchConsoleVerification: { google: 'x'.repeat(501) },
+      }),
+    );
+    expect(
+      profileSnapshotSchema.safeParse({
+        ...baseProfileSnapshot(),
+        searchConsoleVerification: { google: 'x'.repeat(501) },
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects 25 enabled sections', () => {
     const sections = Array.from(
       { length: 25 },

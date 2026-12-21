@@ -111,18 +111,39 @@ export async function readJson(request: Request): Promise<unknown> {
       throw new AppError('payload_too_large', 413, 'Request body is too large');
     }
   }
-  let buffer: ArrayBuffer;
-  try {
-    buffer = await request.arrayBuffer();
-  } catch {
+  const reader = request.body?.getReader();
+  if (!reader) {
     throw new AppError('validation_error', 422, 'Invalid JSON body');
   }
-  if (buffer.byteLength > MAX_JSON_BODY_BYTES) {
-    throw new AppError('payload_too_large', 413, 'Request body is too large');
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_JSON_BODY_BYTES) {
+        // Stop at the first excess chunk and cancel the stream instead of
+        // draining the rest, so an oversized body is rejected without
+        // buffering it all.
+        await reader.cancel().catch(() => {});
+        throw new AppError(
+          'payload_too_large',
+          413,
+          'Request body is too large',
+        );
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError('validation_error', 422, 'Invalid JSON body');
   }
   let text: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    text = new TextDecoder('utf-8', { fatal: true }).decode(
+      concatBytes(chunks, total),
+    );
   } catch {
     throw new AppError('validation_error', 422, 'Invalid JSON body');
   }
@@ -131,6 +152,16 @@ export async function readJson(request: Request): Promise<unknown> {
   } catch {
     throw new AppError('validation_error', 422, 'Invalid JSON body');
   }
+}
+
+function concatBytes(chunks: Uint8Array[], total: number): Uint8Array {
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
 }
 
 export function parseLocaleQuery(request: Request): Locale {

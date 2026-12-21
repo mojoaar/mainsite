@@ -230,6 +230,32 @@ describe('bootstrap admin', () => {
       expect(db.select().from(adminUsers).all()).toHaveLength(0);
     });
   });
+
+  it('accepts a 256-character username and rejects 257 before insertion', async () => {
+    await withAuthTest(async (db) => {
+      process.env.ADMIN_BOOTSTRAP_PASSWORD = 'secret-password';
+      process.env.ADMIN_BOOTSTRAP_USERNAME = 'a'.repeat(257);
+      await expect(ensureBootstrapAdmin()).rejects.toThrow(/at most 256/);
+      expect(db.select().from(adminUsers).all()).toHaveLength(0);
+
+      process.env.ADMIN_BOOTSTRAP_USERNAME = 'a'.repeat(256);
+      await ensureBootstrapAdmin();
+      expect(db.select().from(adminUsers).all()).toHaveLength(1);
+      expect(getAdminByUsername('a'.repeat(256))).not.toBeNull();
+    });
+  });
+
+  it('starts with empty bootstrap strings and skips creation when an admin exists', async () => {
+    process.env.ADMIN_BOOTSTRAP_USERNAME = '';
+    process.env.ADMIN_BOOTSTRAP_PASSWORD = '';
+    await withTestDb(async (db) => {
+      // getDb() opens before this callback, so getEnv() is exercised with the
+      // empty strings; they must not fail startup validation.
+      await seedAdmin();
+      await ensureBootstrapAdmin();
+      expect(db.select().from(adminUsers).all()).toHaveLength(1);
+    });
+  });
 });
 
 describe('TOTP', () => {

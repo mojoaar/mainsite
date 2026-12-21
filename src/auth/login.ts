@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getEnv } from '../lib/env';
 import { getAdminByUsername } from './bootstrap';
 import { hashPassword, verifyPassword } from './password';
+import { USERNAME_MAX_LENGTH } from './password-policy';
 import {
   PASSWORD_IP_LIMIT,
   PASSWORD_USER_LIMIT,
@@ -26,8 +27,6 @@ export type SecondFactorLoginResult =
   | { ok: true; token: string; expiresAt: string }
   | { ok: false; reason: 'invalid' | 'rate_limited' };
 
-const MAX_USERNAME_LENGTH = 256;
-
 let dummyHashPromise: Promise<string> | null = null;
 function getDummyHash(): Promise<string> {
   dummyHashPromise ??= hashPassword(randomBytes(16).toString('hex'));
@@ -44,7 +43,7 @@ export async function loginPassword(
   if (isRateLimited(ipKey, PASSWORD_IP_LIMIT)) {
     return { stage: 'rate_limited' };
   }
-  if (trimmedUsername.length > MAX_USERNAME_LENGTH) {
+  if (trimmedUsername.length > USERNAME_MAX_LENGTH) {
     recordRateLimitFailure(ipKey);
     return { stage: 'invalid' };
   }

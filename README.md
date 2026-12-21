@@ -8,7 +8,7 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Typewriter hero terminal with a visually hidden full copy for assistive technology, toggleable December effects (snow, fireworks on December 31; default on configurable with `SEASONAL_EFFECTS_DEFAULT`), and a floating back-to-top button.
 - Localized project list with GitHub star badges for linked public repositories.
 - Optional GitHub activity section (contributions, stats, top languages, recent repositories, and contribution day labels for assistive technology) when `GITHUB_TOKEN` is set.
-- GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, batched star cache reads, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
+- GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
 - Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile and skills reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
 - Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
@@ -41,26 +41,26 @@ Scripts such as `db:migrate` and `seed` read environment variables from the shel
 
 ## Environment variables
 
-| Variable                   | Required     | Description                                                                                                                                                                                                                          |
-| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `APP_URL`                  | No           | Public base URL used for canonical links, sitemap, cookies, and CSRF origin checks. Default `http://localhost:3000`; set explicitly in production, for example `https://johansen.foo`.                                               |
-| `DATABASE_PATH`            | No           | SQLite database file path. Default `./data/site.db`; container sets `/data/site.db`.                                                                                                                                                 |
-| `SESSION_SECRET`           | Yes          | Secret used to HMAC-sign session tokens. At least 32 characters; generate with `openssl rand -hex 32`.                                                                                                                               |
-| `ADMIN_BOOTSTRAP_USERNAME` | No           | Initial admin username, used only when no admin user exists yet.                                                                                                                                                                     |
-| `ADMIN_BOOTSTRAP_PASSWORD` | No           | Initial admin password (12 to 256 characters), used only when no admin user exists yet.                                                                                                                                              |
-| `ADMIN_MFA_REQUIRED`       | No           | Force TOTP MFA enrollment for admins without TOTP. Default `true`. Set `false` to allow password-only sign-in until TOTP is enrolled; enrolled TOTP is always required. MFA can still be enabled from `/admin/account`.              |
-| `SEASONAL_EFFECTS_DEFAULT` | No           | Default state of December snow and New Year fireworks for visitors without a saved toggle preference. Default `true`; set `false` to start disabled. Also settable via `${SEASONAL_EFFECTS_DEFAULT:-true}` in `docker-compose.yml`.  |
-| `TRUSTED_PROXY_HOPS`       | No           | Number of reverse proxy hops trusted for `X-Forwarded-For` client IPs. Default `1` behind one proxy.                                                                                                                                 |
-| `UMAMI_SCRIPT_URL`         | No           | Umami tracking script URL, for example `https://cloud.umami.is/script.js` or your self-hosted instance script. Its origin is added to the CSP at runtime.                                                                            |
-| `UMAMI_WEBSITE_ID`         | No           | Umami website ID. The tracking script is enabled only when both script URL and website ID are set.                                                                                                                                   |
-| `UMAMI_API_URL`            | No           | Umami API base for the admin stats panel: instance origin (for example `https://analytics.example.com`), or an explicit `.../api` or `.../v1` base. For Umami Cloud use `https://api.umami.is/v1` (the bare cloud base needs `/v1`). |
-| `UMAMI_API_KEY`            | No           | Umami API key for the admin stats panel. The API panel is enabled only when `UMAMI_API_URL`, `UMAMI_API_KEY`, and `UMAMI_WEBSITE_ID` are set.                                                                                        |
-| `GITHUB_TOKEN`             | No           | Read-only GitHub token for the public activity widget (profile handle from site settings). Leave unset to hide the widget. A fine-grained token with public profile read access is enough.                                           |
-| `RESOURCE_CGROUP_PATH`     | No           | Override for the cgroup path read by the resource sampler. Default `/sys/fs/cgroup`.                                                                                                                                                 |
-| `RESOURCE_DATA_PATH`       | No           | Override for the data directory whose size and free space are reported. Default `/data`.                                                                                                                                             |
-| `RESOURCE_NET_PATH`        | No           | Override for the network statistics file. Default `/proc/net/dev`.                                                                                                                                                                   |
-| `TZ`                       | No           | Optional timezone for admin stats display. Defaults to UTC.                                                                                                                                                                          |
-| `NEW_ADMIN_PASSWORD`       | Command only | New password (12 to 256 characters) for `npm run admin:reset` / `docker compose exec -e NEW_ADMIN_PASSWORD=... app npm run admin:reset`. Do not store in `.env`.                                                                     |
+| Variable                   | Required     | Description                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_URL`                  | No           | Public base URL used for canonical links, sitemap, cookies, and CSRF origin checks. Default `http://localhost:3000`; set explicitly in production, for example `https://johansen.foo`.                                                                                                                                                                         |
+| `DATABASE_PATH`            | No           | SQLite database file path. Default `./data/site.db`; container sets `/data/site.db`.                                                                                                                                                                                                                                                                           |
+| `SESSION_SECRET`           | Yes          | Secret used to HMAC-sign session tokens and recovery codes. At least 32 characters; generate with `openssl rand -hex 32`. Rotating it invalidates existing sessions and newly issued HMAC recovery codes, so regenerate recovery codes after a rotation. Legacy SHA-256-hashed recovery codes do not use the secret and stay valid until consumed or replaced. |
+| `ADMIN_BOOTSTRAP_USERNAME` | No           | Initial admin username (at most 256 characters), used only when no admin user exists yet. Startup fails with a configuration error if the username is too long.                                                                                                                                                                                                |
+| `ADMIN_BOOTSTRAP_PASSWORD` | No           | Initial admin password (12 to 256 characters), used only when no admin user exists yet.                                                                                                                                                                                                                                                                        |
+| `ADMIN_MFA_REQUIRED`       | No           | Force TOTP MFA enrollment for admins without TOTP. Default `true`. Set `false` to allow password-only sign-in until TOTP is enrolled; enrolled TOTP is always required. MFA can still be enabled from `/admin/account`.                                                                                                                                        |
+| `SEASONAL_EFFECTS_DEFAULT` | No           | Default state of December snow and New Year fireworks for visitors without a saved toggle preference. Default `true`; set `false` to start disabled. Also settable via `${SEASONAL_EFFECTS_DEFAULT:-true}` in `docker-compose.yml`.                                                                                                                            |
+| `TRUSTED_PROXY_HOPS`       | No           | Number of reverse proxy hops trusted for `X-Forwarded-For` client IPs. Default `1` behind one proxy.                                                                                                                                                                                                                                                           |
+| `UMAMI_SCRIPT_URL`         | No           | Umami tracking script URL, for example `https://cloud.umami.is/script.js` or your self-hosted instance script. Its origin is added to the CSP at runtime.                                                                                                                                                                                                      |
+| `UMAMI_WEBSITE_ID`         | No           | Umami website ID. The tracking script is enabled only when both script URL and website ID are set.                                                                                                                                                                                                                                                             |
+| `UMAMI_API_URL`            | No           | Umami API base for the admin stats panel: instance origin (for example `https://analytics.example.com`), or an explicit `.../api` or `.../v1` base. For Umami Cloud use `https://api.umami.is/v1` (the bare cloud base needs `/v1`).                                                                                                                           |
+| `UMAMI_API_KEY`            | No           | Umami API key for the admin stats panel. The API panel is enabled only when `UMAMI_API_URL`, `UMAMI_API_KEY`, and `UMAMI_WEBSITE_ID` are set.                                                                                                                                                                                                                  |
+| `GITHUB_TOKEN`             | No           | Read-only GitHub token for the public activity widget (profile handle from site settings). Leave unset to hide the widget. A fine-grained token with public profile read access is enough.                                                                                                                                                                     |
+| `RESOURCE_CGROUP_PATH`     | No           | Override for the cgroup path read by the resource sampler. Default `/sys/fs/cgroup`.                                                                                                                                                                                                                                                                           |
+| `RESOURCE_DATA_PATH`       | No           | Override for the data directory whose size and free space are reported. Default `/data`.                                                                                                                                                                                                                                                                       |
+| `RESOURCE_NET_PATH`        | No           | Override for the network statistics file. Default `/proc/net/dev`.                                                                                                                                                                                                                                                                                             |
+| `TZ`                       | No           | Optional timezone for admin stats display. Defaults to UTC.                                                                                                                                                                                                                                                                                                    |
+| `NEW_ADMIN_PASSWORD`       | Command only | New password (12 to 256 characters) for `npm run admin:reset` / `docker compose exec -e NEW_ADMIN_PASSWORD=... app npm run admin:reset`. Do not store in `.env`.                                                                                                                                                                                               |
 
 Startup validates environment configuration on the Node.js runtime before running migrations and fails fast when required values such as `SESSION_SECRET` are missing or invalid.
 
@@ -69,7 +69,7 @@ See `.env.example` for a ready-to-copy template.
 ## Admin, MFA, and lockout reset
 
 1. Set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` (12 to 256 characters) before first start. When no admin exists, startup creates one with an argon2id password hash. Later value changes are ignored, and startup fails with a configuration error if the supplied bootstrap password violates the policy.
-2. Sign in at `/admin/login`. By default, first login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the eight 12-character recovery codes (`XXXX-XXXX-XXXX`) shown once. Set `ADMIN_MFA_REQUIRED=false` to skip forced enrollment until TOTP is enabled from `/admin/account`; an admin who has already enrolled TOTP is always challenged for TOTP or a recovery code.
+2. Sign in at `/admin/login`. By default, first login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the eight 12-character recovery codes (`XXXX-XXXX-XXXX`) shown once. Set `ADMIN_MFA_REQUIRED=false` to skip forced enrollment until TOTP is enabled from `/admin/account`; an admin who has already enrolled TOTP is always challenged for TOTP or a recovery code. Rotating `SESSION_SECRET` invalidates sessions and newly issued HMAC recovery codes, so regenerate recovery codes after a rotation; legacy SHA-256-hashed codes stay valid until consumed or replaced.
 3. Create REST/MCP API tokens at `/admin/tokens`. Tokens are shown in plaintext once; only a hash and prefix are stored. Bearer values must start with `mst_`, and last-used timestamps update at most once every five minutes. Choose `read` or `write` scope and revoke tokens you no longer need.
 4. Change the password, sign out other sessions, and use recovery codes at `/admin/account`.
 5. See `/docs` in the running app (the admin Docs link opens it in a new tab) for complete documentation of routes, content rules, API, MCP, stats, deployment, and backups.
@@ -85,6 +85,16 @@ docker compose exec -e NEW_ADMIN_PASSWORD='choose-a-strong-password' app npm run
 ```
 
 The command validates that the new password is 12 to 256 characters, prints a confirmation on success, and exits non-zero if the password is invalid or if no admin or more than one admin exists.
+
+If an admin username longer than 256 characters was created before this bound was enforced, sign-in rejects it. Correct it directly in SQLite:
+
+```bash
+# Local
+sqlite3 data/site.db "UPDATE admin_users SET username='admin' WHERE length(username) > 256"
+
+# Docker Compose
+docker compose exec app node -e "const D=require('better-sqlite3');const db=new D(process.env.DATABASE_PATH);db.prepare(\"UPDATE admin_users SET username='admin' WHERE length(username)>256\").run();db.close()"
+```
 
 ## Database and migrations
 
@@ -163,7 +173,7 @@ Errors use a consistent envelope:
 
 `details` is omitted when absent. Common status codes: `401 unauthorized`, `403 forbidden`, `404 not_found`, `409 conflict`, `413 payload_too_large`, `422 validation_error`, `500 internal_error`, `502 umami_unavailable`, `503 umami_not_configured`.
 
-JSON request bodies are limited to 64 KiB; larger bodies return `413 payload_too_large`, while malformed JSON remains `422 validation_error`. Text inputs are bounded: site names, names, handles, platforms, companies, skill names, and roles 200 characters; slugs 100; taglines 300; meta descriptions, locations, footers, and verification values 500; project and experience descriptions 5000; intro, about, and bio 10000; URLs 2048. Socials, enabled sections, and verification entries are limited to 20 (verification keys 200). Avatar and favicon paths must be root-relative static paths up to 500 characters with no `%`, query/hash, backslashes, control characters, `//`, empty or trailing segments, or `.`/`..` segments. Avatars must be `.png`, `.jpg`, or `.jpeg`; favicons must be `.ico`, `.png`, or `.svg`. Legacy invalid stored paths render as absent.
+REST request bodies are limited to 64 KiB; larger bodies return `413 payload_too_large`, while malformed JSON remains `422 validation_error`. Text inputs are bounded: site names, names, handles, platforms, companies, skill names, and roles 200 characters; slugs 100; taglines 300; meta descriptions, locations, footers, and verification values 500; project and experience descriptions 5000; intro, about, and bio 10000; URLs 2048. Socials, enabled sections, and verification entries are limited to 20 (verification keys 200). Avatar and favicon paths must be root-relative static paths up to 500 characters with no `%`, query/hash, backslashes, control characters, `//`, empty or trailing segments, or `.`/`..` segments. Avatars must be `.png`, `.jpg`, or `.jpeg`; favicons must be `.ico`, `.png`, or `.svg`. Legacy invalid stored paths render as absent.
 
 Profile translation fields are optional in both English and Danish. Blank strings normalize to `null` on save, clearing a translation makes Danish public reads fall back to English, and only `siteName`, `name`, and `handle` are required identity fields.
 
@@ -178,6 +188,15 @@ curl -s -X PATCH https://johansen.foo/api/v1/projects/1 \
   -H "Authorization: Bearer mst_..." \
   -H "Content-Type: application/json" \
   -d '{"translations":{"en":{"description":"Updated description"}}}'
+```
+
+Patching `searchConsoleVerification` replaces the whole verification map, which is how to remove out-of-policy custom entries (for example from an older snapshot) that the Site settings form does not expose:
+
+```bash
+curl -s -X PATCH https://johansen.foo/api/v1/profile \
+  -H "Authorization: Bearer mst_..." \
+  -H "Content-Type: application/json" \
+  -d '{"searchConsoleVerification":{"google":"..."}}'
 ```
 
 There is also a public unauthenticated profile summary at `GET /me` (supports `?lang=en|da`).

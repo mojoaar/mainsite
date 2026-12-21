@@ -378,7 +378,7 @@ export default function DocsPage() {
             descriptions, locations, footers, and verification values at 500,
             project and experience descriptions at 5000, intro, about, and bio
             at 10000, and URLs at 2048. Socials, enabled sections, and
-            verification entries are limited to 20 (verification keys 200). JSON
+            verification entries are limited to 20 (verification keys 200). REST
             request bodies are limited to 64 KiB; larger bodies return 413{' '}
             <code>payload_too_large</code> and malformed JSON returns 422{' '}
             <code>validation_error</code>.
@@ -479,6 +479,18 @@ export default function DocsPage() {
               Argon2id, existing shorter passwords keep working until changed,
               and admin login errors are generic. Repeated failures are rate
               limited by client IP and by username.
+            </li>
+            <li>
+              <strong>Usernames:</strong> admin usernames are capped at 256
+              characters, and first-run bootstrap rejects longer usernames
+              before creating an account. To correct an existing overlong
+              username, run an SQL update against the database (see Backups and
+              recovery), for example{' '}
+              <code>
+                UPDATE admin_users SET username = &apos;admin&apos; WHERE
+                length(username) &gt; 256
+              </code>
+              .
             </li>
             <li>
               <strong>MFA:</strong> TOTP enrollment is required by default. On
@@ -709,6 +721,18 @@ export default function DocsPage() {
 curl -s -H "Authorization: Bearer mst_..." \\
   "$APP_URL/api/v1/projects?locale=da"`}</code>
           </pre>
+          <p>
+            Patching <code>searchConsoleVerification</code> replaces the entire
+            verification map, which is how to remove out-of-policy custom
+            entries (for example from an older snapshot) that the Site settings
+            form does not expose:
+          </p>
+          <pre>
+            <code>{`curl -s -X PATCH "$APP_URL/api/v1/profile" \\
+  -H "Authorization: Bearer mst_..." \\
+  -H "Content-Type: application/json" \\
+  -d '{"searchConsoleVerification":{"google":"..."}}'`}</code>
+          </pre>
         </section>
 
         <section id="mcp">
@@ -852,8 +876,8 @@ curl -s -H "Authorization: Bearer mst_..." \\
             inside their card badges through a Suspense boundary, and cards with
             both a website and repository URL link to both with a GitHub icon.
             Star counts come from the GitHub REST API and use the same six-hour
-            SQLite cache. Requested star cache rows are read in one batched
-            query and each stale or missing repository refreshes at most once
+            SQLite cache. Each card reads the cached count for its repository,
+            and each stale or missing repository refreshes at most once
             concurrently. Fetching uses the token when configured and works
             unauthenticated at a lower rate limit; failures keep stale counts or
             simply hide the badge. Private projects never show stars or
@@ -906,8 +930,13 @@ curl -s -H "Authorization: Bearer mst_..." \\
                   </td>
                   <td>Yes</td>
                   <td>
-                    At least 32 characters; HMAC-signs session tokens. Generate
-                    with <code>openssl rand -hex 32</code>.
+                    At least 32 characters; HMAC-signs session tokens and
+                    recovery codes. Generate with{' '}
+                    <code>openssl rand -hex 32</code>. Rotating it invalidates
+                    existing sessions and newly issued HMAC recovery codes, so
+                    regenerate recovery codes after a rotation. Legacy
+                    SHA-256-hashed recovery codes do not use the secret and stay
+                    valid until consumed or replaced.
                   </td>
                 </tr>
                 <tr>

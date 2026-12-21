@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Require 12 to 256 characters for new, changed, bootstrapped, and reset admin passwords.
 - Bound rate-limit storage, hash rate-limit keys, issue 12-character recovery codes hashed with HMAC-SHA256, and accept legacy recovery-code hashes once.
 - Reject bearer tokens without the `mst_` prefix before hashing or querying the database.
-- Share bounded validation schemas across REST, MCP, and services, limit JSON request bodies to 64 KiB with 413 responses, reject unsafe asset paths, and only render supported avatar and favicon formats.
+- Share bounded validation schemas across REST, MCP, and services, limit REST JSON request bodies to 64 KiB with 413 responses, reject unsafe asset paths, and only render supported avatar and favicon formats.
+- Reject bootstrapped admin usernames longer than 256 characters before creating the account, matching the login bound.
 
 ### Changed
 
@@ -30,13 +31,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Throttle session expiry and last-seen writes to once per 60 seconds, leave pending sessions untouched, and make cookie renewal and admin layout session peeks read-only.
 - Throttle API token last-used writes to once per five minutes.
 - Validate environment configuration at Node.js startup before running migrations so invalid configuration fails fast.
-- Stream GitHub activity and project star badges with Suspense, serve stale cache immediately while refreshing once per key in the background with a four-second timeout, read star cache rows in one query, and aggregate sitemap revision timestamps in SQL.
+- Stream GitHub activity and project star badges with Suspense, serve stale cache immediately while refreshing once per key in the background with a four-second timeout, and aggregate sitemap revision timestamps in SQL.
 
 ### Fixed
 
 - Open the admin Docs link in a new tab.
 - Allow fresh installs to save Site settings and Profile with blank optional copy. Blank profile translations for English and Danish now normalize to null while site name, name, and handle remain required.
 - Scale resource trend charts from each series minimum to maximum with matching axis labels, correct network ingress and egress arrows, expose localized GitHub contribution day labels, hide animated typewriter text duplicates from assistive technology, add roving keyboard support to admin locale tabs, link field hints and errors to admin inputs, and preserve an all-unchecked sections selection after validation errors.
+- Treat empty bootstrap username and password values as absent so Compose starts when an admin already exists, and stop reading oversized REST bodies at the first excess chunk instead of buffering the whole body first.
+- Preserve raw legacy avatar and design values across unrelated profile updates and in revision snapshots, and share the verification-entry validator between PATCH and restore so snapshots with more than 20 entries are rejected before writing.
+- Scope the 64 KiB body-limit and star-cache documentation to REST and per-card cache reads, and document recovery-code regeneration after `SESSION_SECRET` rotation and correcting overlong usernames.
 
 ## [1.0.2] - 2026-12-20
 

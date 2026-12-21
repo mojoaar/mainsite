@@ -9,6 +9,8 @@ const base = {
 afterEach(() => {
   for (const key of Object.keys(process.env))
     if (key.startsWith('TEST_')) delete process.env[key];
+  delete process.env.ADMIN_BOOTSTRAP_USERNAME;
+  delete process.env.ADMIN_BOOTSTRAP_PASSWORD;
 });
 
 describe('getEnv', () => {
@@ -52,5 +54,15 @@ describe('getEnv', () => {
     expect(getEnv().SEASONAL_EFFECTS_DEFAULT).toBe(true);
     delete process.env.SEASONAL_EFFECTS_DEFAULT;
     expect(getEnv().SEASONAL_EFFECTS_DEFAULT).toBe(true);
+  });
+  it('treats empty bootstrap username and password strings as absent', () => {
+    Object.assign(process.env, {
+      ...base,
+      ADMIN_BOOTSTRAP_USERNAME: '',
+      ADMIN_BOOTSTRAP_PASSWORD: '',
+    });
+    const env = getEnv();
+    expect(env.ADMIN_BOOTSTRAP_USERNAME).toBeUndefined();
+    expect(env.ADMIN_BOOTSTRAP_PASSWORD).toBeUndefined();
   });
 });

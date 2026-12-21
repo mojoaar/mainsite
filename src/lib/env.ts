@@ -4,8 +4,18 @@ const envSchema = z.object({
   APP_URL: z.url().default('http://localhost:3000'),
   DATABASE_PATH: z.string().min(1).default('./data/site.db'),
   SESSION_SECRET: z.string().min(32),
-  ADMIN_BOOTSTRAP_USERNAME: z.string().min(1).optional(),
-  ADMIN_BOOTSTRAP_PASSWORD: z.string().min(1).optional(),
+  // Compose passes empty strings for these optional variables; treat an empty
+  // value as absent so startup does not fail once an admin already exists.
+  // The username is trimmed later by the bootstrap path; the password keeps
+  // intentional spaces and is validated as a whole.
+  ADMIN_BOOTSTRAP_USERNAME: z
+    .string()
+    .optional()
+    .transform((value) => (value === '' ? undefined : value)),
+  ADMIN_BOOTSTRAP_PASSWORD: z
+    .string()
+    .optional()
+    .transform((value) => (value === '' ? undefined : value)),
   ADMIN_MFA_REQUIRED: z
     .string()
     .optional()

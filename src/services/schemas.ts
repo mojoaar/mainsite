@@ -26,6 +26,7 @@ import {
   skillPatchInputSchema,
   slugSchema,
   tokenInputSchema,
+  verificationEntriesSchema,
   visibilitySchema,
 } from './input-schemas';
 
@@ -88,12 +89,7 @@ export const profileSnapshotSchema = z.strictObject({
     .array(z.string().max(MAX_NAME_LENGTH))
     .max(MAX_LIST_LENGTH),
   designDirection: designDirectionSchema,
-  searchConsoleVerification: z
-    .record(
-      z.string().max(MAX_NAME_LENGTH),
-      z.string().max(MAX_SHORT_TEXT_LENGTH),
-    )
-    .nullable(),
+  searchConsoleVerification: verificationEntriesSchema.nullable(),
   socials: z
     .array(
       z.strictObject({

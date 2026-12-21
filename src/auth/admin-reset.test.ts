@@ -171,4 +171,45 @@ describe('admin reset script', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('admin');
   });
+
+  it('resets an admin with a 256-character username without altering it', async () => {
+    const dbPath = makeDbPath();
+    const longUsername = 'a'.repeat(256);
+    const now = new Date().toISOString();
+    const sqlite = new Database(dbPath);
+    try {
+      sqlite.pragma('foreign_keys = ON');
+      sqlite
+        .prepare(
+          `INSERT INTO admin_users (
+            username, password_hash, totp_secret, totp_enabled, last_totp_step,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          longUsername,
+          await hashPassword('oldpass'),
+          null,
+          0,
+          null,
+          now,
+          now,
+        );
+    } finally {
+      sqlite.close();
+    }
+
+    const result = runReset(dbPath, { NEW_ADMIN_PASSWORD: 'new-password' });
+    expect(result.status, String(result.stderr)).toBe(0);
+
+    const check = new Database(dbPath);
+    try {
+      const admin = check.prepare('SELECT username FROM admin_users').get() as {
+        username: string;
+      };
+      expect(admin.username).toBe(longUsername);
+    } finally {
+      check.close();
+    }
+  });
 });

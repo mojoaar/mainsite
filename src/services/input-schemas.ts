@@ -131,6 +131,12 @@ const socialInputSchema = z.strictObject({
   url: httpUrlSchema,
 });
 
+export const verificationEntriesSchema = z
+  .record(requiredText(MAX_NAME_LENGTH), requiredText(MAX_SHORT_TEXT_LENGTH))
+  .refine((value) => Object.keys(value).length <= MAX_LIST_LENGTH, {
+    message: `At most ${MAX_LIST_LENGTH} verification entries are allowed`,
+  });
+
 export const profilePatchInputSchema = z.strictObject({
   siteName: requiredText(MAX_NAME_LENGTH).optional(),
   name: requiredText(MAX_NAME_LENGTH).optional(),
@@ -144,13 +150,7 @@ export const profilePatchInputSchema = z.strictObject({
     .max(MAX_LIST_LENGTH)
     .optional(),
   designDirection: designDirectionSchema.optional(),
-  searchConsoleVerification: z
-    .record(requiredText(MAX_NAME_LENGTH), requiredText(MAX_SHORT_TEXT_LENGTH))
-    .refine((value) => Object.keys(value).length <= MAX_LIST_LENGTH, {
-      message: `At most ${MAX_LIST_LENGTH} verification entries are allowed`,
-    })
-    .nullable()
-    .optional(),
+  searchConsoleVerification: verificationEntriesSchema.nullable().optional(),
   socials: z.array(socialInputSchema).max(MAX_LIST_LENGTH).optional(),
   translations: z
     .strictObject({

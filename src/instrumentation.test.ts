@@ -5,6 +5,8 @@ const originalEnv = {
   NEXT_RUNTIME: process.env.NEXT_RUNTIME,
   NODE_ENV: process.env.NODE_ENV,
   SESSION_SECRET: process.env.SESSION_SECRET,
+  ADMIN_BOOTSTRAP_USERNAME: process.env.ADMIN_BOOTSTRAP_USERNAME,
+  ADMIN_BOOTSTRAP_PASSWORD: process.env.ADMIN_BOOTSTRAP_PASSWORD,
 };
 
 function restoreEnv(): void {
@@ -43,6 +45,14 @@ describe('instrumentation register', () => {
   it('does nothing outside the nodejs runtime', async () => {
     delete process.env.NEXT_RUNTIME;
     delete process.env.SESSION_SECRET;
+    await expect(register()).resolves.toBeUndefined();
+  });
+
+  it('accepts empty bootstrap strings during startup validation', async () => {
+    process.env.NEXT_RUNTIME = 'nodejs';
+    process.env.SESSION_SECRET = 'x'.repeat(32);
+    process.env.ADMIN_BOOTSTRAP_USERNAME = '';
+    process.env.ADMIN_BOOTSTRAP_PASSWORD = '';
     await expect(register()).resolves.toBeUndefined();
   });
 });

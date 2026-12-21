@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { adminUsers } from '../db/schema';
 import { hashPassword } from './password';
-import { passwordPolicyError } from './password-policy';
+import { passwordPolicyError, USERNAME_MAX_LENGTH } from './password-policy';
 
 export type AdminUser = typeof adminUsers.$inferSelect;
 
@@ -28,6 +28,11 @@ export async function ensureBootstrapAdmin(): Promise<void> {
   const username = process.env.ADMIN_BOOTSTRAP_USERNAME?.trim();
   const password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
   if (!username || !password) return;
+  if (username.length > USERNAME_MAX_LENGTH) {
+    throw new Error(
+      `Invalid ADMIN_BOOTSTRAP_USERNAME configuration: username must be at most ${USERNAME_MAX_LENGTH} characters`,
+    );
+  }
   const policyError = passwordPolicyError(password);
   if (policyError) {
     throw new Error(
