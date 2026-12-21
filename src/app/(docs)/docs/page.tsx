@@ -496,9 +496,12 @@ export default function DocsPage() {
               be 12 to 256 characters; spaces count. Passwords are hashed with
               Argon2id, existing shorter passwords keep working until changed,
               and admin login errors are generic. Repeated failures are rate
-              limited by client IP and by username, with keys hashed using
-              HMAC-SHA256 keyed by <code>SESSION_SECRET</code> so the key itself
-              never stores a plaintext value.
+              limited in process memory by client IP, username, and pending
+              session. Username and pending-session keys are hashed with
+              HMAC-SHA256 keyed by <code>SESSION_SECRET</code> through{' '}
+              <code>rateKey</code>, so those keys never store a plaintext value;
+              IP-address and numeric admin-id keys stay plaintext in memory. All
+              rate-limit counters reset on restart.
             </li>
             <li>
               <strong>Usernames:</strong> admin usernames are capped at 256
@@ -985,13 +988,12 @@ curl -s -H "Authorization: Bearer mst_..." \\
                   <td>Yes</td>
                   <td>
                     At least 32 characters; HMAC-signs session tokens, recovery
-                    codes, and rate-limit keys. Generate with{' '}
+                    codes, and username/session rate-limit keys. Generate with{' '}
                     <code>openssl rand -hex 32</code>. Rotating it invalidates
-                    existing sessions, newly issued HMAC recovery codes, and
-                    in-memory rate-limit keys, so regenerate recovery codes
-                    after a rotation. Legacy SHA-256-hashed recovery codes do
-                    not use the secret and stay valid until consumed or
-                    replaced.
+                    existing sessions and newly issued HMAC recovery codes, so
+                    regenerate recovery codes after a rotation. Legacy
+                    SHA-256-hashed recovery codes do not use the secret and stay
+                    valid until consumed or replaced.
                   </td>
                 </tr>
                 <tr>

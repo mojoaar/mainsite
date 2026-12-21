@@ -52,20 +52,19 @@ async function waitForHealth(url: string, timeoutMs = 60_000): Promise<void> {
   throw new Error(`health check timed out for ${url}`);
 }
 
-function contentProjects(): Array<{
+interface SeedProject {
   url: string | null;
   repoUrl: string | null;
-}> {
-  const content = JSON.parse(
+  visibility: 'public' | 'private';
+}
+
+function seedContent(): {
+  profile: { handle: string };
+  projects: SeedProject[];
+} {
+  return JSON.parse(
     readFileSync(path.join(repoRoot, 'src', 'seed', 'content.json'), 'utf8'),
-  ) as {
-    projects: Array<{
-      url: string | null;
-      repoUrl: string | null;
-      visibility: 'public' | 'private';
-    }>;
-  };
-  return content.projects.filter((project) => project.visibility === 'public');
+  ) as { profile: { handle: string }; projects: SeedProject[] };
 }
 
 function seedGithubCache(file: string): void {
@@ -77,11 +76,26 @@ function seedGithubCache(file: string): void {
       'INSERT INTO github_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?)',
     );
 
+    const { profile, projects } = seedContent();
+    const handle = profile.handle.toLowerCase();
+    const publicRepos = [
+      ...new Set(
+        projects
+          .filter((project) => project.visibility === 'public')
+          .map(
+            (project) =>
+              githubRepoFromUrl(project.url) ??
+              githubRepoFromUrl(project.repoUrl),
+          )
+          .filter((repo): repo is string => repo !== null),
+      ),
+    ];
+
     const activity = {
-      login: 'mojoaar',
-      url: 'https://github.com/mojoaar',
+      login: handle,
+      url: `https://github.com/${handle}`,
       followers: 42,
-      publicRepos: 9,
+      publicRepos: publicRepos.length,
       totalContributions: 128,
       commits: 80,
       pullRequests: 12,
@@ -105,32 +119,21 @@ function seedGithubCache(file: string): void {
         { name: 'TypeScript', color: '#3178c6', percent: 60 },
         { name: 'Go', color: '#00add8', percent: 40 },
       ],
-      repos: [
-        {
-          name: 'echo',
-          url: 'https://github.com/mojoaar/echo',
-          description: 'WAN IP lookup',
-          stars: 3,
-          language: 'TypeScript',
-          languageColor: '#3178c6',
-          updatedAt: '2026-12-01T00:00:00.000Z',
-        },
-      ],
+      repos: publicRepos.slice(0, 1).map((fullName) => ({
+        name: fullName.split('/')[1],
+        url: `https://github.com/${fullName}`,
+        description: null,
+        stars: 3,
+        language: 'TypeScript',
+        languageColor: '#3178c6',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })),
     };
-    insert.run('activity:mojoaar', JSON.stringify(activity), now);
+    insert.run(`activity:${handle}`, JSON.stringify(activity), now);
 
-    let starIndex = 0;
-    for (const project of contentProjects()) {
-      const repo =
-        githubRepoFromUrl(project.url) ?? githubRepoFromUrl(project.repoUrl);
-      if (!repo) continue;
-      insert.run(
-        `stars:${repo}`,
-        JSON.stringify({ stars: 10 + starIndex }),
-        now,
-      );
-      starIndex += 1;
-    }
+    publicRepos.forEach((repo, index) => {
+      insert.run(`stars:${repo}`, JSON.stringify({ stars: 10 + index }), now);
+    });
   } finally {
     sqlite.close();
   }
@@ -157,6 +160,13 @@ async function expectAccessible(page: Page, selector: string): Promise<void> {
   ).toEqual([]);
 }
 
+async function expectNoUmami(page: Page): Promise<void> {
+  await expect(page.locator(`script[src="${UMAMI_URL}"]`)).toHaveCount(0);
+  await expect(
+    page.locator(`link[rel="preload"][href="${UMAMI_URL}"]`),
+  ).toHaveCount(0);
+}
+
 test.beforeAll(async () => {
   tempDir = mkdtempSync(path.join(tmpdir(), 'mainsite-smoke-'));
   dbPath = path.join(tempDir, 'site.db');
@@ -173,6 +183,10 @@ test.beforeAll(async () => {
     GITHUB_TOKEN: 'smoke-token',
     UMAMI_SCRIPT_URL: UMAMI_URL,
     UMAMI_WEBSITE_ID: '00000000-0000-0000-0000-000000000001',
+    ADMIN_BOOTSTRAP_USERNAME: '',
+    ADMIN_BOOTSTRAP_PASSWORD: '',
+    UMAMI_API_URL: '',
+    UMAMI_API_KEY: '',
   };
 
   for (const script of ['scripts/migrate.mjs', 'scripts/seed.mjs']) {
@@ -189,6 +203,8 @@ test.beforeAll(async () => {
     [
       path.join(repoRoot, 'node_modules', 'next', 'dist', 'bin', 'next'),
       'start',
+      '-H',
+      'localhost',
       '-p',
       String(port),
     ],
@@ -231,6 +247,7 @@ test('segment error boundary recovers', async ({ page }) => {
     await expect(page.getByTestId('status-retry')).toBeVisible();
     await expect(page.getByTestId('status-retry')).toHaveText('Try again');
     await expect(page.locator('body')).not.toContainText('no such table');
+    await expectNoUmami(page);
   } finally {
     renameTable('projects_smoke_backup', 'projects');
   }
@@ -248,9 +265,15 @@ test('segment error boundary recovers', async ({ page }) => {
       'Noget gik galt',
     );
     await expect(page.getByTestId('status-retry')).toHaveText('Prøv igen');
+    await expectNoUmami(page);
   } finally {
     renameTable('projects_smoke_backup', 'projects');
   }
+
+  await page.getByTestId('status-retry').click();
+  await expect(page.locator('#projects')).toBeVisible();
+  await expect(page.locator('#projects h2')).toHaveText('Projekter');
+  await expect(page.getByTestId('status-screen')).toHaveCount(0);
 });
 
 test('global error fallback is bilingual and recovers', async ({ page }) => {
@@ -281,6 +304,7 @@ test('global error fallback is bilingual and recovers', async ({ page }) => {
       'Prøv igen',
     );
     await expect(page.locator('body')).not.toContainText('no such table');
+    await expectNoUmami(page);
   } finally {
     renameTable('profile_smoke_backup', 'profile');
   }
@@ -297,7 +321,6 @@ test('GitHub section renders from seeded cache and Umami is excluded from status
     route.abort(),
   );
   const umamiScript = page.locator(`script[src="${UMAMI_URL}"]`);
-  const umamiPreload = page.locator(`link[rel="preload"][href="${UMAMI_URL}"]`);
 
   await page.goto(`${baseUrl}/`);
   await expect(page.locator('header nav a[href="#github"]')).toBeVisible();
@@ -309,13 +332,11 @@ test('GitHub section renders from seeded cache and Umami is excluded from status
 
   const notFoundEn = await page.goto(`${baseUrl}/does-not-exist`);
   expect(notFoundEn?.status()).toBe(404);
-  await expect(umamiScript).toHaveCount(0);
-  await expect(umamiPreload).toHaveCount(0);
+  await expectNoUmami(page);
 
   const notFoundDa = await page.goto(`${baseUrl}/da/does-not-exist`);
   expect(notFoundDa?.status()).toBe(404);
-  await expect(umamiScript).toHaveCount(0);
-  await expect(umamiPreload).toHaveCount(0);
+  await expectNoUmami(page);
 
   await page.goto(`${baseUrl}/da`);
   await expect(umamiScript).toHaveCount(1);
@@ -324,10 +345,18 @@ test('GitHub section renders from seeded cache and Umami is excluded from status
     renameTable('projects', 'projects_smoke_backup');
     await page.goto(`${baseUrl}/`);
     await expect(page.getByTestId('status-screen')).toBeVisible();
-    await expect(umamiScript).toHaveCount(0);
-    await expect(umamiPreload).toHaveCount(0);
+    await expectNoUmami(page);
   } finally {
     renameTable('projects_smoke_backup', 'projects');
+  }
+
+  try {
+    renameTable('profile', 'profile_smoke_backup');
+    await page.goto(`${baseUrl}/`);
+    await expect(page.getByTestId('global-error')).toBeVisible();
+    await expectNoUmami(page);
+  } finally {
+    renameTable('profile_smoke_backup', 'profile');
   }
 });
 
@@ -342,6 +371,7 @@ test('404 status screens are accessible (EN and DA)', async ({ page }) => {
     await expect(page.getByTestId('status-screen')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('main')).toHaveCount(1);
+    await expectNoUmami(page);
     await expectAccessible(page, '[data-testid="status-screen"]');
   }
 });
@@ -357,6 +387,7 @@ test('segment error screen is accessible', async ({ page }) => {
     await expect(page.getByTestId('status-screen')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('main')).toHaveCount(1);
+    await expectNoUmami(page);
     await expectAccessible(page, '[data-testid="status-screen"]');
   } finally {
     renameTable('projects_smoke_backup', 'projects');
@@ -374,6 +405,7 @@ test('global error fallback is accessible', async ({ page }) => {
     await expect(page.getByTestId('global-error')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.locator('main')).toHaveCount(1);
+    await expectNoUmami(page);
     await expectAccessible(page, '[data-testid="global-error"]');
   } finally {
     renameTable('profile_smoke_backup', 'profile');

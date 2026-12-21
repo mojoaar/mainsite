@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- Hash rate-limit keys with HMAC-SHA256 keyed by `SESSION_SECRET` instead of a plain digest.
+- Hash username and pending-session rate-limit keys with HMAC-SHA256 keyed by `SESSION_SECRET` instead of a plain digest; IP-address and numeric admin-id counters stay plaintext in process memory.
 - Run a full dependency audit (`npm audit --audit-level=high`) weekly and on manual dispatch in the security workflow, while the reusable verification workflow keeps gating CI and image publishes on the production audit (`npm audit --omit=dev --audit-level=high`).
 
 ## [1.1.1] - 2026-12-21
