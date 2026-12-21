@@ -98,7 +98,9 @@ export default async function AdminBackupsPage({
         <h2 id="create-backup-heading">Create backup</h2>
         <p className="admin-muted">
           Creates a validated local backup and, when configured, uploads a copy
-          to each offsite target.
+          to each offsite target. Local backups older than{' '}
+          <code>BACKUP_LOCAL_RETENTION_DAYS</code> (default 14) are pruned after
+          each run; the newest local backup is always kept.
         </p>
         <CreateBackupButton />
       </section>

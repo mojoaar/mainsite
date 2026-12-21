@@ -1,5 +1,6 @@
 import { Cron } from 'croner';
 import { getEnv } from '../lib/env';
+import { AppError } from '../lib/errors';
 import { runBackup } from './backups';
 
 interface BackupSchedulerState {
@@ -17,12 +18,11 @@ const schedulerState: BackupSchedulerState =
   });
 
 function logSafeBackupError(error: unknown): void {
-  const message = error instanceof Error ? error.message : 'Unknown error';
   console.error(
     JSON.stringify({
       category: 'backup_scheduler',
       reason: 'backup_failed',
-      message,
+      code: error instanceof AppError ? error.code : 'backup_failed',
     }),
   );
 }

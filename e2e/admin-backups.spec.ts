@@ -99,6 +99,7 @@ test('create a backup, edit the tagline, restore, and verify the revert', async 
   await expect(
     page.getByRole('heading', { name: 'Backups', level: 1 }),
   ).toBeVisible();
+  await expect(page.getByText('BACKUP_LOCAL_RETENTION_DAYS')).toBeVisible();
 
   // Create a backup and verify it appears in both the local and run tables.
   await page.getByTestId('create-backup-button').click();

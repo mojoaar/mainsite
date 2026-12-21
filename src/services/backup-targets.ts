@@ -1,4 +1,4 @@
-import { getEnv } from '../lib/env';
+import { getEnv, type Env } from '../lib/env';
 import { createS3Target, normalizeS3Prefix } from './backup-s3';
 import { createWebdavTarget, normalizeWebdavPath } from './backup-webdav';
 
@@ -33,14 +33,121 @@ export class BackupTargetError extends Error {
   }
 }
 
+interface ResolvedTarget {
+  id: 'webdav' | 's3';
+  configured: boolean;
+  target: BackupTarget | null;
+  errorCode: string | null;
+  pathLabel: string;
+}
+
+function unavailableTarget(
+  id: 'webdav' | 's3',
+  code: string,
+  label: string,
+): BackupTarget {
+  const pathLabel = `${label} (invalid configuration)`;
+  const fail = async (): Promise<never> => {
+    throw new BackupTargetError(code, `${label} configuration is invalid`);
+  };
+  return {
+    id,
+    label,
+    pathLabel,
+    upload: fail,
+    list: fail,
+    download: fail,
+    prune: fail,
+  };
+}
+
+function resolveWebdav(env: Env): ResolvedTarget {
+  try {
+    const target = createWebdavTarget(env);
+    if (target) {
+      return {
+        id: 'webdav',
+        configured: true,
+        target,
+        errorCode: null,
+        pathLabel: target.pathLabel,
+      };
+    }
+    let pathLabel = 'WebDAV (invalid path)';
+    try {
+      pathLabel = `WebDAV ${normalizeWebdavPath(env.BACKUP_WEBDAV_PATH)}`;
+    } catch {
+      // Keep the safe fixed label; never echo the invalid path.
+    }
+    return {
+      id: 'webdav',
+      configured: false,
+      target: null,
+      errorCode: null,
+      pathLabel,
+    };
+  } catch {
+    return {
+      id: 'webdav',
+      configured: true,
+      target: null,
+      errorCode: 'webdav_invalid_config',
+      pathLabel: 'WebDAV (invalid configuration)',
+    };
+  }
+}
+
+function resolveS3(env: Env): ResolvedTarget {
+  try {
+    const target = createS3Target(env);
+    if (target) {
+      return {
+        id: 's3',
+        configured: true,
+        target,
+        errorCode: null,
+        pathLabel: target.pathLabel,
+      };
+    }
+    let pathLabel = 'S3 (invalid prefix)';
+    try {
+      pathLabel = `S3 ${normalizeS3Prefix(env.BACKUP_S3_PREFIX)}`;
+    } catch {
+      // Keep the safe fixed label; never echo the invalid prefix.
+    }
+    return {
+      id: 's3',
+      configured: false,
+      target: null,
+      errorCode: null,
+      pathLabel,
+    };
+  } catch {
+    return {
+      id: 's3',
+      configured: true,
+      target: null,
+      errorCode: 's3_invalid_config',
+      pathLabel: 'S3 (invalid configuration)',
+    };
+  }
+}
+
 export function getBackupTargets(): BackupTarget[] {
   const env = getEnv();
-  const targets: BackupTarget[] = [];
-  const webdav = createWebdavTarget(env);
-  if (webdav) targets.push(webdav);
-  const s3 = createS3Target(env);
-  if (s3) targets.push(s3);
-  return targets;
+  return [resolveWebdav(env), resolveS3(env)].flatMap((resolved) => {
+    if (resolved.target) return [resolved.target];
+    if (resolved.errorCode) {
+      return [
+        unavailableTarget(
+          resolved.id,
+          resolved.errorCode,
+          resolved.id === 'webdav' ? 'WebDAV' : 'S3',
+        ),
+      ];
+    }
+    return [];
+  });
 }
 
 export interface BackupTargetSummary {
@@ -51,22 +158,7 @@ export interface BackupTargetSummary {
 
 export function backupTargetSummaries(): BackupTargetSummary[] {
   const env = getEnv();
-  const webdav = createWebdavTarget(env);
-  const s3 = createS3Target(env);
-  return [
-    {
-      id: 'webdav',
-      configured: webdav !== null,
-      pathLabel: webdav
-        ? webdav.pathLabel
-        : `WebDAV ${normalizeWebdavPath(env.BACKUP_WEBDAV_PATH)}`,
-    },
-    {
-      id: 's3',
-      configured: s3 !== null,
-      pathLabel: s3
-        ? s3.pathLabel
-        : `S3 ${normalizeS3Prefix(env.BACKUP_S3_PREFIX)}`,
-    },
-  ];
+  return [resolveWebdav(env), resolveS3(env)].map(
+    ({ id, configured, pathLabel }) => ({ id, configured, pathLabel }),
+  );
 }

@@ -38,6 +38,13 @@ export default defineConfig({
       TRUSTED_PROXY_HOPS: '1',
       BACKUP_ENABLED: 'false',
       BACKUP_DIR: 'e2e/.data/backups',
+      BACKUP_WEBDAV_URL: '',
+      BACKUP_WEBDAV_USERNAME: '',
+      BACKUP_WEBDAV_PASSWORD: '',
+      BACKUP_S3_BUCKET: '',
+      BACKUP_S3_ACCESS_KEY_ID: '',
+      BACKUP_S3_SECRET_ACCESS_KEY: '',
+      BACKUP_S3_ENDPOINT: '',
     },
   },
 });

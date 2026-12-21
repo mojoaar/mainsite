@@ -1367,17 +1367,20 @@ gh workflow list`}</code>
             (default 30) and prune only after a successful upload; prune
             failures are best-effort. Each run is recorded in{' '}
             <code>backup_runs</code> with local, WebDAV, and S3 status plus a
-            safe error code. Failures on one target are recorded per target and
-            never fail, roll back, or remove the local backup.
+            safe error code. Failures on one target, including invalid target
+            configuration, are recorded per target and never fail, roll back, or
+            remove the local backup, skip healthy targets, or leave the run row
+            unfinished.
           </p>
           <p>
             The admin page <code>/admin/backups</code> lists local backups and
             recent runs, offers <strong>Create backup</strong>, downloads local
             snapshots, shows each target&apos;s resolved path, and lets an admin
             browse remote backups from configured targets. Restoring from a
-            remote target first downloads the selected object into the local
-            backup directory, then runs the same validated restore as a local
-            snapshot.
+            remote target downloads the selected object to a temporary file in
+            the local backup directory, validates it before replacing any local
+            copy with the same filename, then runs the same validated restore as
+            a local snapshot.
           </p>
           <h3>Restore behavior and risks</h3>
           <ul>
@@ -1387,7 +1390,7 @@ gh workflow list`}</code>
             </li>
             <li>
               A pre-restore safety backup is created automatically before the
-              live database is replaced.
+              live database is replaced, without pruning the selected backup.
             </li>
             <li>
               The database is closed, the backup file is copied into place,

@@ -59,7 +59,7 @@ describe('backup scheduler', () => {
 
   it('logs a safe structured error when a scheduled backup fails', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    mocks.runBackup.mockRejectedValue(new Error('Backup failed'));
+    mocks.runBackup.mockRejectedValue(new Error('secret-token-in-message'));
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     vi.stubEnv('BACKUP_SCHEDULE', '* * * * * *');
@@ -70,6 +70,7 @@ describe('backup scheduler', () => {
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('backup_failed'),
     );
+    expect(String(errorSpy.mock.calls[0]?.[0])).not.toContain('secret-token');
     stop?.();
   });
 

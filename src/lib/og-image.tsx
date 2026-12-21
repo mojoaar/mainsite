@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ImageResponse } from 'next/og';
+import { getAssetContentByFilename } from '../services/media';
 import { getPublicProfile } from '../services/profile';
 import type { Locale } from '../services/types';
 import { isAvatarAssetPath } from './links';
@@ -17,10 +18,20 @@ export function avatarMimeType(
   return null;
 }
 
-async function readAvatar(avatarPath: string | null): Promise<string | null> {
+export async function readAvatar(
+  avatarPath: string | null,
+): Promise<string | null> {
   if (!avatarPath) return null;
   const mime = avatarMimeType(avatarPath);
   if (!mime) return null;
+  if (avatarPath.startsWith('/media/')) {
+    const content = getAssetContentByFilename(
+      avatarPath.slice('/media/'.length),
+    );
+    if (content) {
+      return `data:${content.mime};base64,${content.data.toString('base64')}`;
+    }
+  }
   const publicDir = path.resolve(process.cwd(), 'public');
   const fullPath = path.resolve(publicDir, avatarPath.replace(/^\/+/, ''));
   if (!fullPath.startsWith(publicDir + path.sep)) return null;

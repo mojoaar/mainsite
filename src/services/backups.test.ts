@@ -1,10 +1,15 @@
 import Database from 'better-sqlite3';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
 import {
+  copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,6 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../db/client';
+import * as schema from '../db/schema';
 import { resetTestDb, withTestDb } from '../db/test-db';
 import {
   BackupTargetError,
@@ -77,6 +83,7 @@ function resetGlobalBackupQueue(): void {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   resetGlobalBackupQueue();
   resetTestDb();
 });
@@ -109,6 +116,7 @@ describe('backups service', () => {
 
       expect(result.filename).toMatch(BACKUP_FILENAME_PATTERN);
       expect(existsSync(result.path)).toBe(true);
+      expect(statSync(result.path).mode & 0o777).toBe(0o600);
 
       const check = new Database(result.path, { readonly: true });
       const row = check
@@ -183,6 +191,79 @@ describe('backups service', () => {
         ).c,
       ).toBe(1);
       safety.close();
+    });
+  });
+
+  it('restores a backup older than local retention without pruning it', async () => {
+    await withBackupDir(async (dir) => {
+      process.env.BACKUP_LOCAL_RETENTION_DAYS = '1';
+      const selected = await createLocalBackup('manual');
+      const old = new Date(Date.now() - 10 * 86_400_000);
+      utimesSync(selected.path, old, old);
+
+      await restoreLocalBackup(selected.filename);
+
+      expect(existsSync(selected.path)).toBe(true);
+      expect(validateBackupFile(selected.path)).toEqual({ ok: true });
+      const preRestore = listBackupRuns().find(
+        (run) => run.trigger === 'pre_restore',
+      );
+      expect(preRestore).toBeDefined();
+      expect(preRestore?.filename).not.toBe(selected.filename);
+      expect(existsSync(path.join(dir, preRestore!.filename))).toBe(true);
+    });
+  });
+
+  it('applies pending migrations when restoring an older snapshot', async () => {
+    await withBackupDir(async (dir) => {
+      const oldMigrations = mkdtempSync(
+        path.join(tmpdir(), 'mainsite-old-migrations-'),
+      );
+      const oldSnapshot = path.join(dir, 'mainsite-20200101-000000.sqlite');
+      try {
+        const source = path.join(process.cwd(), 'drizzle');
+        mkdirSync(path.join(oldMigrations, 'meta'), { recursive: true });
+        const journal = JSON.parse(
+          readFileSync(path.join(source, 'meta', '_journal.json'), 'utf8'),
+        ) as { entries: { tag: string }[] };
+        const cutoff = journal.entries.findIndex(
+          (entry) => entry.tag === '0005_backup_runs',
+        );
+        const entries = journal.entries.slice(0, cutoff);
+        for (const entry of entries) {
+          copyFileSync(
+            path.join(source, `${entry.tag}.sql`),
+            path.join(oldMigrations, `${entry.tag}.sql`),
+          );
+        }
+        writeFileSync(
+          path.join(oldMigrations, 'meta', '_journal.json'),
+          JSON.stringify({ ...journal, entries }),
+        );
+        const raw = new Database(oldSnapshot);
+        raw.pragma('journal_mode = WAL');
+        migrate(drizzle(raw, { schema }), {
+          migrationsFolder: oldMigrations,
+        });
+        raw.close();
+
+        await restoreBackupFile(oldSnapshot);
+
+        const tables = getDb()
+          .prepare(
+            `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('backup_runs', 'assets')`,
+          )
+          .all() as { name: string }[];
+        expect(tables.map((row) => row.name).sort()).toEqual([
+          'assets',
+          'backup_runs',
+        ]);
+        expect(
+          listBackupRuns().some((run) => run.trigger === 'pre_restore'),
+        ).toBe(true);
+      } finally {
+        rmSync(oldMigrations, { recursive: true, force: true });
+      }
     });
   });
 
@@ -381,17 +462,77 @@ describe('backup orchestration and remote restore', () => {
     });
   });
 
-  it('keeps the queue usable after a failed operation', async () => {
+  it('finishes the run row and keeps the queue usable after a target failure', async () => {
     await withBackupDir(async () => {
       vi.mocked(getBackupTargets).mockImplementationOnce(() => {
         throw new Error('targets unavailable');
       });
-      await expect(runBackup('manual')).rejects.toThrow('targets unavailable');
+      const failed = await runBackup('manual');
+      expect(failed.localStatus).toBe('ok');
+      expect(failed.webdavStatus).toBe('failed');
+      expect(failed.s3Status).toBe('failed');
+      expect(failed.error).toBe('backup_targets_unavailable');
+      expect(failed.finishedAt).not.toBeNull();
+      const firstRow = listBackupRuns()[0];
+      expect(firstRow.finishedAt).not.toBeNull();
+      expect(firstRow.error).toBe('backup_targets_unavailable');
+      expect(String(firstRow.error)).not.toContain('targets unavailable');
 
       const run = await runBackup('manual');
       expect(run.localStatus).toBe('ok');
       expect(run.webdavStatus).toBe('not_configured');
       expect(run.s3Status).toBe('not_configured');
+    });
+  });
+
+  it('isolates an invalid target while a healthy target still uploads', async () => {
+    await withBackupDir(async () => {
+      vi.stubEnv('BACKUP_WEBDAV_URL', 'ftp://invalid.example');
+      vi.stubEnv('BACKUP_WEBDAV_USERNAME', 'user');
+      vi.stubEnv('BACKUP_WEBDAV_PASSWORD', 'secret');
+      vi.stubEnv('BACKUP_S3_BUCKET', '');
+      vi.stubEnv('BACKUP_S3_ACCESS_KEY_ID', '');
+      vi.stubEnv('BACKUP_S3_SECRET_ACCESS_KEY', '');
+      const actualTargets =
+        await vi.importActual<typeof import('./backup-targets')>(
+          './backup-targets',
+        );
+      const realTargets = actualTargets.getBackupTargets();
+      expect(realTargets.map((target) => target.id)).toEqual(['webdav']);
+
+      const s3 = makeTarget('s3');
+      vi.mocked(s3.upload).mockResolvedValue();
+      vi.mocked(s3.prune).mockResolvedValue([]);
+      vi.mocked(getBackupTargets).mockReturnValue([...realTargets, s3]);
+
+      const run = await runBackup('manual');
+
+      expect(run.localStatus).toBe('ok');
+      expect(run.webdavStatus).toBe('failed');
+      expect(run.s3Status).toBe('ok');
+      expect(run.error).toBe('webdav_invalid_config');
+      expect(run.finishedAt).not.toBeNull();
+      expect(s3.upload).toHaveBeenCalled();
+      const row = listBackupRuns()[0];
+      expect(row.webdavStatus).toBe('failed');
+      expect(row.s3Status).toBe('ok');
+      expect(row.error).toBe('webdav_invalid_config');
+      expect(row.finishedAt).not.toBeNull();
+    });
+  });
+
+  it('stores a safe local failure code without raw error details', async () => {
+    await withBackupDir(async (dir) => {
+      const blocker = path.join(dir, 'blocker');
+      writeFileSync(blocker, 'not a directory');
+      process.env.BACKUP_DIR = path.join(blocker, 'backups');
+
+      await expect(createLocalBackup('manual')).rejects.toThrow(
+        'Backup failed',
+      );
+      const row = listBackupRuns()[0];
+      expect(row.localStatus).toBe('failed');
+      expect(row.error).toBe('local_backup_failed');
     });
   });
 
@@ -443,6 +584,71 @@ describe('backup orchestration and remote restore', () => {
       await expect(
         restoreFromRemote('webdav', 'mainsite-20261221-000000.sqlite'),
       ).rejects.toThrow('Remote target not configured');
+    });
+  });
+
+  it('restores from a healthy target when the other target config is invalid', async () => {
+    await withBackupDir(async () => {
+      const before = await createLocalBackup('manual');
+      const bytes = readFileSync(before.path);
+      vi.stubEnv('BACKUP_WEBDAV_URL', 'ftp://invalid.example');
+      vi.stubEnv('BACKUP_WEBDAV_USERNAME', 'user');
+      vi.stubEnv('BACKUP_WEBDAV_PASSWORD', 'secret');
+      vi.stubEnv('BACKUP_S3_BUCKET', '');
+      vi.stubEnv('BACKUP_S3_ACCESS_KEY_ID', '');
+      vi.stubEnv('BACKUP_S3_SECRET_ACCESS_KEY', '');
+      const actualTargets =
+        await vi.importActual<typeof import('./backup-targets')>(
+          './backup-targets',
+        );
+      const invalid = actualTargets.getBackupTargets();
+      const s3 = makeTarget('s3');
+      vi.mocked(s3.list).mockResolvedValue([
+        {
+          source: 's3',
+          filename: before.filename,
+          sizeBytes: bytes.length,
+          modifiedAt: new Date().toISOString(),
+        },
+      ]);
+      vi.mocked(s3.download).mockResolvedValue(bytes);
+      vi.mocked(getBackupTargets).mockReturnValue([...invalid, s3]);
+
+      await restoreFromRemote('s3', before.filename);
+
+      expect(s3.download).toHaveBeenCalledWith(before.filename);
+    });
+  });
+
+  it('does not replace a valid local copy with a corrupt remote object', async () => {
+    await withBackupDir(async (dir) => {
+      const existing = await createLocalBackup('manual');
+      const original = readFileSync(existing.path);
+      const webdav = makeTarget('webdav');
+      vi.mocked(webdav.list).mockResolvedValue([
+        {
+          source: 'webdav',
+          filename: existing.filename,
+          sizeBytes: 4,
+          modifiedAt: new Date().toISOString(),
+        },
+      ]);
+      vi.mocked(webdav.download).mockResolvedValue(Buffer.from('junk'));
+      vi.mocked(getBackupTargets).mockReturnValue([webdav]);
+
+      await expect(
+        restoreFromRemote('webdav', existing.filename),
+      ).rejects.toThrow('Invalid backup file');
+
+      expect(readFileSync(existing.path).equals(original)).toBe(true);
+      expect(validateBackupFile(existing.path)).toEqual({ ok: true });
+      expect(listLocalBackups().map((backup) => backup.filename)).toEqual([
+        existing.filename,
+      ]);
+      const leftovers = readdirSync(dir).filter((name) =>
+        name.includes('.restore-tmp'),
+      );
+      expect(leftovers).toEqual([]);
     });
   });
 

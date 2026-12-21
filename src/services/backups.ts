@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -19,6 +20,7 @@ import {
   BACKUP_FILENAME_PATTERN,
   BackupTargetError,
   getBackupTargets,
+  type BackupTarget,
   type RemoteBackupEntry,
 } from './backup-targets';
 
@@ -144,6 +146,9 @@ export function validateBackupFile(
   filePath: string,
 ): { ok: true } | { ok: false; reason: string } {
   let db: Database.Database | null = null;
+  const sidecarsBefore = (['-wal', '-shm'] as const).filter(
+    (suffix) => !existsSync(/*turbopackIgnore: true*/ `${filePath}${suffix}`),
+  );
   try {
     db = new Database(filePath, { readonly: true, fileMustExist: true });
     const integrity = db.pragma('integrity_check') as {
@@ -167,6 +172,11 @@ export function validateBackupFile(
     return { ok: false, reason: 'not a valid SQLite database' };
   } finally {
     db?.close();
+    // Opening a snapshot read-only can create empty WAL/SHM sidecars; remove
+    // only the ones this validation created so live database files are safe.
+    for (const suffix of sidecarsBefore) {
+      rmSync(`${filePath}${suffix}`, { force: true });
+    }
   }
 }
 
@@ -326,14 +336,12 @@ export function listBackupRuns(limit = 50): BackupRun[] {
   return rows.map(toRun);
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown error';
-}
-
 // Creates a validated backup file and prunes old backups, without taking the
 // lock (callers hold it) and without recording a run row (callers decide how
 // the run is recorded so restore can persist its pre_restore row after swap).
-async function backupToFile(): Promise<BackupResult> {
+async function backupToFile(
+  options: { prune?: boolean } = {},
+): Promise<BackupResult> {
   const dir = resolveBackupDir();
   const db = getDb();
   const { filename, path: finalPath } = allocateBackupFilename(dir, new Date());
@@ -346,10 +354,13 @@ async function backupToFile(): Promise<BackupResult> {
     }
     const sha256 = sha256File(tmpPath);
     const sizeBytes = statSync(tmpPath).size;
+    chmodSync(tmpPath, 0o600);
+    removeDbSidecars(tmpPath);
     renameSync(tmpPath, finalPath);
-    pruneLocalBackups();
+    if (options.prune !== false) pruneLocalBackups();
     return { filename, path: finalPath, sizeBytes, sha256 };
   } catch (error) {
+    removeDbSidecars(tmpPath);
     rmSync(tmpPath, { force: true });
     throw error;
   }
@@ -380,7 +391,7 @@ async function performBackup(trigger: BackupTrigger): Promise<BackupResult> {
       localStatus: 'failed',
       webdavStatus: 'not_configured',
       s3Status: 'not_configured',
-      error: errorMessage(error),
+      error: 'local_backup_failed',
       startedAt,
       finishedAt: new Date().toISOString(),
     });
@@ -427,7 +438,9 @@ async function restoreBackupFileLocked(filePath: string): Promise<void> {
 
   let safety: BackupResult;
   try {
-    safety = await backupToFile();
+    // Never prune during a restore: the selected backup may be older than the
+    // retention window and must survive until it has been copied.
+    safety = await backupToFile({ prune: false });
   } catch {
     throw new AppError('restore_failed', 500, 'Restore failed');
   }
@@ -487,9 +500,17 @@ export async function restoreLocalBackup(filename: string): Promise<void> {
 }
 
 function targetErrorCode(error: unknown): string {
-  return error instanceof BackupTargetError
-    ? error.code
-    : 'remote_target_failed';
+  if (error instanceof BackupTargetError) return error.code;
+  // Duplicate module instances can produce the same error class separately.
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'BackupTargetError' &&
+    typeof (error as { code?: unknown }).code === 'string'
+  ) {
+    return (error as { code: string }).code;
+  }
+  return 'remote_target_failed';
 }
 
 async function performRunBackup(
@@ -509,7 +530,7 @@ async function performRunBackup(
       localStatus: 'failed',
       webdavStatus: 'not_configured',
       s3Status: 'not_configured',
-      error: 'Local backup failed',
+      error: 'local_backup_failed',
       startedAt,
       finishedAt: new Date().toISOString(),
     });
@@ -527,13 +548,25 @@ async function performRunBackup(
     startedAt,
   });
 
-  const targets = getBackupTargets();
+  let targets: BackupTarget[] = [];
+  let targetsUnavailable = false;
+  try {
+    targets = getBackupTargets();
+  } catch {
+    targetsUnavailable = true;
+  }
   const webdav = targets.find((target) => target.id === 'webdav');
   const s3 = targets.find((target) => target.id === 's3');
 
-  let webdavStatus: 'ok' | 'failed' | 'not_configured' = 'not_configured';
-  let s3Status: 'ok' | 'failed' | 'not_configured' = 'not_configured';
-  const failures: string[] = [];
+  let webdavStatus: 'ok' | 'failed' | 'not_configured' = targetsUnavailable
+    ? 'failed'
+    : 'not_configured';
+  let s3Status: 'ok' | 'failed' | 'not_configured' = targetsUnavailable
+    ? 'failed'
+    : 'not_configured';
+  const failures: string[] = targetsUnavailable
+    ? ['backup_targets_unavailable']
+    : [];
 
   let data: Buffer | null = null;
   const loadData = (): Buffer => {
@@ -635,10 +668,23 @@ export async function restoreFromRemote(
     const finalPath = path.join(dir, filename);
     const tempPath = `${finalPath}.restore-tmp`;
     try {
-      writeFileSync(tempPath, data);
+      writeFileSync(tempPath, data, { mode: 0o600 });
+      // Validate before replacing an existing local copy with the same name so
+      // a corrupt or tampered remote object cannot overwrite a good snapshot.
+      const validation = validateBackupFile(tempPath);
+      if (!validation.ok) {
+        throw new AppError(
+          'invalid_backup',
+          400,
+          `Invalid backup file: ${validation.reason}`,
+        );
+      }
+      removeDbSidecars(tempPath);
       renameSync(tempPath, finalPath);
-    } catch {
+    } catch (error) {
+      removeDbSidecars(tempPath);
       rmSync(tempPath, { force: true });
+      if (error instanceof AppError) throw error;
       throw new AppError('restore_failed', 500, 'Restore failed');
     }
 
