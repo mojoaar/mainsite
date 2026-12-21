@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Remove the duplicate Account link from the admin top navigation; account settings remain reachable from the admin username dropdown.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added
