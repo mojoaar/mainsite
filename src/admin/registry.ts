@@ -7,6 +7,7 @@ export interface AdminNavEntry {
 
 export const contentRegistryEntries: AdminNavEntry[] = [
   { type: 'project', label: 'Projects', href: '/admin/projects' },
+  { type: 'media', label: 'Media', href: '/admin/media' },
   { type: 'experience', label: 'Experience', href: '/admin/experience' },
   { type: 'skill', label: 'Skills', href: '/admin/skills' },
   { type: 'site', label: 'Site', href: '/admin/site' },

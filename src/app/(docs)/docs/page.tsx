@@ -480,8 +480,9 @@ export default function DocsPage() {
             Admin routes include <code>/admin/login</code>,{' '}
             <code>/admin/enroll</code>, <code>/admin/site</code>,{' '}
             <code>/admin/profile</code>, <code>/admin/projects</code>,{' '}
-            <code>/admin/experience</code>, <code>/admin/skills</code>,{' '}
-            <code>/admin/revisions</code>, <code>/admin/tokens</code>, and{' '}
+            <code>/admin/media</code>, <code>/admin/experience</code>,{' '}
+            <code>/admin/skills</code>, <code>/admin/revisions</code>,{' '}
+            <code>/admin/tokens</code>, <code>/admin/backups</code>, and{' '}
             <code>/admin/account</code>, plus the authenticated avatar endpoint{' '}
             <code>/admin/avatar</code>, with create and edit pages nested under
             projects, experience, and skills.

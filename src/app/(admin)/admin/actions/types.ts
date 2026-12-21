@@ -1,3 +1,4 @@
+import type { MediaAssetView } from '../../../../services/types';
 import type { TokenSummary } from '../../../../services/tokens';
 
 export interface AuthFormState {
@@ -45,4 +46,11 @@ export interface BackupActionState {
   ok?: boolean;
   error?: string;
   message?: string;
+}
+
+export interface MediaFormState {
+  error?: string;
+  ok?: boolean;
+  message?: string;
+  asset?: MediaAssetView;
 }
