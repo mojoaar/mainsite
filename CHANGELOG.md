@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
 ### Added
 
 - Added an admin username dropdown linking to `/admin/account`, with a display name and uploaded PNG, JPEG, or WebP avatar (up to 2 MB) shown in the admin top bar. Avatars are stored in SQLite and served through an authenticated route.
