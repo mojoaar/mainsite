@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Throttle session expiry and last-seen writes to once per 60 seconds, leave pending sessions untouched, and make cookie renewal and admin layout session peeks read-only.
 - Throttle API token last-used writes to once per five minutes.
 - Validate environment configuration at Node.js startup before running migrations so invalid configuration fails fast.
+- Stream GitHub activity and project star badges with Suspense, serve stale cache immediately while refreshing once per key in the background with a four-second timeout, read star cache rows in one query, and aggregate sitemap revision timestamps in SQL.
 
 ### Fixed
 

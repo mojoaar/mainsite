@@ -8,6 +8,7 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Typewriter hero terminal, toggleable December effects (snow, fireworks on December 31; default on configurable with `SEASONAL_EFFECTS_DEFAULT`), and a floating back-to-top button.
 - Localized project list with GitHub star badges for linked public repositories.
 - Optional GitHub activity section (contributions, stats, top languages, recent repositories) when `GITHUB_TOKEN` is set.
+- GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, batched star cache reads, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
 - Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
 - In-app documentation at `/docs`, linked from the admin navigation.

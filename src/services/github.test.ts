@@ -1,17 +1,35 @@
+import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTestDb, withTestDb } from '../db/test-db';
 import {
   GITHUB_CACHE_TTL_MS,
+  GITHUB_FETCH_TIMEOUT_MS,
   getGithubActivity,
+  type GithubActivity,
   getGithubStars,
   githubRepoFromUrl,
   isGithubConfigured,
 } from './github';
 
 const NOW = new Date('2026-12-20T12:00:00.000Z');
+const IN_FLIGHT_KEY = Symbol.for('mainsite.github.inflight');
 
 function responseWith(body: unknown, ok = true): Response {
   return { ok, json: async () => body } as Response;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+async function flushAsync(rounds = 10): Promise<void> {
+  for (let index = 0; index < rounds; index += 1) await Promise.resolve();
 }
 
 function userNode() {
@@ -137,12 +155,21 @@ const originalToken = process.env.GITHUB_TOKEN;
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  const inFlight = (
+    globalThis as Record<symbol, Map<string, unknown> | undefined>
+  )[IN_FLIGHT_KEY];
+  inFlight?.clear();
   resetTestDb();
   if (originalToken === undefined) delete process.env.GITHUB_TOKEN;
   else process.env.GITHUB_TOKEN = originalToken;
 });
 
 describe('github service', () => {
+  it('uses a four second fetch timeout', () => {
+    expect(GITHUB_FETCH_TIMEOUT_MS).toBe(4000);
+  });
+
   it('is hidden when no token is configured and never fetches', async () => {
     delete process.env.GITHUB_TOKEN;
     const fetchMock = vi.fn();
@@ -267,7 +294,28 @@ describe('github service', () => {
     });
   });
 
-  it('returns stale cached data when refresh fails, and refreshes when it succeeds', async () => {
+  it('shares one fetch across concurrent activity readers without cache', async () => {
+    process.env.GITHUB_TOKEN = 'secret-token';
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const pending = deferred<Response>();
+    const fetchMock = vi.fn(() => pending.promise);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await withTestDb(async () => {
+      const first = getGithubActivity('mojoaar');
+      const second = getGithubActivity('mojoaar');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      pending.resolve(responseWith({ data: { user: userNode() } }));
+      const [a, b] = await Promise.all([first, second]);
+      expect(a?.login).toBe('mojoaar');
+      expect(b).toEqual(a);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('serves stale activity before a shared refresh and updates the cache once', async () => {
     process.env.GITHUB_TOKEN = 'secret-token';
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
@@ -283,29 +331,72 @@ describe('github service', () => {
         new Date(NOW.getTime() - GITHUB_CACHE_TTL_MS - 1).toISOString(),
       );
 
-      const failing = vi.fn().mockRejectedValue(new Error('network down'));
+      const pending = deferred<Response>();
+      const refreshMock = vi.fn(() => pending.promise);
+      vi.stubGlobal('fetch', refreshMock);
+      const settled: (GithubActivity | null)[] = [];
+      const firstReader = getGithubActivity('mojoaar').then((value) => {
+        settled.push(value);
+        return value;
+      });
+      const secondReader = getGithubActivity('MOJOAAR').then((value) => {
+        settled.push(value);
+        return value;
+      });
+      await flushAsync();
+      expect(settled).toEqual([initial, initial]);
+      expect(refreshMock).toHaveBeenCalledTimes(1);
+
+      const refreshTime = new Date(NOW.getTime() + 1000);
+      vi.setSystemTime(refreshTime);
+      const updated = userNode();
+      updated.followers.totalCount = 23;
+      pending.resolve(responseWith({ data: { user: updated } }));
+      await flushAsync();
+
+      const row = db
+        .prepare(
+          'SELECT payload, fetched_at FROM github_cache WHERE cache_key = ?',
+        )
+        .get('activity:mojoaar') as { payload: string; fetched_at: string };
+      expect(row.fetched_at).toBe(refreshTime.toISOString());
+      expect(JSON.parse(row.payload).followers).toBe(23);
+      expect(await firstReader).toEqual(initial);
+      expect(await secondReader).toEqual(initial);
+    });
+  });
+
+  it('keeps stale activity when the background refresh fails', async () => {
+    process.env.GITHUB_TOKEN = 'secret-token';
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const first = vi
+      .fn()
+      .mockResolvedValue(responseWith({ data: { user: userNode() } }));
+    vi.stubGlobal('fetch', first);
+
+    await withTestDb(async (db) => {
+      const initial = await getGithubActivity('mojoaar');
+      const oldFetchedAt = new Date(
+        NOW.getTime() - GITHUB_CACHE_TTL_MS - 1,
+      ).toISOString();
+      db.prepare('UPDATE github_cache SET fetched_at = ?').run(oldFetchedAt);
+
+      const pending = deferred<Response>();
+      const failing = vi.fn(() => pending.promise);
       vi.stubGlobal('fetch', failing);
       expect(await getGithubActivity('mojoaar')).toEqual(initial);
       expect(failing).toHaveBeenCalledTimes(1);
+      pending.reject(new Error('network down'));
+      await flushAsync();
 
-      const malformed = vi.fn().mockResolvedValue(responseWith({ data: {} }));
-      vi.stubGlobal('fetch', malformed);
-      expect(await getGithubActivity('mojoaar')).toEqual(initial);
-
-      const nextTime = new Date(NOW.getTime() + 1000);
-      vi.setSystemTime(nextTime);
-      const updated = userNode();
-      updated.followers.totalCount = 23;
-      const refreshing = vi
-        .fn()
-        .mockResolvedValue(responseWith({ data: { user: updated } }));
-      vi.stubGlobal('fetch', refreshing);
-      const refreshed = await getGithubActivity('mojoaar');
-      expect(refreshed?.followers).toBe(23);
-      const row = db.prepare('SELECT fetched_at FROM github_cache').get() as {
-        fetched_at: string;
-      };
-      expect(row.fetched_at).toBe(nextTime.toISOString());
+      const row = db
+        .prepare(
+          'SELECT payload, fetched_at FROM github_cache WHERE cache_key = ?',
+        )
+        .get('activity:mojoaar') as { payload: string; fetched_at: string };
+      expect(row.fetched_at).toBe(oldFetchedAt);
+      expect(JSON.parse(row.payload)).toEqual(initial);
     });
   });
 
@@ -376,7 +467,7 @@ describe('github stars', () => {
       return Promise.resolve(responseWith({ stargazers_count: 7 }));
     });
     vi.stubGlobal('fetch', fetchMock);
-    await withTestDb(async (db) => {
+    await withTestDb(async () => {
       const stars = await getGithubStars([
         'mojoaar/atlascmdb',
         'MOJOAAR/ATLASCMDB',
@@ -393,18 +484,193 @@ describe('github stars', () => {
       const cached = await getGithubStars(['mojoaar/atlascmdb']);
       expect(cached).toEqual({ 'mojoaar/atlascmdb': 42 });
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
 
-      db.prepare('UPDATE github_cache SET fetched_at = ?').run(
-        new Date(NOW.getTime() - GITHUB_CACHE_TTL_MS - 1).toISOString(),
+  it('reads all requested star cache rows in one query', async () => {
+    process.env.GITHUB_TOKEN = 'secret-token';
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await withTestDb(async (db) => {
+      const insert = db.prepare(
+        'INSERT INTO github_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?)',
       );
-      fetchMock.mockRejectedValueOnce(new Error('network down'));
-      expect(await getGithubStars(['mojoaar/atlascmdb'])).toEqual({
-        'mojoaar/atlascmdb': 42,
+      insert.run(
+        'stars:mojoaar/one',
+        JSON.stringify({ stars: 1 }),
+        NOW.toISOString(),
+      );
+      insert.run(
+        'stars:mojoaar/two',
+        JSON.stringify({ stars: 2 }),
+        NOW.toISOString(),
+      );
+      const prepareSpy = vi.spyOn(Database.prototype, 'prepare');
+      const stars = await getGithubStars(['mojoaar/one', 'mojoaar/two']);
+      expect(stars).toEqual({ 'mojoaar/one': 1, 'mojoaar/two': 2 });
+      const selects = prepareSpy.mock.calls
+        .map(([sql]) => String(sql))
+        .filter((sql) => sql.includes('FROM github_cache'));
+      expect(selects).toHaveLength(1);
+      expect(selects[0]).toContain('IN (?, ?)');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  it('shares one fetch per repository across concurrent star readers', async () => {
+    process.env.GITHUB_TOKEN = 'secret-token';
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const pending = new Map<string, ReturnType<typeof deferred<Response>>>();
+    const fetchMock = vi.fn((url: string) => {
+      const key = url.split('/').slice(-2).join('/');
+      let request = pending.get(key);
+      if (!request) {
+        request = deferred<Response>();
+        pending.set(key, request);
+      }
+      return request.promise;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await withTestDb(async () => {
+      const first = getGithubStars(['mojoaar/one', 'mojoaar/two']);
+      const second = getGithubStars(['MOJOAAR/ONE', 'mojoaar/two']);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      pending
+        .get('mojoaar/one')
+        ?.resolve(responseWith({ stargazers_count: 1 }));
+      pending
+        .get('mojoaar/two')
+        ?.resolve(responseWith({ stargazers_count: 2 }));
+      const expected = { 'mojoaar/one': 1, 'mojoaar/two': 2 };
+      expect(await first).toEqual(expected);
+      expect(await second).toEqual(expected);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('serves stale stars immediately, refreshes each repo once, and keeps stale on failure', async () => {
+    process.env.GITHUB_TOKEN = 'secret-token';
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    await withTestDb(async (db) => {
+      const oldFetchedAt = new Date(
+        NOW.getTime() - GITHUB_CACHE_TTL_MS - 1,
+      ).toISOString();
+      const insert = db.prepare(
+        'INSERT INTO github_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?)',
+      );
+      insert.run(
+        'stars:mojoaar/one',
+        JSON.stringify({ stars: 10 }),
+        oldFetchedAt,
+      );
+      insert.run(
+        'stars:mojoaar/two',
+        JSON.stringify({ stars: 20 }),
+        oldFetchedAt,
+      );
+
+      const pending = new Map<string, ReturnType<typeof deferred<Response>>>();
+      const fetchMock = vi.fn((url: string) => {
+        const key = url.split('/').slice(-2).join('/');
+        let request = pending.get(key);
+        if (!request) {
+          request = deferred<Response>();
+          pending.set(key, request);
+        }
+        return request.promise;
       });
+      vi.stubGlobal('fetch', fetchMock);
+      const settled: Record<string, number>[] = [];
+      const first = getGithubStars(['mojoaar/one', 'mojoaar/two']).then(
+        (value) => {
+          settled.push(value);
+          return value;
+        },
+      );
+      const second = getGithubStars(['mojoaar/one', 'mojoaar/two']).then(
+        (value) => {
+          settled.push(value);
+          return value;
+        },
+      );
+      await flushAsync();
+      const stale = { 'mojoaar/one': 10, 'mojoaar/two': 20 };
+      expect(settled).toEqual([stale, stale]);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      pending
+        .get('mojoaar/one')
+        ?.resolve(responseWith({ stargazers_count: 11 }));
+      pending
+        .get('mojoaar/two')
+        ?.resolve(responseWith({ stargazers_count: 21 }));
+      await flushAsync();
+      const rows = db
+        .prepare(
+          'SELECT cache_key, payload, fetched_at FROM github_cache ORDER BY cache_key',
+        )
+        .all() as { cache_key: string; payload: string; fetched_at: string }[];
+      expect(
+        rows.map((row) => ({
+          key: row.cache_key,
+          payload: JSON.parse(row.payload),
+          fetchedAt: row.fetched_at,
+        })),
+      ).toEqual([
+        {
+          key: 'stars:mojoaar/one',
+          payload: { stars: 11 },
+          fetchedAt: NOW.toISOString(),
+        },
+        {
+          key: 'stars:mojoaar/two',
+          payload: { stars: 21 },
+          fetchedAt: NOW.toISOString(),
+        },
+      ]);
+      expect(await first).toEqual(stale);
+      expect(await second).toEqual(stale);
+
+      db.prepare('UPDATE github_cache SET fetched_at = ?').run(oldFetchedAt);
+      const failing = vi.fn().mockRejectedValue(new Error('network down'));
+      vi.stubGlobal('fetch', failing);
+      expect(await getGithubStars(['mojoaar/one'])).toEqual({
+        'mojoaar/one': 11,
+      });
+      await flushAsync();
       const row = db
-        .prepare('SELECT payload FROM github_cache WHERE cache_key = ?')
-        .get('stars:mojoaar/atlascmdb') as { payload: string };
-      expect(JSON.parse(row.payload)).toEqual({ stars: 42 });
+        .prepare(
+          'SELECT payload, fetched_at FROM github_cache WHERE cache_key = ?',
+        )
+        .get('stars:mojoaar/one') as { payload: string; fetched_at: string };
+      expect(row.fetched_at).toBe(oldFetchedAt);
+      expect(JSON.parse(row.payload)).toEqual({ stars: 11 });
+    });
+  });
+
+  it('omits only the repo whose missing fetch fails', async () => {
+    process.env.GITHUB_TOKEN = 'secret-token';
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    await withTestDb(async (db) => {
+      db.prepare(
+        'INSERT INTO github_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?)',
+      ).run(
+        'stars:mojoaar/one',
+        JSON.stringify({ stars: 12 }),
+        NOW.toISOString(),
+      );
+      const fetchMock = vi.fn().mockRejectedValue(new Error('network down'));
+      vi.stubGlobal('fetch', fetchMock);
+      expect(await getGithubStars(['mojoaar/one', 'mojoaar/two'])).toEqual({
+        'mojoaar/one': 12,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
 

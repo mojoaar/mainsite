@@ -4,7 +4,7 @@ import { getEnv } from '../lib/env';
 import { safeHttpUrl } from '../lib/links';
 
 export const GITHUB_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-export const GITHUB_FETCH_TIMEOUT_MS = 8000;
+export const GITHUB_FETCH_TIMEOUT_MS = 4000;
 
 const GITHUB_GRAPHQL_URL = 'https://api.github.com/graphql';
 const GITHUB_API_URL = 'https://api.github.com';
@@ -334,12 +334,41 @@ function buildActivity(
   };
 }
 
-interface CacheEntry {
-  activity: GithubActivity;
-  fetchedAt: string;
+const IN_FLIGHT_KEY = Symbol.for('mainsite.github.inflight');
+
+function inFlightRefreshes(): Map<string, Promise<unknown>> {
+  const store = globalThis as Record<
+    symbol,
+    Map<string, Promise<unknown>> | undefined
+  >;
+  let refreshes = store[IN_FLIGHT_KEY];
+  if (!refreshes) {
+    refreshes = new Map();
+    store[IN_FLIGHT_KEY] = refreshes;
+  }
+  return refreshes;
 }
 
-function readCache(key: string): CacheEntry | null {
+function joinRefresh<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const refreshes = inFlightRefreshes();
+  const existing = refreshes.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
+  const promise = run().finally(() => {
+    if (refreshes.get(key) === promise) refreshes.delete(key);
+  });
+  refreshes.set(key, promise);
+  return promise;
+}
+
+function isFresh(fetchedAt: string): boolean {
+  const age = Date.now() - new Date(fetchedAt).getTime();
+  return age >= 0 && age < GITHUB_CACHE_TTL_MS;
+}
+
+function readCacheEntry<T>(
+  key: string,
+  schema: z.ZodType<T>,
+): { value: T; fetchedAt: string } | null {
   try {
     const row = getDb()
       .prepare(
@@ -347,21 +376,25 @@ function readCache(key: string): CacheEntry | null {
       )
       .get(key) as { payload: string; fetched_at: string } | undefined;
     if (!row) return null;
-    const parsed = activitySchema.safeParse(JSON.parse(row.payload));
+    const parsed = schema.safeParse(JSON.parse(row.payload));
     if (!parsed.success) return null;
-    return { activity: parsed.data, fetchedAt: row.fetched_at };
+    return { value: parsed.data, fetchedAt: row.fetched_at };
   } catch {
     return null;
   }
 }
 
-function writeCache(key: string, activity: GithubActivity, fetchedAt: string) {
+function writeCacheEntry(
+  key: string,
+  payload: unknown,
+  fetchedAt: string,
+): void {
   try {
     getDb()
       .prepare(
         'INSERT INTO github_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at',
       )
-      .run(key, JSON.stringify(activity), fetchedAt);
+      .run(key, JSON.stringify(payload), fetchedAt);
   } catch {
     // The widget is optional; a cache failure should not break the page.
   }
@@ -403,21 +436,36 @@ async function fetchGithub(handle: string): Promise<GithubActivity | null> {
   }
 }
 
+function refreshActivity(
+  key: string,
+  login: string,
+  fallback: GithubActivity | null,
+): Promise<GithubActivity | null> {
+  return joinRefresh(key, async () => {
+    try {
+      const fresh = await fetchGithub(login);
+      if (!fresh) return fallback;
+      writeCacheEntry(key, fresh, new Date().toISOString());
+      return fresh;
+    } catch {
+      return fallback;
+    }
+  });
+}
+
 export async function getGithubActivity(
   handle: string,
 ): Promise<GithubActivity | null> {
   const login = handle.trim();
   if (!githubToken() || !GITHUB_USERNAME.test(login)) return null;
   const key = `activity:${login.toLowerCase()}`;
-  const cached = readCache(key);
+  const cached = readCacheEntry(key, activitySchema);
+  if (cached && isFresh(cached.fetchedAt)) return cached.value;
   if (cached) {
-    const age = Date.now() - new Date(cached.fetchedAt).getTime();
-    if (age >= 0 && age < GITHUB_CACHE_TTL_MS) return cached.activity;
+    void refreshActivity(key, login, cached.value).catch(() => cached.value);
+    return cached.value;
   }
-  const fresh = await fetchGithub(login);
-  if (!fresh) return cached?.activity ?? null;
-  writeCache(key, fresh, new Date().toISOString());
-  return fresh;
+  return refreshActivity(key, login, null).catch(() => null);
 }
 
 export function githubRepoFromUrl(
@@ -441,35 +489,39 @@ export function githubRepoFromUrl(
   }
 }
 
-function readStarsCache(
-  key: string,
-): { stars: number; fetchedAt: string } | null {
+function readStarsCaches(
+  keys: string[],
+): Map<string, { stars: number; fetchedAt: string }> {
+  const result = new Map<string, { stars: number; fetchedAt: string }>();
+  if (keys.length === 0) return result;
   try {
-    const row = getDb()
+    const placeholders = keys.map(() => '?').join(', ');
+    const rows = getDb()
       .prepare(
-        'SELECT payload, fetched_at FROM github_cache WHERE cache_key = ?',
+        `SELECT cache_key, payload, fetched_at FROM github_cache WHERE cache_key IN (${placeholders})`,
       )
-      .get(key) as { payload: string; fetched_at: string } | undefined;
-    if (!row) return null;
-    const parsed = starsCacheSchema.safeParse(JSON.parse(row.payload));
-    return parsed.success
-      ? { stars: parsed.data.stars, fetchedAt: row.fetched_at }
-      : null;
+      .all(...keys) as {
+      cache_key: string;
+      payload: string;
+      fetched_at: string;
+    }[];
+    for (const row of rows) {
+      try {
+        const parsed = starsCacheSchema.safeParse(JSON.parse(row.payload));
+        if (parsed.success) {
+          result.set(row.cache_key, {
+            stars: parsed.data.stars,
+            fetchedAt: row.fetched_at,
+          });
+        }
+      } catch {
+        // Ignore a malformed cached payload and refetch it.
+      }
+    }
   } catch {
-    return null;
+    return new Map();
   }
-}
-
-function writeStarsCache(key: string, stars: number, fetchedAt: string) {
-  try {
-    getDb()
-      .prepare(
-        'INSERT INTO github_cache (cache_key, payload, fetched_at) VALUES (?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at',
-      )
-      .run(key, JSON.stringify({ stars }), fetchedAt);
-  } catch {
-    // Star counts are optional; a cache failure should not break the page.
-  }
+  return result;
 }
 
 async function fetchStars(fullName: string): Promise<number | null> {
@@ -496,6 +548,23 @@ async function fetchStars(fullName: string): Promise<number | null> {
   }
 }
 
+function refreshStars(
+  key: string,
+  fullName: string,
+  fallback: number | null,
+): Promise<number | null> {
+  return joinRefresh(key, async () => {
+    try {
+      const fresh = await fetchStars(fullName);
+      if (fresh === null) return fallback;
+      writeCacheEntry(key, { stars: fresh }, new Date().toISOString());
+      return fresh;
+    } catch {
+      return fallback;
+    }
+  });
+}
+
 export async function getGithubStars(
   repoFullNames: string[],
 ): Promise<Record<string, number>> {
@@ -506,22 +575,23 @@ export async function getGithubStars(
         .filter((name) => GITHUB_FULL_NAME.test(name)),
     ),
   ];
+  if (names.length === 0) return {};
+  const cachedByName = readStarsCaches(names.map((name) => `stars:${name}`));
   const entries = await Promise.all(
     names.map(async (fullName) => {
       const key = `stars:${fullName}`;
-      const cached = readStarsCache(key);
+      const cached = cachedByName.get(key);
+      if (cached && isFresh(cached.fetchedAt)) {
+        return [fullName, cached.stars] as const;
+      }
       if (cached) {
-        const age = Date.now() - new Date(cached.fetchedAt).getTime();
-        if (age >= 0 && age < GITHUB_CACHE_TTL_MS) {
-          return [fullName, cached.stars] as const;
-        }
+        void refreshStars(key, fullName, cached.stars).catch(
+          () => cached.stars,
+        );
+        return [fullName, cached.stars] as const;
       }
-      const fresh = await fetchStars(fullName);
-      if (fresh === null) {
-        return cached ? ([fullName, cached.stars] as const) : null;
-      }
-      writeStarsCache(key, fresh, new Date().toISOString());
-      return [fullName, fresh] as const;
+      const fresh = await refreshStars(key, fullName, null).catch(() => null);
+      return fresh === null ? null : ([fullName, fresh] as const);
     }),
   );
   return Object.fromEntries(

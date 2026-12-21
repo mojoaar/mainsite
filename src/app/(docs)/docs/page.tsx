@@ -807,15 +807,24 @@ curl -s -H "Authorization: Bearer mst_..." \\
             commits, pull requests, issues, reviews, current streak, followers,
             public repositories, a contribution heatmap, top languages, and
             recent repositories. Without the token, or when GitHub is
-            unavailable, the section is omitted without an error. Results are
-            cached in SQLite for six hours and stale cache is used as fallback.
+            unavailable, the section is omitted without an error. The section
+            streams in after the rest of the page through a Suspense boundary,
+            so GitHub latency does not block first paint. Results are cached in
+            SQLite for six hours with stale-while-revalidate rendering: fresh
+            entries return immediately, stale entries render immediately while
+            one background refresh per key runs, and missing entries wait for
+            one shared fetch. Fetch failures keep stale data or omit the section
+            without an error, and requests time out after four seconds.
           </p>
           <p>
-            Public projects that link to github.com also show a star count
-            badge, and cards with both a website and repository URL link to both
-            with a GitHub icon. Star counts come from the GitHub REST API and
-            use the same six-hour SQLite cache. Fetching uses the token when
-            configured and works unauthenticated at a lower rate limit; failures
+            Public projects that link to github.com also show a star count badge
+            inside their card badges through a Suspense boundary, and cards with
+            both a website and repository URL link to both with a GitHub icon.
+            Star counts come from the GitHub REST API and use the same six-hour
+            SQLite cache. Requested star cache rows are read in one batched
+            query and each stale or missing repository refreshes at most once
+            concurrently. Fetching uses the token when configured and works
+            unauthenticated at a lower rate limit; failures keep stale counts or
             simply hide the badge. Private projects never show stars or
             repository links publicly.
           </p>

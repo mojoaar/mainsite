@@ -1,22 +1,20 @@
-import { ArrowUpRight, MapPin, Star } from 'lucide-react';
+import { ArrowUpRight, MapPin } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
+import { Suspense } from 'react';
 import type { HomeViewProps } from '../../../lib/design';
 import { getEnv } from '../../../lib/env';
 import { isAvatarAssetPath, safeHttpUrl } from '../../../lib/links';
 import { apiVersion } from '../../../lib/version';
-import {
-  getGithubActivity,
-  getGithubStars,
-  githubRepoFromUrl,
-} from '../../../services/github';
+import { githubRepoFromUrl } from '../../../services/github';
 import { BackToTop } from '../../BackToTop';
 import { GitHubIcon } from '../../GitHubIcon';
 import { SeasonalEffect } from '../../SeasonalEffect';
 import { SeasonalToggle } from '../../SeasonalToggle';
 import { ThemeToggle } from '../../ThemeToggle';
 import { TypewriterText } from '../../TypewriterText';
-import { GithubSection } from './GithubSection';
+import { GithubSectionLoader } from './GithubSectionLoader';
+import { ProjectStars } from './ProjectStars';
 import {
   aboutParagraphs,
   brandHref,
@@ -46,16 +44,6 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
   const releaseUrl = sourceRepo
     ? `${sourceRepo.replace(/\/+$/, '').replace(/\.git$/i, '')}/releases/tag/v${encodeURIComponent(apiVersion)}`
     : null;
-  const projectRepoNames = projects.flatMap((project) => {
-    if (project.visibility !== 'public') return [];
-    const repo =
-      githubRepoFromUrl(project.url) ?? githubRepoFromUrl(project.repoUrl);
-    return repo ? [repo] : [];
-  });
-  const [githubActivity, githubStars] = await Promise.all([
-    getGithubActivity(profile.handle),
-    getGithubStars(projectRepoNames),
-  ]);
   const currentRole =
     experience.find((item) => item.endDate === null) ?? experience[0];
   const terminalFacts = [
@@ -271,7 +259,6 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                     ? null
                     : (githubRepoFromUrl(project.url) ??
                       githubRepoFromUrl(project.repoUrl));
-                  const stars = repo ? githubStars[repo] : undefined;
                   const primaryIsRepo = href
                     ? githubRepoFromUrl(href) !== null
                     : false;
@@ -286,24 +273,10 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                           {String(index + 1).padStart(2, '0')}
                         </span>
                         <span className="or-card__badges">
-                          {stars !== undefined && (
-                            <span
-                              className="or-card__stars"
-                              data-testid="project-stars"
-                              role="img"
-                              aria-label={t('projects.stars', {
-                                count: stars,
-                              })}
-                            >
-                              <GitHubIcon size={14} />
-                              <Star aria-hidden="true" size={12} />
-                              <span aria-hidden="true">
-                                {new Intl.NumberFormat(locale, {
-                                  notation: 'compact',
-                                  maximumFractionDigits: 1,
-                                }).format(stars)}
-                              </span>
-                            </span>
+                          {repo && (
+                            <Suspense fallback={null}>
+                              <ProjectStars repo={repo} locale={locale} />
+                            </Suspense>
                           )}
                           <span className="or-tag">
                             {isPrivate
@@ -451,9 +424,9 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
             </div>
           </section>
         )}
-        {githubActivity && (
-          <GithubSection activity={githubActivity} locale={locale} />
-        )}
+        <Suspense fallback={null}>
+          <GithubSectionLoader handle={profile.handle} locale={locale} />
+        </Suspense>
       </main>
 
       <footer className="or-footer">

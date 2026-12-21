@@ -106,3 +106,20 @@ export function getRevision(id: number): RevisionDetail | null {
   }
   return { ...record, snapshot };
 }
+
+export function latestPublicRevisionAt(): string | null {
+  try {
+    const row = getDb()
+      .prepare(
+        `SELECT MAX(created_at) AS latest
+         FROM revisions
+         WHERE CASE
+           WHEN json_valid(snapshot) THEN json_extract(snapshot, '$.entity.published')
+         END = 1`,
+      )
+      .get() as { latest: string | null } | undefined;
+    return row?.latest ?? null;
+  } catch {
+    return null;
+  }
+}

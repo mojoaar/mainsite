@@ -60,6 +60,14 @@ for (const { path, lang, otherPath, otherLang } of locales) {
       await expect(
         rtopProject.locator('a[href="https://github.com/mojoaar/rtop"]'),
       ).toHaveCount(1);
+      await expect(atlascmdbProject.getByTestId('project-stars')).toBeVisible();
+      await expect(atlascmdbProject.getByTestId('project-stars')).toContainText(
+        '12',
+      );
+      await expect(rtopProject.getByTestId('project-stars')).toBeVisible();
+      await expect(rtopProject.getByTestId('project-stars')).toContainText(
+        '21',
+      );
 
       await expect(page.getByTestId('experience-row')).toHaveCount(8);
       await expect(page.locator('#skills li')).toHaveCount(36);
