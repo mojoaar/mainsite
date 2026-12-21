@@ -22,7 +22,7 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Optional Umami analytics script, admin panel, and stats endpoints.
 - Localized custom 404 pages at `/` and `/da`, a public error boundary with retry, and a bilingual global error fallback for root layout failures. Status screens use a skip link, keep the language switch, and adapt to small screens.
 - Security headers including a runtime Content-Security-Policy, a non-root standalone Docker image, and a GHCR release workflow.
-- GitHub Actions security workflow running CodeQL and a production-only `npm audit`, Dependabot version updates for npm, Actions, and Docker, and SBOM plus build provenance attestations on published images.
+- GitHub Actions verification that gates CI and every image publish on a production dependency audit (`npm audit --omit=dev --audit-level=high`), a security workflow running CodeQL on pushes and pull requests with a weekly production audit, Dependabot version updates for npm, Actions, and Docker, and SBOM plus build provenance attestations on published images.
 
 ## Local development
 
@@ -290,15 +290,15 @@ Release process:
 3. Verify locally: `node scripts/check-version.mjs v1.1.0` (checks the package.json version, the package-lock.json root `packages[""].version`, that the tag matches `v<package.json version>`, and that `CHANGELOG.md` has `## [<version>]`). Running the script without a tag argument checks package.json, package-lock.json, and the changelog; it prints the verified version on success.
 4. Commit, then tag after merging: `git tag v1.1.0 && git push origin v1.1.0`.
 
-GitHub Actions verification lives in the reusable workflow `.github/workflows/verify.yml`: `npm ci`, typecheck, lint, format check, unit tests, production build, and Playwright e2e tests, plus the version/changelog check on version tags.
+GitHub Actions verification lives in the reusable workflow `.github/workflows/verify.yml`: `npm ci`, a production dependency audit (`npm audit --omit=dev --audit-level=high`), typecheck, lint, format check, unit tests, production build, and Playwright e2e tests, plus the version/changelog check on version tags.
 
 - `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It calls the verify workflow once, and after a successful `main` push publishes `ghcr.io/mojoaar/mainsite` with tags `edge` and `sha-<commit>`. Main pushes do not run verification twice.
 - `.github/workflows/release.yml` runs on tags `v*`. It calls the same verify workflow (including the version/changelog check), publishes tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`, then creates or updates the GitHub Release with notes from the matching `CHANGELOG.md` section.
 - The publish job has `packages: write`; the release job has `contents: write` to create GitHub Releases; the verify workflow only has `contents: read`. Publishing uses concurrency with cancellation disabled.
 
-Security scanning lives in `.github/workflows/security.yml`: CodeQL analysis (advanced setup, `build-mode: none`, JavaScript/TypeScript) runs on pushes, pull requests, and a weekly schedule, and a production-only `npm audit --omit=dev --audit-level=high` gates the shipped dependencies. Published images carry a generated SBOM and `provenance: mode=max` build attestations, and `.github/dependabot.yml` keeps npm, GitHub Actions, and Docker dependencies current with grouped weekly pull requests. Repository settings: secret scanning and push protection are already enabled; enable Dependabot security updates in repository settings if desired; keep CodeQL default setup off because the workflow is advanced setup. Dev-only `npm audit` findings in `drizzle-kit` are not shipped in the runtime image and stay outside the production gate.
+Security scanning lives in `.github/workflows/security.yml`: CodeQL analysis (advanced setup, `build-mode: none`, JavaScript/TypeScript) runs on pushes, pull requests, and a weekly schedule, while the production audit (`npm audit --omit=dev --audit-level=high`) runs weekly on the schedule and on manual dispatch. The same production audit also runs in the reusable verification workflow, so it gates CI and every image publish. Published images carry a generated SBOM and `provenance: mode=max` build attestations, and `.github/dependabot.yml` keeps npm and GitHub Actions dependencies current with grouped weekly pull requests and Docker dependencies with individual weekly pull requests. Repository settings: secret scanning and push protection are already enabled; enable Dependabot security updates in repository settings if desired; keep CodeQL default setup off because the workflow is advanced setup. Dev-only `npm audit` findings in `drizzle-kit` are not shipped in the runtime image and stay outside the production gate.
 
-The latest release is `v1.0.2`; see `CHANGELOG.md` for release notes.
+The latest release is `v1.1.0`; see `CHANGELOG.md` for release notes.
 
 ## Tests and checks
 
@@ -309,7 +309,7 @@ npm run format:check
 npm test
 npm run build
 npm run e2e
-node scripts/check-version.mjs v1.0.2
+node scripts/check-version.mjs "v$(node -p \"require('./package.json').version\")"
 ```
 
 `npm run e2e` uses Playwright; install browsers once with `npx playwright install chromium`. The Playwright dev server uses port 3100 by default.

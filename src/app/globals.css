@@ -30,7 +30,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme]) {
+  html[data-global-error]:not([data-theme]) {
+    color-scheme: dark;
     --bg: #0d1014;
     --surface: #141920;
     --surface-2: #1c232c;

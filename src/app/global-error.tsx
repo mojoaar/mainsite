@@ -10,7 +10,7 @@ export default function GlobalError({
   retry: () => void;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning data-global-error>
       <head>
         <title>Something went wrong / Noget gik galt</title>
       </head>

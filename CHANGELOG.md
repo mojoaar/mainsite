@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- Add a GitHub Actions security workflow that runs CodeQL analysis (JavaScript/TypeScript) on pushes, pull requests, and a weekly schedule, and gates a production-only `npm audit --omit=dev --audit-level=high`.
+- Add a production dependency audit (`npm audit --omit=dev --audit-level=high`) to the reusable verification workflow so CI and every image publish are gated on it, and a GitHub Actions security workflow that runs CodeQL analysis (JavaScript/TypeScript) on pushes, pull requests, and a weekly schedule with the production audit on the weekly schedule and manual dispatch.
 - Add Dependabot version updates for npm, GitHub Actions, and Docker dependencies, and generate SBOM plus build provenance attestations on published images.
 
 ## [1.1.0] - 2026-12-21

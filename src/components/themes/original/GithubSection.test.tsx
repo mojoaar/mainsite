@@ -50,8 +50,10 @@ describe('GithubSection', () => {
     const region = html.match(/<div class="or-gh-calendar-scroll"[^>]*>/)?.[0];
     expect(region).toContain('role="region"');
     expect(region).toContain('aria-label="Contributions calendar"');
+    expect(region).toContain('tabindex="0"');
     const calendar = html.match(/<div class="or-gh-calendar"[^>]*>/)?.[0];
     expect(calendar).toContain('role="group"');
+    expect(calendar).not.toContain('aria-hidden="true"');
     expect(calendar).toContain(
       'aria-label="3 contributions in the last 12 months"',
     );

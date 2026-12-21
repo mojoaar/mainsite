@@ -31,8 +31,14 @@ describe('LocaleError', () => {
     );
     expect(html).toContain('Noget gik galt');
     expect(html).toContain('Prøv igen');
-    expect(html).toContain('href="/da"');
-    expect(html).toContain('href="/"');
+    const homeLink = html.match(
+      /<a[^>]*data-testid="status-home-link"[^>]*>/,
+    )?.[0];
+    expect(homeLink).toContain('href="/da"');
+    const languageLink = html.match(
+      /<a[^>]*data-testid="status-language-link"[^>]*>/,
+    )?.[0];
+    expect(languageLink).toContain('href="/"');
     expect(html).not.toContain('sensitive detail');
   });
 });

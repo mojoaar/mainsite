@@ -5,6 +5,7 @@ const cases = [
     path: '/does-not-exist',
     lang: 'en',
     title: 'Page not found',
+    description: 'The page you are looking for does not exist or has moved.',
     home: '/',
     langHref: '/da',
   },
@@ -12,16 +13,27 @@ const cases = [
     path: '/da/does-not-exist',
     lang: 'da',
     title: 'Siden blev ikke fundet',
+    description: 'Siden, du leder efter, findes ikke eller er flyttet.',
     home: '/da',
     langHref: '/',
   },
 ];
 
 for (const item of cases) {
-  test(`localized 404 for ${item.path}`, async ({ page }) => {
+  test(`localized 404 for ${item.path}`, async ({ page, request }) => {
     const response = await page.goto(item.path);
     expect(response?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('lang', item.lang);
+
+    // Assert the localized document metadata from the server response, which
+    // is what crawlers read. The client-side metadata boundary reverts the
+    // not-found title after hydration, so this checks the emitted HTML.
+    const html = await request.get(item.path).then((res) => res.text());
+    expect(html).toMatch(
+      new RegExp(`<title>${item.title} \\| johansen\\.foo</title>`),
+    );
+    expect(html).toContain(`content="${item.description}"`);
+
     await expect(page.getByTestId('status-screen')).toHaveAttribute(
       'data-status',
       'not-found',
@@ -41,11 +53,16 @@ for (const item of cases) {
       'href',
       item.langHref,
     );
-    await page.setViewportSize({ width: 320, height: 740 });
-    const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-    }));
-    expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(
+        scrollWidth,
+        `no horizontal overflow at ${width}px`,
+      ).toBeLessThanOrEqual(innerWidth);
+    }
   });
 }

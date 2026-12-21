@@ -1110,20 +1110,21 @@ docker compose exec app npm run seed`}</code>
           </p>
           <p>
             GitHub Actions verification runs in the reusable workflow{' '}
-            <code>.github/workflows/verify.yml</code>: typecheck, lint, format
-            check, unit tests, production build, and Playwright e2e, plus the
-            tag/version/changelog check on version tags. The CI workflow runs on
-            pull requests and pushes to main, calls verify once, and after a
-            successful main push publishes <code>edge</code> and a commit sha
-            tag for linux/amd64 to GHCR; main pushes do not verify twice. The
-            release workflow runs on tags <code>v*</code>, calls the same verify
-            workflow, publishes version tags <code>X.Y.Z</code>,{' '}
-            <code>X.Y</code>, <code>latest</code>, and a commit sha tag, then
-            creates or updates the GitHub Release from the matching{' '}
-            <code>CHANGELOG.md</code> section. The verify workflow has only
-            contents read permission, the publish job has package write
-            permission, the release job has contents write permission, and
-            publishing disables concurrency cancellation.
+            <code>.github/workflows/verify.yml</code>: install, a production
+            dependency audit, typecheck, lint, format check, unit tests,
+            production build, and Playwright e2e, plus the tag/version/changelog
+            check on version tags. The CI workflow runs on pull requests and
+            pushes to main, calls verify once, and after a successful main push
+            publishes <code>edge</code> and a commit sha tag for linux/amd64 to
+            GHCR; main pushes do not verify twice. The release workflow runs on
+            tags <code>v*</code>, calls the same verify workflow, publishes
+            version tags <code>X.Y.Z</code>, <code>X.Y</code>,{' '}
+            <code>latest</code>, and a commit sha tag, then creates or updates
+            the GitHub Release from the matching <code>CHANGELOG.md</code>{' '}
+            section. The verify workflow has only contents read permission, the
+            publish job has package write permission, the release job has
+            contents write permission, and publishing disables concurrency
+            cancellation.
           </p>
           <p>
             Security scanning runs in{' '}
@@ -1131,16 +1132,20 @@ docker compose exec app npm run seed`}</code>
             (advanced setup, <code>build-mode: none</code>,
             JavaScript/TypeScript) on pushes, pull requests, and a weekly
             schedule, plus a production-only{' '}
-            <code>npm audit --omit=dev --audit-level=high</code> gate. Published
-            images carry a generated SBOM and <code>provenance: mode=max</code>{' '}
-            build attestations, and <code>.github/dependabot.yml</code> keeps
-            npm, GitHub Actions, and Docker dependencies current with grouped
-            weekly pull requests. Repository settings: secret scanning and push
-            protection are already enabled; enable Dependabot security updates
-            in repository settings if desired; keep CodeQL default setup off
-            because the workflow is advanced setup. Dev-only{' '}
-            <code>npm audit</code> findings in <code>drizzle-kit</code> are not
-            shipped in the runtime image and stay outside the production gate.
+            <code>npm audit --omit=dev --audit-level=high</code> on the weekly
+            schedule and manual dispatch. The same production audit also runs in
+            the reusable verification workflow, so it gates CI and every image
+            publish. Published images carry a generated SBOM and{' '}
+            <code>provenance: mode=max</code> build attestations, and{' '}
+            <code>.github/dependabot.yml</code> keeps npm and GitHub Actions
+            dependencies current with grouped weekly pull requests and Docker
+            dependencies with individual weekly pull requests. Repository
+            settings: secret scanning and push protection are already enabled;
+            enable Dependabot security updates in repository settings if
+            desired; keep CodeQL default setup off because the workflow is
+            advanced setup. Dev-only <code>npm audit</code> findings in{' '}
+            <code>drizzle-kit</code> are not shipped in the runtime image and
+            stay outside the production gate.
           </p>
         </section>
 

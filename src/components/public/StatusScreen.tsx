@@ -74,11 +74,10 @@ export function StatusScreen({
               className="lang-link"
               href={languageHref}
               hrefLang={languageCode}
-              lang={languageCode}
               aria-label={languageLabel}
               data-testid="status-language-link"
             >
-              {languageCode.toUpperCase()}
+              <span lang={languageCode}>{languageCode.toUpperCase()}</span>
             </Link>
           </div>
         </div>
