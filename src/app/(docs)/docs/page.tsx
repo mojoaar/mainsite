@@ -323,7 +323,7 @@ export default function DocsPage() {
                     <code>sessions</code>, <code>api_tokens</code>
                   </td>
                   <td>
-                    Argon2id password hashes, hashed recovery codes, hashed
+                    Argon2id password hashes, HMAC-hashed recovery codes, hashed
                     session and token values. Plaintext tokens are shown once.
                   </td>
                 </tr>
@@ -438,9 +438,10 @@ export default function DocsPage() {
             <li>
               <strong>MFA:</strong> TOTP enrollment is required by default. On
               first login the admin scans a QR code or uses the secret, verifies
-              a code, and receives eight single-use recovery codes shown once.
-              TOTP codes are accepted within one 30-second step and a previously
-              used time step is rejected to prevent replay. Set{' '}
+              a code, and receives eight single-use 12-character recovery codes
+              formatted <code>XXXX-XXXX-XXXX</code> shown once. TOTP codes are
+              accepted within one 30-second step and a previously used time step
+              is rejected to prevent replay. Set{' '}
               <code>ADMIN_MFA_REQUIRED=false</code> to stop forcing enrollment
               for admins without TOTP; an admin who has already enrolled TOTP is
               always challenged for TOTP or a recovery code. MFA can still be

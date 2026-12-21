@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { getEnv } from '../lib/env';
 import { getAdminByUsername } from './bootstrap';
 import { hashPassword, verifyPassword } from './password';
@@ -8,6 +8,7 @@ import {
   SECOND_FACTOR_IP_LIMIT,
   SECOND_FACTOR_SESSION_LIMIT,
   isRateLimited,
+  rateKey,
   recordRateLimitFailure,
 } from './rate-limit';
 import { verifyAndConsumeRecoveryCode } from './recovery-codes';
@@ -25,10 +26,7 @@ export type SecondFactorLoginResult =
   | { ok: true; token: string; expiresAt: string }
   | { ok: false; reason: 'invalid' | 'rate_limited' };
 
-function sessionRateKey(prefix: string, token: string): string {
-  const digest = createHash('sha256').update(token).digest('hex');
-  return `${prefix}:${digest.slice(0, 16)}`;
-}
+const MAX_USERNAME_LENGTH = 256;
 
 let dummyHashPromise: Promise<string> | null = null;
 function getDummyHash(): Promise<string> {
@@ -43,11 +41,15 @@ export async function loginPassword(
 ): Promise<PasswordLoginResult> {
   const trimmedUsername = username.trim();
   const ipKey = `password:ip:${clientIp}`;
-  const userKey = `password:user:${trimmedUsername.toLowerCase()}`;
-  if (
-    isRateLimited(ipKey, PASSWORD_IP_LIMIT) ||
-    isRateLimited(userKey, PASSWORD_USER_LIMIT)
-  ) {
+  if (isRateLimited(ipKey, PASSWORD_IP_LIMIT)) {
+    return { stage: 'rate_limited' };
+  }
+  if (trimmedUsername.length > MAX_USERNAME_LENGTH) {
+    recordRateLimitFailure(ipKey);
+    return { stage: 'invalid' };
+  }
+  const userKey = rateKey('password:user', trimmedUsername.toLowerCase());
+  if (isRateLimited(userKey, PASSWORD_USER_LIMIT)) {
     return { stage: 'rate_limited' };
   }
 
@@ -83,7 +85,7 @@ export async function loginSecondFactor(
     return { ok: false, reason: 'invalid' };
   }
   const ipKey = `2fa:ip:${clientIp}`;
-  const sessionKey = sessionRateKey('2fa:session', pendingToken);
+  const sessionKey = rateKey('2fa:session', pendingToken);
   if (
     isRateLimited(ipKey, SECOND_FACTOR_IP_LIMIT) ||
     isRateLimited(sessionKey, SECOND_FACTOR_SESSION_LIMIT)
@@ -120,7 +122,7 @@ export async function loginRecoveryCode(
     return { ok: false, reason: 'invalid' };
   }
   const ipKey = `recovery:ip:${clientIp}`;
-  const sessionKey = sessionRateKey('recovery:session', pendingToken);
+  const sessionKey = rateKey('recovery:session', pendingToken);
   if (
     isRateLimited(ipKey, SECOND_FACTOR_IP_LIMIT) ||
     isRateLimited(sessionKey, SECOND_FACTOR_SESSION_LIMIT)

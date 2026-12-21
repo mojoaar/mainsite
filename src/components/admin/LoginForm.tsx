@@ -43,7 +43,7 @@ export function LoginForm({
               type="text"
               autoComplete="one-time-code"
               inputMode={mode === 'totp' ? 'numeric' : 'text'}
-              placeholder={mode === 'totp' ? '123456' : 'XXXXX-XXXXX'}
+              placeholder={mode === 'totp' ? '123456' : 'XXXX-XXXX-XXXX'}
               required
               autoFocus
             />

@@ -1,10 +1,11 @@
-import { createHash, randomInt } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { createHash, createHmac, randomInt } from 'node:crypto';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { recoveryCodes } from '../db/schema';
+import { getEnv } from '../lib/env';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const CODE_LENGTH = 10;
+const CODE_LENGTH = 12;
 const CODE_COUNT = 8;
 
 function normalizeRecoveryCode(code: string): string {
@@ -12,6 +13,14 @@ function normalizeRecoveryCode(code: string): string {
 }
 
 function hashRecoveryCode(normalized: string): string {
+  const { SESSION_SECRET } = getEnv();
+  const digest = createHmac('sha256', SESSION_SECRET)
+    .update(normalized)
+    .digest('hex');
+  return `hmac-v1:${digest}`;
+}
+
+function legacyHashRecoveryCode(normalized: string): string {
   return createHash('sha256').update(normalized).digest('hex');
 }
 
@@ -20,7 +29,7 @@ function generatePlainCode(): string {
   for (let i = 0; i < CODE_LENGTH; i += 1) {
     raw += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   }
-  return `${raw.slice(0, 5)}-${raw.slice(5)}`;
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
 }
 
 export async function generateRecoveryCodes(): Promise<{
@@ -40,17 +49,26 @@ export async function verifyAndConsumeRecoveryCode(
 ): Promise<boolean> {
   const normalized = normalizeRecoveryCode(code);
   if (!normalized) return false;
-  const codeHash = hashRecoveryCode(normalized);
-  const result = getDb()
-    .update(recoveryCodes)
-    .set({ usedAt: new Date().toISOString() })
+  const db = getDb();
+  const match = db
+    .select({ id: recoveryCodes.id })
+    .from(recoveryCodes)
     .where(
       and(
         eq(recoveryCodes.userId, userId),
-        eq(recoveryCodes.codeHash, codeHash),
+        inArray(recoveryCodes.codeHash, [
+          hashRecoveryCode(normalized),
+          legacyHashRecoveryCode(normalized),
+        ]),
         isNull(recoveryCodes.usedAt),
       ),
     )
+    .get();
+  if (!match) return false;
+  const result = db
+    .update(recoveryCodes)
+    .set({ usedAt: new Date().toISOString() })
+    .where(and(eq(recoveryCodes.id, match.id), isNull(recoveryCodes.usedAt)))
     .run();
   return result.changes > 0;
 }

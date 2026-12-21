@@ -1,6 +1,5 @@
 'use server';
 
-import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -31,6 +30,7 @@ import {
   REENROLL_CONFIRM_IP_LIMIT,
   REENROLL_CONFIRM_USER_LIMIT,
   isRateLimited,
+  rateKey,
   recordRateLimitFailure,
 } from '../../../../auth/rate-limit';
 import { requireAdmin } from '../../../../auth/require-admin';
@@ -72,11 +72,6 @@ async function verifyCurrentPassword(
   return verifyPassword(user.passwordHash, password);
 }
 
-function sessionRateKey(prefix: string, token: string): string {
-  const digest = createHash('sha256').update(token).digest('hex');
-  return `${prefix}:${digest.slice(0, 16)}`;
-}
-
 interface ReauthKeys {
   userKey: string;
   ipKey: string;
@@ -84,7 +79,7 @@ interface ReauthKeys {
 
 function reauthKeys(username: string, ip: string): ReauthKeys {
   return {
-    userKey: `reauth:user:${username.toLowerCase()}`,
+    userKey: rateKey('reauth:user', username.toLowerCase()),
     ipKey: `reauth:ip:${ip}`,
   };
 }
@@ -175,7 +170,7 @@ export async function confirmEnrollmentAction(
     return { error: 'Your session has expired. Please sign in again.' };
   }
   const ip = await clientIp();
-  const sessionKey = sessionRateKey('enroll:session', pendingToken);
+  const sessionKey = rateKey('enroll:session', pendingToken);
   const ipKey = `enroll:ip:${ip}`;
   if (
     isRateLimited(sessionKey, ENROLL_CONFIRM_SESSION_LIMIT) ||

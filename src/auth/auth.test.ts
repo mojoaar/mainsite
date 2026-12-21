@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -514,14 +515,50 @@ describe('TOTP', () => {
 
 describe('recovery codes', () => {
   it('generates 8 human-readable plain codes with separate hashes', async () => {
-    const { plain, hashes } = await generateRecoveryCodes();
-    expect(plain).toHaveLength(8);
-    expect(hashes).toHaveLength(8);
-    expect(new Set(plain).size).toBe(8);
-    plain.forEach((code, index) => {
-      expect(code).toMatch(/^[A-Z0-9]{5}-[A-Z0-9]{5}$/);
-      expect(hashes[index]).not.toBe(code);
-      expect(hashes[index]).not.toContain(code.replace('-', ''));
+    await withAuthTest(async () => {
+      const { plain, hashes } = await generateRecoveryCodes();
+      expect(plain).toHaveLength(8);
+      expect(hashes).toHaveLength(8);
+      expect(new Set(plain).size).toBe(8);
+      plain.forEach((code, index) => {
+        expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+        const normalized = code.replace(/-/g, '');
+        expect(normalized).toHaveLength(12);
+        expect(normalized).toMatch(/^[A-Z0-9]{12}$/);
+        const plainSha256 = createHash('sha256')
+          .update(normalized)
+          .digest('hex');
+        expect(hashes[index]).not.toBe(code);
+        expect(hashes[index]).not.toContain(normalized);
+        expect(hashes[index]).not.toBe(plainSha256);
+        expect(hashes[index].startsWith('hmac-v1:')).toBe(true);
+      });
+    });
+  });
+
+  it('consumes a stored legacy SHA-256 recovery code once', async () => {
+    await withAuthTest(async (db) => {
+      const admin = await seedAdmin();
+      const legacyCode = 'ABCDE-FGHJK';
+      const legacyHash = createHash('sha256')
+        .update('ABCDEFGHJK')
+        .digest('hex');
+      db.insert(recoveryCodes)
+        .values({ userId: admin.id, codeHash: legacyHash, usedAt: null })
+        .run();
+
+      expect(await verifyAndConsumeRecoveryCode(admin.id, legacyCode)).toBe(
+        true,
+      );
+      expect(await verifyAndConsumeRecoveryCode(admin.id, legacyCode)).toBe(
+        false,
+      );
+      const row = db
+        .select()
+        .from(recoveryCodes)
+        .where(eq(recoveryCodes.userId, admin.id))
+        .get();
+      expect(row?.usedAt).toBeTruthy();
     });
   });
 });
@@ -994,6 +1031,17 @@ describe('login flow', () => {
           '203.0.113.21',
         ),
       ).toEqual({ ok: false, reason: 'invalid' });
+    });
+  });
+
+  it('rejects usernames longer than 256 characters without creating a session', async () => {
+    await withAuthTest(async (db) => {
+      await seedAdmin();
+      const oversized = 'a'.repeat(257);
+      expect(
+        await loginPassword(oversized, 'admin-password', '203.0.113.25'),
+      ).toEqual({ stage: 'invalid' });
+      expect(db.select().from(sessions).all()).toHaveLength(0);
     });
   });
 
