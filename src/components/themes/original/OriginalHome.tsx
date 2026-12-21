@@ -17,6 +17,7 @@ import { SeasonalToggle } from '../../SeasonalToggle';
 import { ThemeToggle } from '../../ThemeToggle';
 import { TypewriterText } from '../../TypewriterText';
 import { GithubSectionLoader } from './GithubSectionLoader';
+import { loadProjectStars } from './project-stars';
 import { ProjectStars } from './ProjectStars';
 import {
   aboutParagraphs,
@@ -48,6 +49,9 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
   const releaseUrl = sourceRepo
     ? `${sourceRepo.replace(/\/+$/, '').replace(/\.git$/i, '')}/releases/tag/v${encodeURIComponent(apiVersion)}`
     : null;
+  const projectStars: Promise<Record<string, number>> = enabled.has('projects')
+    ? loadProjectStars(projects)
+    : Promise.resolve({});
   const currentRole =
     experience.find((item) => item.endDate === null) ?? experience[0];
   const terminalFacts = [
@@ -284,7 +288,11 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                         <span className="or-card__badges">
                           {repo && (
                             <Suspense fallback={null}>
-                              <ProjectStars repo={repo} locale={locale} />
+                              <ProjectStars
+                                repo={repo}
+                                locale={locale}
+                                stars={projectStars}
+                              />
                             </Suspense>
                           )}
                           <span className="or-tag">

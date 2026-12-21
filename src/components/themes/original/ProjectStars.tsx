@@ -1,24 +1,24 @@
 import { Star } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
-import { getGithubStars } from '../../../services/github';
 import type { Locale } from '../../../services/types';
 import { GitHubIcon } from '../../GitHubIcon';
 
 interface ProjectStarsProps {
   repo: string;
   locale: Locale;
+  stars: Promise<Record<string, number>>;
 }
 
-export async function ProjectStars({ repo, locale }: ProjectStarsProps) {
-  const stars = (await getGithubStars([repo]))[repo];
-  if (stars === undefined) return null;
+export async function ProjectStars({ repo, locale, stars }: ProjectStarsProps) {
+  const count = (await stars)[repo];
+  if (count === undefined) return null;
   const t = await getTranslations({ locale, namespace: 'projects' });
   return (
     <span
       className="or-card__stars"
       data-testid="project-stars"
       role="img"
-      aria-label={t('stars', { count: stars })}
+      aria-label={t('stars', { count })}
     >
       <GitHubIcon size={14} />
       <Star aria-hidden="true" size={12} />
@@ -26,7 +26,7 @@ export async function ProjectStars({ repo, locale }: ProjectStarsProps) {
         {new Intl.NumberFormat(locale, {
           notation: 'compact',
           maximumFractionDigits: 1,
-        }).format(stars)}
+        }).format(count)}
       </span>
     </span>
   );
