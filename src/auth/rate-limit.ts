@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import { getEnv } from '../lib/env';
 
 export const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 export const MAX_RATE_LIMIT_KEYS = 10_000;
@@ -23,7 +24,9 @@ const windows = new Map<string, RateLimitWindow>();
 const PRUNE_THRESHOLD = 2_048;
 
 export function rateKey(scope: string, value: string): string {
-  const digest = createHash('sha256').update(value).digest('hex');
+  const digest = createHmac('sha256', getEnv().SESSION_SECRET)
+    .update(value)
+    .digest('hex');
   return `${scope}:${digest.slice(0, 16)}`;
 }
 

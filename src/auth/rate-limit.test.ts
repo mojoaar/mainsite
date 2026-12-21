@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { createHmac } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   MAX_RATE_LIMIT_KEYS,
   RATE_LIMIT_WINDOW_MS,
@@ -9,8 +10,17 @@ import {
   resetRateLimits,
 } from './rate-limit';
 
+const TEST_SECRET = 'rate-limit-test-secret-0123456789';
+const originalSessionSecret = process.env.SESSION_SECRET;
+
+beforeEach(() => {
+  process.env.SESSION_SECRET = TEST_SECRET;
+});
+
 afterEach(() => {
   resetRateLimits();
+  if (originalSessionSecret === undefined) delete process.env.SESSION_SECRET;
+  else process.env.SESSION_SECRET = originalSessionSecret;
 });
 
 describe('rate limit storage', () => {
@@ -62,5 +72,20 @@ describe('rate limit storage', () => {
     expect(key).not.toContain('SomeUser');
     expect(key).not.toContain('someuser');
     expect(rateKey('password:user', 'SomeUser')).toBe(key);
+  });
+
+  it('keys with an HMAC-SHA256 digest of the value', () => {
+    const digest = createHmac('sha256', TEST_SECRET)
+      .update('SomeUser')
+      .digest('hex');
+    expect(rateKey('password:user', 'SomeUser')).toBe(
+      `password:user:${digest.slice(0, 16)}`,
+    );
+  });
+
+  it('produces a different key under a different secret', () => {
+    const first = rateKey('password:user', 'SomeUser');
+    process.env.SESSION_SECRET = 'another-secret-0123456789012345678901';
+    expect(rateKey('password:user', 'SomeUser')).not.toBe(first);
   });
 });

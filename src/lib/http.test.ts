@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppError } from './errors';
 import { readJson, route } from './http';
 
@@ -87,6 +87,7 @@ describe('readJson', () => {
 
   it('stops reading at the first excess chunk without draining the rest', async () => {
     let pulls = 0;
+    const cancel = vi.fn(() => Promise.resolve());
     const stream = new ReadableStream<Uint8Array>({
       pull(controller) {
         pulls += 1;
@@ -99,6 +100,7 @@ describe('readJson', () => {
           return new Promise<never>(() => {});
         }
       },
+      cancel,
     });
     const request = new Request('http://localhost/api/v1/profile', {
       method: 'PATCH',
@@ -112,5 +114,6 @@ describe('readJson', () => {
       code: 'payload_too_large',
       status: 413,
     });
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
