@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { getDb } from '../db/client';
+import { getDb, type Db } from '../db/client';
+import { getEnv } from '../lib/env';
 import {
   dataVolumeFreeBytes,
   getResourceSamplerStatus,
@@ -31,6 +32,44 @@ const RANGE_MS: Record<StatsRange, number> = {
   '30d': 30 * 24 * 3_600_000,
 };
 
+export const STORAGE_BREAKDOWN_TTL_MS = 30_000;
+
+interface StorageStats {
+  storage: StorageBreakdown | null;
+  volumeFreeBytes: number | null;
+}
+
+let storageCache: {
+  dbPath: string;
+  expiresAt: number;
+  value: StorageStats;
+} | null = null;
+
+export function clearStorageStatsCache(): void {
+  storageCache = null;
+}
+
+function cachedStorageStats(db: Db, dbPath: string): StorageStats {
+  const now = Date.now();
+  if (
+    storageCache &&
+    storageCache.dbPath === dbPath &&
+    now < storageCache.expiresAt
+  ) {
+    return storageCache.value;
+  }
+  const value: StorageStats = {
+    storage: readStorageBreakdown(db),
+    volumeFreeBytes: dataVolumeFreeBytes(),
+  };
+  storageCache = {
+    dbPath,
+    expiresAt: now + STORAGE_BREAKDOWN_TTL_MS,
+    value,
+  };
+  return value;
+}
+
 export function rangeMs(range: StatsRange): number {
   return RANGE_MS[range];
 }
@@ -59,19 +98,15 @@ const SELECT_COLUMNS = `ts,
   network_ingress_bps AS networkIngressBps,
   network_egress_bps AS networkEgressBps`;
 
-export function getStorageStats(): {
-  storage: StorageBreakdown | null;
-  volumeFreeBytes: number | null;
-} {
-  return {
-    storage: readStorageBreakdown(getDb()),
-    volumeFreeBytes: dataVolumeFreeBytes(),
-  };
+export function getStorageStats(): StorageStats {
+  const db = getDb();
+  return cachedStorageStats(db, getEnv().DATABASE_PATH);
 }
 
 export function getResourceStats(range: StatsRange): ResourceStats {
   const now = Date.now();
   const db = getDb();
+  const storageStats = cachedStorageStats(db, getEnv().DATABASE_PATH);
   const current =
     (db
       .prepare(
@@ -89,7 +124,7 @@ export function getResourceStats(range: StatsRange): ResourceStats {
     current,
     sampler: getResourceSamplerStatus(),
     history,
-    storage: readStorageBreakdown(db),
-    volumeFreeBytes: dataVolumeFreeBytes(),
+    storage: storageStats.storage,
+    volumeFreeBytes: storageStats.volumeFreeBytes,
   };
 }

@@ -1,12 +1,10 @@
 import type { ReactElement } from 'react';
 import type { StatsRange } from '../../../services/stats';
 import {
-  getUmamiOverview,
-  getUmamiPages,
+  getUmamiReport,
   isUmamiApiConfigured,
   type UmamiEntry,
-  type UmamiOverview,
-  type UmamiPages,
+  type UmamiReport,
 } from '../../../services/umami';
 
 type UmamiPanelProps = {
@@ -84,13 +82,9 @@ export default async function UmamiPanel({
     );
   }
 
-  let overview: UmamiOverview;
-  let pages: UmamiPages;
+  let report: UmamiReport;
   try {
-    [overview, pages] = await Promise.all([
-      getUmamiOverview(range),
-      getUmamiPages(range),
-    ]);
+    report = await getUmamiReport(range);
   } catch {
     return (
       <UmamiSection>
@@ -98,6 +92,7 @@ export default async function UmamiPanel({
       </UmamiSection>
     );
   }
+  const { overview, pages } = report;
 
   const cards = [
     { label: 'Pageviews', value: formatNumber(overview.pageviews) },

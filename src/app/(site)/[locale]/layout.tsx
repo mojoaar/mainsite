@@ -13,8 +13,10 @@ import {
   serializeJsonLd,
 } from '../../../lib/seo';
 import { themeInitScript } from '../../../lib/theme-script';
-import { getPublicProfile } from '../../../services/profile';
-import { listSkills } from '../../../services/skills';
+import {
+  getRequestProfile,
+  getRequestSkills,
+} from '../../../services/public-reads';
 import '../../globals.css';
 
 export async function generateMetadata({
@@ -37,8 +39,8 @@ export default async function SiteLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const nonce = (await headers()).get('x-nonce') ?? undefined;
-  const profile = getPublicProfile(locale);
-  const skills = listSkills({ locale });
+  const profile = getRequestProfile(locale);
+  const skills = getRequestSkills(locale);
   const personJsonLd = serializeJsonLd(
     buildPersonJsonLd(profile, locale, skills),
   );

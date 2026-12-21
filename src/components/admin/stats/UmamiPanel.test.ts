@@ -122,7 +122,13 @@ describe('UmamiPanel', () => {
     expect(html).not.toContain('Umami not configured');
     expect(html).not.toContain('\u2014');
 
-    expect(fetchMock).toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const kinds = fetchMock.mock.calls.map(([rawUrl]) => {
+      const url = new URL(String(rawUrl));
+      if (url.pathname.endsWith('/stats')) return 'stats';
+      return url.searchParams.get('type') ?? '';
+    });
+    expect(kinds.sort()).toEqual(['path', 'referrer', 'stats']);
     const firstUrl = new URL(String(fetchMock.mock.calls[0][0]));
     expect(firstUrl.searchParams.get('endAt')).toBeTruthy();
     expect(firstUrl.searchParams.get('startAt')).toBeTruthy();

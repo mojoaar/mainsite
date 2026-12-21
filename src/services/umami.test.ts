@@ -3,6 +3,7 @@ import { AppError } from '../lib/errors';
 import {
   getUmamiOverview,
   getUmamiPages,
+  getUmamiReport,
   getUmamiScriptConfig,
   isUmamiApiConfigured,
   isUmamiScriptConfigured,
@@ -226,6 +227,53 @@ describe('Umami service', () => {
     for (const [rawUrl] of fetchMock.mock.calls) {
       const url = new URL(String(rawUrl));
       expect(url.searchParams.get('startAt')).toBe(String(NOW - rangeMs('7d')));
+      expect(url.searchParams.get('endAt')).toBe(String(NOW));
+    }
+  });
+
+  it('fetches stats, path metrics, and referrers once in getUmamiReport', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    setApiEnv();
+    const fetchMock = mockUmamiFetch();
+
+    const report = await getUmamiReport('24h');
+    expect(report).toEqual({
+      overview: {
+        pageviews: 15171,
+        visitors: 4415,
+        visits: 5680,
+        bounces: 3567,
+        totaltime: 809968,
+        topPages: [
+          { label: '/', count: 120 },
+          { label: '/projects', count: 45 },
+        ],
+      },
+      pages: {
+        topPages: [
+          { label: '/', count: 120 },
+          { label: '/projects', count: 45 },
+        ],
+        referrers: [
+          { label: 'https://news.example', count: 30 },
+          { label: '(direct)', count: 12 },
+        ],
+      },
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const kinds = fetchMock.mock.calls.map(([rawUrl]) => {
+      const url = new URL(String(rawUrl));
+      if (url.pathname.endsWith('/stats')) return 'stats';
+      return url.searchParams.get('type') ?? '';
+    });
+    expect(kinds.sort()).toEqual(['path', 'referrer', 'stats']);
+    for (const [rawUrl] of fetchMock.mock.calls) {
+      const url = new URL(String(rawUrl));
+      expect(url.searchParams.get('startAt')).toBe(
+        String(NOW - rangeMs('24h')),
+      );
       expect(url.searchParams.get('endAt')).toBe(String(NOW));
     }
   });

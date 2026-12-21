@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { clearStorageStatsCache } from '../services/stats';
 import { closeDb, getDb, type Db } from './client';
 import { runMigrations } from './migrate';
 
@@ -11,6 +12,7 @@ let savedEnv: {
 } | null = null;
 
 export function resetTestDb(): void {
+  clearStorageStatsCache();
   closeDb();
   if (testDir) {
     rmSync(testDir, { recursive: true, force: true });

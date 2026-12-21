@@ -42,6 +42,11 @@ export interface UmamiPages {
   referrers: UmamiEntry[];
 }
 
+export interface UmamiReport {
+  overview: UmamiOverview;
+  pages: UmamiPages;
+}
+
 export interface UmamiScriptConfig {
   scriptUrl: string;
   websiteId: string;
@@ -189,44 +194,65 @@ function rangeParams(range: StatsRange): Record<string, string> {
   };
 }
 
-export async function getUmamiOverview(
-  range: StatsRange,
-): Promise<UmamiOverview> {
-  const params = rangeParams(range);
-  const [stats, topPages] = await Promise.all([
-    umamiFetch('stats', params, umamiStatsSchema),
-    umamiFetch(
-      'metrics',
-      { ...params, type: 'path', limit: '10' },
-      umamiMetricsSchema,
-    ),
-  ]);
+function fetchStats(params: Record<string, string>) {
+  return umamiFetch('stats', params, umamiStatsSchema);
+}
+
+async function fetchEntries(
+  params: Record<string, string>,
+  type: 'path' | 'referrer',
+): Promise<UmamiEntry[]> {
+  const rows = await umamiFetch(
+    'metrics',
+    { ...params, type, limit: '10' },
+    umamiMetricsSchema,
+  );
+  return normalizeEntries(rows);
+}
+
+function overviewFrom(
+  stats: z.infer<typeof umamiStatsSchema>,
+  topPages: UmamiEntry[],
+): UmamiOverview {
   return {
     pageviews: stats.pageviews,
     visitors: stats.visitors,
     visits: stats.visits,
     bounces: stats.bounces,
     totaltime: stats.totaltime,
-    topPages: normalizeEntries(topPages),
+    topPages,
   };
+}
+
+export async function getUmamiOverview(
+  range: StatsRange,
+): Promise<UmamiOverview> {
+  const params = rangeParams(range);
+  const [stats, topPages] = await Promise.all([
+    fetchStats(params),
+    fetchEntries(params, 'path'),
+  ]);
+  return overviewFrom(stats, topPages);
 }
 
 export async function getUmamiPages(range: StatsRange): Promise<UmamiPages> {
   const params = rangeParams(range);
   const [topPages, referrers] = await Promise.all([
-    umamiFetch(
-      'metrics',
-      { ...params, type: 'path', limit: '10' },
-      umamiMetricsSchema,
-    ),
-    umamiFetch(
-      'metrics',
-      { ...params, type: 'referrer', limit: '10' },
-      umamiMetricsSchema,
-    ),
+    fetchEntries(params, 'path'),
+    fetchEntries(params, 'referrer'),
+  ]);
+  return { topPages, referrers };
+}
+
+export async function getUmamiReport(range: StatsRange): Promise<UmamiReport> {
+  const params = rangeParams(range);
+  const [stats, topPages, referrers] = await Promise.all([
+    fetchStats(params),
+    fetchEntries(params, 'path'),
+    fetchEntries(params, 'referrer'),
   ]);
   return {
-    topPages: normalizeEntries(topPages),
-    referrers: normalizeEntries(referrers),
+    overview: overviewFrom(stats, topPages),
+    pages: { topPages, referrers },
   };
 }

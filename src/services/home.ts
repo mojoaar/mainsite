@@ -1,7 +1,6 @@
 import { listExperience } from './experience';
-import { getPublicProfile } from './profile';
 import { listProjects } from './projects';
-import { listSkills } from './skills';
+import { getRequestProfile, getRequestSkills } from './public-reads';
 import type {
   ExperienceView,
   Locale,
@@ -19,9 +18,9 @@ export interface HomeContent {
 
 export function getHomeContent(locale: Locale): HomeContent {
   return {
-    profile: getPublicProfile(locale),
+    profile: getRequestProfile(locale),
     projects: listProjects({ locale }),
     experience: listExperience({ locale }),
-    skills: listSkills({ locale }),
+    skills: getRequestSkills(locale),
   };
 }

@@ -6,9 +6,11 @@ import {
   type ResourceSampleInput,
 } from '../lib/resources';
 import {
+  clearStorageStatsCache,
   getResourceStats,
   getStorageStats,
   rangeMs,
+  STORAGE_BREAKDOWN_TTL_MS,
   statsRangeSchema,
 } from './stats';
 
@@ -33,6 +35,7 @@ function sample(ts: number): ResourceSampleInput {
 
 afterEach(() => {
   vi.useRealTimers();
+  clearStorageStatsCache();
   resetTestDb();
 });
 
@@ -90,6 +93,26 @@ describe('stats service', () => {
       expect(stats.volumeFreeBytes === null || stats.volumeFreeBytes >= 0).toBe(
         true,
       );
+    });
+  });
+
+  it('caches storage stats for 30 seconds and refreshes after the TTL', async () => {
+    await withTestDb(() => {
+      vi.useFakeTimers();
+      const now = 1_700_000_000_000;
+      vi.setSystemTime(now);
+
+      const first = getStorageStats();
+      const second = getStorageStats();
+      expect(second).toBe(first);
+
+      const resource = getResourceStats('24h');
+      expect(resource.storage).toBe(first.storage);
+      expect(resource.volumeFreeBytes).toBe(first.volumeFreeBytes);
+
+      vi.setSystemTime(now + STORAGE_BREAKDOWN_TTL_MS + 1000);
+      const third = getStorageStats();
+      expect(third).not.toBe(first);
     });
   });
 

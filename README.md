@@ -10,6 +10,7 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Optional GitHub activity section (contributions, stats, top languages, recent repositories) when `GITHUB_TOKEN` is set.
 - GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, batched star cache reads, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
+- Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile and skills reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
 - Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
 - In-app documentation at `/docs`, linked from the admin navigation.
 - Revision history for content changes, with snapshots and restore.
@@ -203,12 +204,13 @@ Example opencode remote MCP configuration:
 
 ## Stats and analytics
 
-Built-in stats are always available in the admin dashboard (Resources cards, SQLite storage breakdown, and resource trend charts) and through `/api/v1/stats/resources` and `/api/v1/stats/storage`. The resource sampler records CPU, memory, data volume usage, database/WAL/SHM sizes, uptime, and network rates every five minutes and keeps 30 days of samples. Missing or unsupported measurements appear as unavailable. Paths can be adjusted with `RESOURCE_CGROUP_PATH`, `RESOURCE_DATA_PATH`, and `RESOURCE_NET_PATH`.
+Built-in stats are always available in the admin dashboard (Resources cards, SQLite storage breakdown, and resource trend charts) and through `/api/v1/stats/resources` and `/api/v1/stats/storage`. The resource sampler records CPU, memory, data volume usage, database/WAL/SHM sizes, uptime, and network rates every five minutes and keeps 30 days of samples. Missing or unsupported measurements appear as unavailable. Paths can be adjusted with `RESOURCE_CGROUP_PATH`, `RESOURCE_DATA_PATH`, and `RESOURCE_NET_PATH`. SQLite storage breakdown and free-space reads are cached for 30 seconds per active database path; resource samples and sampler status are still read live.
 
 Umami analytics is optional:
 
 - Set `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID` to load the Umami script on public pages. The script origin is added to `script-src` and `connect-src` in the runtime CSP.
 - Set `UMAMI_API_URL` and `UMAMI_API_KEY` (plus `UMAMI_WEBSITE_ID`) to enable the admin Umami panel and `/api/v1/stats/overview` and `/api/v1/stats/pages`.
+- The admin Umami panel loads overview and pages together using three upstream fetches total (stats, path metrics, and referrer metrics). REST and MCP endpoints keep their separate overview and pages response shapes.
 - For Umami Cloud, `UMAMI_API_URL=https://api.umami.is/v1`; for self-hosted Umami, the instance origin (or an explicit `.../api` base) works.
 
 ## Docker Compose and Nginx Proxy Manager

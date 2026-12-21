@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Deduplicate the admin Umami panel into a single three-fetch report, cache SQLite storage breakdowns for 30 seconds per active database path, and share request-scoped profile and skills reads across public metadata, layout, and home rendering while keeping mutations and API/MCP services uncached.
 - Throttle session expiry and last-seen writes to once per 60 seconds, leave pending sessions untouched, and make cookie renewal and admin layout session peeks read-only.
 - Throttle API token last-used writes to once per five minutes.
 - Validate environment configuration at Node.js startup before running migrations so invalid configuration fails fast.

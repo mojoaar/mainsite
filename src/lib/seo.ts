@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { localePath } from '../i18n/locales';
 import { getEnv } from './env';
 import { isAvatarAssetPath, isFaviconAssetPath } from './links';
-import { getAdminProfile, getPublicProfile } from '../services/profile';
-import { listSkills } from '../services/skills';
+import { getAdminProfile } from '../services/profile';
+import { getRequestProfile, getRequestSkills } from '../services/public-reads';
 import type { Locale, PublicProfile, SkillView } from '../services/types';
 
 function siteBaseUrl(): string {
@@ -39,7 +39,7 @@ export function serializeJsonLd(value: unknown): string {
 export function buildPersonJsonLd(
   profile: PublicProfile,
   locale: Locale,
-  skills: Pick<SkillView, 'name'>[] = listSkills({ locale }),
+  skills: Pick<SkillView, 'name'>[] = getRequestSkills(locale),
 ) {
   return {
     '@context': 'https://schema.org',
@@ -90,7 +90,7 @@ function verificationMetadata(
 }
 
 export function metadataForLocale(locale: Locale): Metadata {
-  const profile = getPublicProfile(locale);
+  const profile = getRequestProfile(locale);
   const admin = getAdminProfile();
   const siteTitle = `${profile.name} - ${profile.siteName}`;
   const ogImage = localePath(locale, '/opengraph-image');

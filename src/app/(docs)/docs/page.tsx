@@ -182,6 +182,13 @@ export default function DocsPage() {
             Experience, and Skills. When Home is disabled the page still keeps a
             single accessible <code>h1</code>.
           </p>
+          <p>
+            Public pages stay dynamic and are not cached across requests. Within
+            one request, metadata, layout, and home rendering share profile and
+            skills reads through request-scoped React <code>cache</code>, while
+            mutations, REST, and MCP continue calling the uncached services
+            directly.
+          </p>
           <ul>
             <li>
               <strong>Theme:</strong> light and dark themes use CSS variables.
@@ -772,6 +779,9 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <code>RESOURCE_DATA_PATH</code>, and <code>RESOURCE_NET_PATH</code>.
             Storage is available through <code>/api/v1/stats/resources</code>,{' '}
             <code>/api/v1/stats/storage</code>, and the corresponding MCP tools.
+            SQLite storage breakdown and free-space reads are cached for 30
+            seconds per active database path, while resource samples and sampler
+            status are still read live on every call.
           </p>
           <h3>Umami, optional</h3>
           <p>Umami is fully optional and never affects built-in stats.</p>
@@ -787,6 +797,12 @@ curl -s -H "Authorization: Bearer mst_..." \\
               the admin dashboard and expose REST/MCP stats. For Umami Cloud use{' '}
               <code>https://api.umami.is/v1</code>; for self-hosted Umami use
               the instance origin or an explicit <code>/api</code> base.
+            </li>
+            <li>
+              The admin Umami panel loads overview and pages together in one
+              report using three upstream fetches total (stats, path metrics,
+              and referrer metrics). The REST and MCP overview and pages
+              endpoints keep their separate response shapes.
             </li>
             <li>
               When not configured, the Umami panel explains that it is off and
