@@ -1,0 +1,466 @@
+import Database from 'better-sqlite3';
+import { createHash } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
+import path from 'node:path';
+import { closeDb, getDb, runMigrations } from '../db/client';
+import { getEnv } from '../lib/env';
+import { AppError } from '../lib/errors';
+
+export type BackupTrigger = 'scheduled' | 'manual' | 'pre_restore';
+
+export interface LocalBackup {
+  filename: string;
+  sizeBytes: number;
+  modifiedAt: string;
+}
+
+export interface BackupRun {
+  id: number;
+  trigger: BackupTrigger;
+  filename: string;
+  sizeBytes: number | null;
+  sha256: string | null;
+  localStatus: 'ok' | 'failed';
+  webdavStatus: string | null;
+  s3Status: string | null;
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export const BACKUP_FILENAME_PATTERN = /^mainsite-\d{8}-\d{6}\.sqlite$/;
+
+const REQUIRED_TABLES = ['profile', 'admin_users', 'sessions'] as const;
+
+export interface BackupResult {
+  filename: string;
+  path: string;
+  sizeBytes: number;
+  sha256: string;
+}
+
+export interface BackupRunInput {
+  trigger: BackupTrigger;
+  filename: string;
+  sizeBytes: number | null;
+  sha256: string | null;
+  localStatus: 'ok' | 'failed';
+  webdavStatus?: string | null;
+  s3Status?: string | null;
+  error?: string | null;
+  startedAt?: string;
+  finishedAt?: string | null;
+}
+
+export interface BackupRunPatch {
+  localStatus?: 'ok' | 'failed';
+  webdavStatus?: string | null;
+  s3Status?: string | null;
+  error?: string | null;
+  finishedAt?: string | null;
+  sizeBytes?: number | null;
+  sha256?: string | null;
+}
+
+// In-process promise mutex serializes backup and restore so they never run
+// concurrently against the same SQLite file.
+let backupQueue: Promise<unknown> = Promise.resolve();
+
+function withBackupLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = backupQueue.then(fn, fn);
+  backupQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+export function resolveBackupDir(): string {
+  const env = getEnv();
+  const configured = env.BACKUP_DIR?.trim();
+  const dir = configured
+    ? path.resolve(configured)
+    : path.join(path.dirname(path.resolve(env.DATABASE_PATH)), 'backups');
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function utcTimestamp(date: Date): string {
+  const iso = date.toISOString();
+  return `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}-${iso.slice(
+    11,
+    13,
+  )}${iso.slice(14, 16)}${iso.slice(17, 19)}`;
+}
+
+function allocateBackupFilename(
+  dir: string,
+  now: Date,
+): { filename: string; path: string } {
+  for (let i = 0; i < 1000; i += 1) {
+    const candidate = new Date(now.getTime() + i * 1000);
+    const filename = `mainsite-${utcTimestamp(candidate)}.sqlite`;
+    const full = path.join(dir, filename);
+    if (!existsSync(full)) return { filename, path: full };
+  }
+  throw new Error('Could not allocate a unique backup filename');
+}
+
+function sha256File(filePath: string): string {
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+}
+
+export function validateBackupFile(
+  filePath: string,
+): { ok: true } | { ok: false; reason: string } {
+  let db: Database.Database | null = null;
+  try {
+    db = new Database(filePath, { readonly: true, fileMustExist: true });
+    const integrity = db.pragma('integrity_check') as {
+      integrity_check: string;
+    }[];
+    if (integrity.length !== 1 || integrity[0]?.integrity_check !== 'ok') {
+      return { ok: false, reason: 'integrity check failed' };
+    }
+    for (const table of REQUIRED_TABLES) {
+      const row = db
+        .prepare(
+          `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`,
+        )
+        .get(table);
+      if (!row) {
+        return { ok: false, reason: `missing required table: ${table}` };
+      }
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: 'not a valid SQLite database' };
+  } finally {
+    db?.close();
+  }
+}
+
+export function listLocalBackups(): LocalBackup[] {
+  const dir = resolveBackupDir();
+  let entries: string[];
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const backups: LocalBackup[] = [];
+  for (const name of entries) {
+    if (!BACKUP_FILENAME_PATTERN.test(name)) continue;
+    try {
+      const stat = statSync(path.join(dir, name));
+      backups.push({
+        filename: name,
+        sizeBytes: stat.size,
+        modifiedAt: stat.mtime.toISOString(),
+      });
+    } catch {
+      // Skip files that disappear or are unreadable between listing and stat.
+    }
+  }
+  backups.sort((a, b) => (a.filename < b.filename ? 1 : -1));
+  return backups;
+}
+
+export function pruneLocalBackups(now: Date = new Date()): string[] {
+  const dir = resolveBackupDir();
+  const retention = getEnv().BACKUP_LOCAL_RETENTION_DAYS;
+  const cutoff = now.getTime() - retention * 86_400_000;
+  const files = listLocalBackups(); // newest filename first
+  const deleted: string[] = [];
+  for (let i = 1; i < files.length; i += 1) {
+    const full = path.join(dir, files[i].filename);
+    let mtime: number;
+    try {
+      mtime = statSync(full).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (mtime < cutoff) {
+      try {
+        rmSync(full, { force: true });
+        deleted.push(files[i].filename);
+      } catch {
+        // Keep going; a single undeletable file must not abort pruning.
+      }
+    }
+  }
+  return deleted;
+}
+
+const RUN_COLUMNS =
+  'id, trigger, filename, size_bytes, sha256, local_status, webdav_status, s3_status, error, started_at, finished_at';
+
+interface RawRunRow {
+  id: number;
+  trigger: BackupTrigger;
+  filename: string;
+  size_bytes: number | null;
+  sha256: string | null;
+  local_status: 'ok' | 'failed';
+  webdav_status: string | null;
+  s3_status: string | null;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+function toRun(row: RawRunRow): BackupRun {
+  return {
+    id: row.id,
+    trigger: row.trigger,
+    filename: row.filename,
+    sizeBytes: row.size_bytes,
+    sha256: row.sha256,
+    localStatus: row.local_status,
+    webdavStatus: row.webdav_status,
+    s3Status: row.s3_status,
+    error: row.error,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+  };
+}
+
+export function recordBackupRun(input: BackupRunInput): BackupRun {
+  const startedAt = input.startedAt ?? new Date().toISOString();
+  const finishedAt = input.finishedAt ?? null;
+  const info = getDb()
+    .prepare(
+      `INSERT INTO backup_runs
+         (started_at, finished_at, trigger, filename, size_bytes, sha256,
+          local_status, webdav_status, s3_status, error)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      startedAt,
+      finishedAt,
+      input.trigger,
+      input.filename,
+      input.sizeBytes ?? null,
+      input.sha256 ?? null,
+      input.localStatus,
+      input.webdavStatus ?? null,
+      input.s3Status ?? null,
+      input.error ?? null,
+    );
+  return {
+    id: Number(info.lastInsertRowid),
+    trigger: input.trigger,
+    filename: input.filename,
+    sizeBytes: input.sizeBytes ?? null,
+    sha256: input.sha256 ?? null,
+    localStatus: input.localStatus,
+    webdavStatus: input.webdavStatus ?? null,
+    s3Status: input.s3Status ?? null,
+    error: input.error ?? null,
+    startedAt,
+    finishedAt,
+  };
+}
+
+export function updateBackupRun(id: number, patch: BackupRunPatch): void {
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  const columns: [string, unknown][] = [
+    ['local_status', patch.localStatus],
+    ['webdav_status', patch.webdavStatus],
+    ['s3_status', patch.s3Status],
+    ['error', patch.error],
+    ['finished_at', patch.finishedAt],
+    ['size_bytes', patch.sizeBytes],
+    ['sha256', patch.sha256],
+  ];
+  for (const [column, value] of columns) {
+    if (value !== undefined) {
+      sets.push(`${column} = ?`);
+      params.push(value);
+    }
+  }
+  if (sets.length === 0) return;
+  getDb()
+    .prepare(`UPDATE backup_runs SET ${sets.join(', ')} WHERE id = ?`)
+    .run(...params, id);
+}
+
+export function listBackupRuns(limit = 50): BackupRun[] {
+  const effective = Number.isFinite(limit)
+    ? Math.max(0, Math.floor(limit))
+    : 50;
+  const rows = getDb()
+    .prepare(`SELECT ${RUN_COLUMNS} FROM backup_runs ORDER BY id DESC LIMIT ?`)
+    .all(effective) as RawRunRow[];
+  return rows.map(toRun);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Unknown error';
+}
+
+// Creates a validated backup file and prunes old backups, without taking the
+// lock (callers hold it) and without recording a run row (callers decide how
+// the run is recorded so restore can persist its pre_restore row after swap).
+async function backupToFile(): Promise<BackupResult> {
+  const dir = resolveBackupDir();
+  const db = getDb();
+  const { filename, path: finalPath } = allocateBackupFilename(dir, new Date());
+  const tmpPath = `${finalPath}.tmp`;
+  try {
+    await db.$client.backup(tmpPath);
+    const validation = validateBackupFile(tmpPath);
+    if (!validation.ok) {
+      throw new Error(`Backup validation failed: ${validation.reason}`);
+    }
+    const sha256 = sha256File(tmpPath);
+    const sizeBytes = statSync(tmpPath).size;
+    renameSync(tmpPath, finalPath);
+    pruneLocalBackups();
+    return { filename, path: finalPath, sizeBytes, sha256 };
+  } catch (error) {
+    rmSync(tmpPath, { force: true });
+    throw error;
+  }
+}
+
+async function performBackup(trigger: BackupTrigger): Promise<BackupResult> {
+  const startedAt = new Date().toISOString();
+  try {
+    const result = await backupToFile();
+    recordBackupRun({
+      trigger,
+      filename: result.filename,
+      sizeBytes: result.sizeBytes,
+      sha256: result.sha256,
+      localStatus: 'ok',
+      webdavStatus: 'not_configured',
+      s3Status: 'not_configured',
+      startedAt,
+      finishedAt: new Date().toISOString(),
+    });
+    return result;
+  } catch (error) {
+    recordBackupRun({
+      trigger,
+      filename: 'unknown',
+      sizeBytes: null,
+      sha256: null,
+      localStatus: 'failed',
+      webdavStatus: 'not_configured',
+      s3Status: 'not_configured',
+      error: errorMessage(error),
+      startedAt,
+      finishedAt: new Date().toISOString(),
+    });
+    throw error;
+  }
+}
+
+export function createLocalBackup(
+  trigger: BackupTrigger,
+): Promise<BackupResult> {
+  return withBackupLock(async () => {
+    try {
+      return await performBackup(trigger);
+    } catch {
+      throw new AppError('backup_failed', 500, 'Backup failed');
+    }
+  });
+}
+
+function removeDbSidecars(dbPath: string): void {
+  for (const suffix of ['-wal', '-shm']) {
+    rmSync(`${dbPath}${suffix}`, { force: true });
+  }
+}
+
+async function restoreBackupFileLocked(filePath: string): Promise<void> {
+  const env = getEnv();
+  if (env.DATABASE_PATH === ':memory:') {
+    throw new AppError(
+      'restore_failed',
+      500,
+      'Cannot restore into an in-memory database',
+    );
+  }
+  const dbPath = path.resolve(env.DATABASE_PATH);
+  const validation = validateBackupFile(filePath);
+  if (!validation.ok) {
+    throw new AppError(
+      'invalid_backup',
+      400,
+      `Invalid backup file: ${validation.reason}`,
+    );
+  }
+
+  let safety: BackupResult;
+  try {
+    safety = await backupToFile();
+  } catch {
+    throw new AppError('restore_failed', 500, 'Restore failed');
+  }
+  const tempDbPath = `${dbPath}.restore-tmp`;
+  try {
+    copyFileSync(filePath, tempDbPath);
+    closeDb();
+    renameSync(tempDbPath, dbPath);
+    removeDbSidecars(dbPath);
+    getDb();
+    runMigrations(getDb());
+    // Persist the pre_restore row after the swap so it survives in the new DB.
+    recordBackupRun({
+      trigger: 'pre_restore',
+      filename: safety.filename,
+      sizeBytes: safety.sizeBytes,
+      sha256: safety.sha256,
+      localStatus: 'ok',
+      webdavStatus: 'not_configured',
+      s3Status: 'not_configured',
+      finishedAt: new Date().toISOString(),
+    });
+  } catch {
+    // Roll back to the pre-restore safety backup so the live DB is not left
+    // in a partial state.
+    try {
+      rmSync(tempDbPath, { force: true });
+      copyFileSync(safety.path, tempDbPath);
+      closeDb();
+      renameSync(tempDbPath, dbPath);
+      removeDbSidecars(dbPath);
+      getDb();
+      runMigrations(getDb());
+    } catch {
+      // Best effort; the original error is the one we surface.
+    }
+    throw new AppError('restore_failed', 500, 'Restore failed');
+  }
+}
+
+export function restoreBackupFile(filePath: string): Promise<void> {
+  return withBackupLock(() => restoreBackupFileLocked(filePath));
+}
+
+export async function restoreLocalBackup(filename: string): Promise<void> {
+  if (!BACKUP_FILENAME_PATTERN.test(filename)) {
+    throw new AppError('invalid_backup', 400, 'Invalid backup filename');
+  }
+  const dir = resolveBackupDir();
+  const existing = listLocalBackups().some(
+    (backup) => backup.filename === filename,
+  );
+  if (!existing) {
+    throw new AppError('backup_not_found', 404, 'Backup not found');
+  }
+  await restoreBackupFile(path.join(dir, filename));
+}
