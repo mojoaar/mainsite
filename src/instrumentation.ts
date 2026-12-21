@@ -10,4 +10,6 @@ export async function register(): Promise<void> {
   await ensureBootstrapAdmin();
   const { startResourceSampler } = await import('./lib/resources');
   startResourceSampler();
+  const { startBackupScheduler } = await import('./services/backup-scheduler');
+  startBackupScheduler();
 }
