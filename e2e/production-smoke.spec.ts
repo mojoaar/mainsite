@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -143,6 +144,17 @@ function renameTable(from: string, to: string): void {
   } finally {
     sqlite.close();
   }
+}
+
+async function expectAccessible(page: Page, selector: string): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .include(selector)
+    .analyze();
+  expect(
+    results.violations,
+    `axe WCAG A/AA violations for "${selector}":\n${JSON.stringify(results.violations, null, 2)}`,
+  ).toEqual([]);
 }
 
 test.beforeAll(async () => {
@@ -317,4 +329,65 @@ test('GitHub section renders from seeded cache and Umami is excluded from status
   } finally {
     renameTable('projects_smoke_backup', 'projects');
   }
+});
+
+test('404 status screens are accessible (EN and DA)', async ({ page }) => {
+  await page.route('https://umami.example.invalid/**', (route) =>
+    route.abort(),
+  );
+
+  for (const path of ['/does-not-exist', '/da/does-not-exist']) {
+    const response = await page.goto(`${baseUrl}${path}`);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByTestId('status-screen')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('main')).toHaveCount(1);
+    await expectAccessible(page, '[data-testid="status-screen"]');
+  }
+});
+
+test('segment error screen is accessible', async ({ page }) => {
+  await page.route('https://umami.example.invalid/**', (route) =>
+    route.abort(),
+  );
+
+  try {
+    renameTable('projects', 'projects_smoke_backup');
+    await page.goto(`${baseUrl}/`);
+    await expect(page.getByTestId('status-screen')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('main')).toHaveCount(1);
+    await expectAccessible(page, '[data-testid="status-screen"]');
+  } finally {
+    renameTable('projects_smoke_backup', 'projects');
+  }
+});
+
+test('global error fallback is accessible', async ({ page }) => {
+  await page.route('https://umami.example.invalid/**', (route) =>
+    route.abort(),
+  );
+
+  try {
+    renameTable('profile', 'profile_smoke_backup');
+    await page.goto(`${baseUrl}/`);
+    await expect(page.getByTestId('global-error')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('main')).toHaveCount(1);
+    await expectAccessible(page, '[data-testid="global-error"]');
+  } finally {
+    renameTable('profile_smoke_backup', 'profile');
+  }
+});
+
+test('GitHub calendar section is accessible', async ({ page }) => {
+  await page.route('https://umami.example.invalid/**', (route) =>
+    route.abort(),
+  );
+
+  await page.goto(`${baseUrl}/`);
+  await expect(page.locator('#github')).toBeVisible();
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('main')).toHaveCount(1);
+  await expectAccessible(page, '#github');
 });
