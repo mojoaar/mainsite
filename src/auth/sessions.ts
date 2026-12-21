@@ -11,10 +11,21 @@ const PENDING_SESSION_TTL_MS = 10 * 60 * 1000;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_SECONDS = SESSION_TTL_MS / 1000;
 
+export const SESSION_TOUCH_INTERVAL_MS = 60_000;
+
 export interface SessionInfo {
   userId: number;
   username: string;
   pending: boolean;
+}
+
+interface SessionRow {
+  sessionId: number;
+  userId: number;
+  pending: boolean;
+  expiresAt: string;
+  lastSeenAt: string | null;
+  username: string;
 }
 
 function hashToken(token: string): string {
@@ -63,24 +74,48 @@ export async function createSession(
   return { token, expiresAt };
 }
 
-export function verifySessionToken(
-  token: string | undefined | null,
-): SessionInfo | null {
-  if (!token) return null;
-  const db = getDb();
-  const tokenHash = hashToken(token);
-  const row = db
+function findSession(token: string): SessionRow | null {
+  const row = getDb()
     .select({
       sessionId: sessions.id,
       userId: sessions.userId,
       pending: sessions.pending,
       expiresAt: sessions.expiresAt,
+      lastSeenAt: sessions.lastSeenAt,
       username: adminUsers.username,
     })
     .from(sessions)
     .innerJoin(adminUsers, eq(sessions.userId, adminUsers.id))
-    .where(eq(sessions.tokenHash, tokenHash))
+    .where(eq(sessions.tokenHash, hashToken(token)))
     .get();
+  return row ?? null;
+}
+
+function toSessionInfo(row: SessionRow): SessionInfo {
+  return {
+    userId: row.userId,
+    username: row.username,
+    pending: Boolean(row.pending),
+  };
+}
+
+export function peekSessionToken(
+  token: string | undefined | null,
+): SessionInfo | null {
+  if (!token) return null;
+  const row = findSession(token);
+  if (!row) return null;
+  const expiresAtMs = Date.parse(row.expiresAt);
+  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) return null;
+  return toSessionInfo(row);
+}
+
+export function verifySessionToken(
+  token: string | undefined | null,
+): SessionInfo | null {
+  if (!token) return null;
+  const db = getDb();
+  const row = findSession(token);
   if (!row) return null;
 
   const now = Date.now();
@@ -91,19 +126,20 @@ export function verifySessionToken(
   }
 
   const pending = Boolean(row.pending);
-  const nowIso = new Date(now).toISOString();
-  db.update(sessions)
-    .set(
-      pending
-        ? { lastSeenAt: nowIso }
-        : {
-            lastSeenAt: nowIso,
-            expiresAt: new Date(now + SESSION_TTL_MS).toISOString(),
-          },
-    )
-    .where(eq(sessions.id, row.sessionId))
-    .run();
-  return { userId: row.userId, username: row.username, pending };
+  const lastSeenMs = row.lastSeenAt ? Date.parse(row.lastSeenAt) : NaN;
+  const shouldTouch =
+    !Number.isFinite(lastSeenMs) ||
+    now - lastSeenMs >= SESSION_TOUCH_INTERVAL_MS;
+  if (!pending && shouldTouch) {
+    db.update(sessions)
+      .set({
+        lastSeenAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + SESSION_TTL_MS).toISOString(),
+      })
+      .where(eq(sessions.id, row.sessionId))
+      .run();
+  }
+  return toSessionInfo(row);
 }
 
 export function revokeSession(token: string | undefined | null): void {

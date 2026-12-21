@@ -1,7 +1,7 @@
 import {
   ADMIN_SESSION_COOKIE,
+  peekSessionToken,
   sessionCookieOptions,
-  verifySessionToken,
 } from './sessions';
 
 export interface RenewedSessionCookie {
@@ -12,10 +12,10 @@ export interface RenewedSessionCookie {
 
 /**
  * Renews the browser session cookie for an authenticated, non-pending admin.
- * The database session expiry slides on each `verifySessionToken` call, but the
- * browser cookie Max-Age is only issued at login; without renewal a daily admin
- * loses their session 7 days after login. Pending (MFA) sessions keep their
- * fixed 10-minute deadline and are never renewed.
+ * The browser cookie Max-Age is only issued at login; without renewal a daily
+ * admin loses their session 7 days after login. This only peeks the session so
+ * proxy requests do not write; `requireAdmin` performs the sliding verification.
+ * Pending (MFA) sessions keep their fixed 10-minute deadline and are never renewed.
  */
 export function renewAdminSessionCookie(
   pathname: string,
@@ -24,7 +24,7 @@ export function renewAdminSessionCookie(
   if (!pathname.startsWith('/admin') || !token) return null;
   let session;
   try {
-    session = verifySessionToken(token);
+    session = peekSessionToken(token);
   } catch {
     return null;
   }

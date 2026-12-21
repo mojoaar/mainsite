@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import packageJson from '../../../../package.json';
 import { ADMIN_SESSION_COOKIE, createSession } from '../../../auth/sessions';
-import { adminUsers } from '../../../db/schema';
+import { adminUsers, apiTokens } from '../../../db/schema';
 import { resetTestDb, withTestDb } from '../../../db/test-db';
 import { AppError } from '../../../lib/errors';
 import { withApiAuth } from '../../../lib/http';
@@ -188,6 +189,38 @@ describe('API v1 health and auth', () => {
         makeRequest('GET', '/api/v1/profile', { token: tokens.writeToken }),
       );
       expect(writeAllowed.status).toBe(200);
+    });
+  });
+
+  it('rejects bearer tokens without the mst_ prefix even when a matching legacy hash exists', async () => {
+    await withTestDb(async (db) => {
+      const tokens = await seedTokens();
+      const legacy = 'legacy-api-token-without-prefix';
+      db.insert(apiTokens)
+        .values({
+          name: 'Legacy',
+          tokenHash: createHash('sha256').update(legacy).digest('hex'),
+          prefix: legacy.slice(0, 12),
+          scope: 'read',
+          lastUsedAt: null,
+          revokedAt: null,
+          createdBy: adminActor.id,
+          createdAt: new Date().toISOString(),
+        })
+        .run();
+
+      const res = await profileGet(
+        makeRequest('GET', '/api/v1/profile', { token: legacy }),
+      );
+      expect(res.status).toBe(401);
+      expect(tokens.readToken).toBeTruthy();
+      expect(
+        db
+          .select()
+          .from(apiTokens)
+          .all()
+          .find((row) => row.name === 'Legacy')?.lastUsedAt,
+      ).toBeNull();
     });
   });
 

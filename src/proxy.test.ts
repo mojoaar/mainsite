@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renewAdminSessionCookie } from './auth/session-renewal';
 import { ADMIN_SESSION_COOKIE, createSession } from './auth/sessions';
 import { getDb } from './db/client';
-import { adminUsers } from './db/schema';
+import { adminUsers, sessions } from './db/schema';
 import { resetTestDb, withTestDb } from './db/test-db';
 
-afterEach(() => resetTestDb());
+afterEach(() => {
+  vi.useRealTimers();
+  resetTestDb();
+});
 
 async function seedAdmin(): Promise<number> {
   const now = new Date().toISOString();
@@ -66,6 +69,24 @@ describe('renewAdminSessionCookie', () => {
   it('does not renew for an invalid token', async () => {
     await withTestDb(async () => {
       expect(renewAdminSessionCookie('/admin', 'not-a-token')).toBeNull();
+    });
+  });
+
+  it('renews a full session cookie without writing session timestamps', async () => {
+    await withTestDb(async (db) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const userId = await seedAdmin();
+      const session = await createSession(userId);
+      const initial = db.select().from(sessions).get();
+      if (!initial) throw new Error('session missing');
+
+      vi.setSystemTime(new Date('2026-01-01T00:01:01Z'));
+      const renewal = renewAdminSessionCookie('/admin', session.token);
+      expect(renewal).not.toBeNull();
+      const row = db.select().from(sessions).get();
+      expect(row?.expiresAt).toBe(initial.expiresAt);
+      expect(row?.lastSeenAt).toBe(initial.lastSeenAt);
     });
   });
 });

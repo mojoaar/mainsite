@@ -23,6 +23,9 @@ export interface TokenPrincipal {
   name: string;
 }
 
+export const TOKEN_PREFIX = 'mst_';
+export const TOKEN_LAST_USED_INTERVAL_MS = 5 * 60_000;
+
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -45,7 +48,7 @@ export async function createApiToken(
   actor: Actor,
 ): Promise<{ token: string; record: TokenSummary }> {
   const validated = parseOrThrow(tokenInputSchema, input);
-  const token = `mst_${randomBytes(32).toString('base64url')}`;
+  const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
   const createdAt = new Date().toISOString();
   const inserted = getDb()
     .insert(apiTokens)
@@ -91,6 +94,7 @@ export function authenticateBearer(
   const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
   if (!match) return null;
   const token = match[1];
+  if (!token.startsWith(TOKEN_PREFIX)) return null;
   const db = getDb();
   const row = db
     .select()
@@ -98,9 +102,17 @@ export function authenticateBearer(
     .where(eq(apiTokens.tokenHash, hashToken(token)))
     .get();
   if (!row || row.revokedAt) return null;
-  db.update(apiTokens)
-    .set({ lastUsedAt: new Date().toISOString() })
-    .where(eq(apiTokens.id, row.id))
-    .run();
+  const now = Date.now();
+  const lastUsedMs = row.lastUsedAt ? Date.parse(row.lastUsedAt) : NaN;
+  if (
+    !row.lastUsedAt ||
+    !Number.isFinite(lastUsedMs) ||
+    now - lastUsedMs >= TOKEN_LAST_USED_INTERVAL_MS
+  ) {
+    db.update(apiTokens)
+      .set({ lastUsedAt: new Date(now).toISOString() })
+      .where(eq(apiTokens.id, row.id))
+      .run();
+  }
   return { tokenId: row.id, scope: row.scope, name: row.name };
 }

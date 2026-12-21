@@ -12,8 +12,8 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
 - In-app documentation at `/docs`, linked from the admin navigation.
 - Revision history for content changes, with snapshots and restore.
-- Admin authentication with argon2id passwords (12 to 256 characters when set), TOTP MFA (enrollment required by default; enrolled TOTP always required, `ADMIN_MFA_REQUIRED=false` only skips forced enrollment), single-use 12-character recovery codes (`XXXX-XXXX-XXXX`), hashed sessions, CSRF checks, and rate limiting.
-- Versioned REST API under `/api/v1` with bearer tokens and `read`/`write` scopes.
+- Admin authentication with argon2id passwords (12 to 256 characters when set), TOTP MFA (enrollment required by default; enrolled TOTP always required, `ADMIN_MFA_REQUIRED=false` only skips forced enrollment), single-use 12-character recovery codes (`XXXX-XXXX-XXXX`), hashed sessions with throttled touch writes, CSRF checks, and rate limiting.
+- Versioned REST API under `/api/v1` with `mst_` bearer tokens, `read`/`write` scopes, and throttled last-used updates.
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` exposing content, revision, and stats tools.
 - Built-in resource sampler (CPU, memory, storage breakdown, network, and trend charts) with no external analytics required.
 - Optional Umami analytics script, admin panel, and stats endpoints.
@@ -60,13 +60,15 @@ Scripts such as `db:migrate` and `seed` read environment variables from the shel
 | `TZ`                       | No           | Optional timezone for admin stats display. Defaults to UTC.                                                                                                                                                                          |
 | `NEW_ADMIN_PASSWORD`       | Command only | New password (12 to 256 characters) for `npm run admin:reset` / `docker compose exec -e NEW_ADMIN_PASSWORD=... app npm run admin:reset`. Do not store in `.env`.                                                                     |
 
+Startup validates environment configuration on the Node.js runtime before running migrations and fails fast when required values such as `SESSION_SECRET` are missing or invalid.
+
 See `.env.example` for a ready-to-copy template.
 
 ## Admin, MFA, and lockout reset
 
 1. Set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` (12 to 256 characters) before first start. When no admin exists, startup creates one with an argon2id password hash. Later value changes are ignored, and startup fails with a configuration error if the supplied bootstrap password violates the policy.
 2. Sign in at `/admin/login`. By default, first login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the eight 12-character recovery codes (`XXXX-XXXX-XXXX`) shown once. Set `ADMIN_MFA_REQUIRED=false` to skip forced enrollment until TOTP is enabled from `/admin/account`; an admin who has already enrolled TOTP is always challenged for TOTP or a recovery code.
-3. Create REST/MCP API tokens at `/admin/tokens`. Tokens are shown in plaintext once; only a hash and prefix are stored. Choose `read` or `write` scope and revoke tokens you no longer need.
+3. Create REST/MCP API tokens at `/admin/tokens`. Tokens are shown in plaintext once; only a hash and prefix are stored. Bearer values must start with `mst_`, and last-used timestamps update at most once every five minutes. Choose `read` or `write` scope and revoke tokens you no longer need.
 4. Change the password, sign out other sessions, and use recovery codes at `/admin/account`.
 5. See `/docs` in the running app for complete documentation of routes, content rules, API, MCP, stats, deployment, and backups.
 

@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiTokens } from '../db/schema';
 import { resetTestDb, withTestDb } from '../db/test-db';
 import { AppError } from '../lib/errors';
 import {
+  TOKEN_LAST_USED_INTERVAL_MS,
+  TOKEN_PREFIX,
   authenticateBearer,
   createApiToken,
   listApiTokens,
@@ -18,7 +20,10 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-afterEach(() => resetTestDb());
+afterEach(() => {
+  vi.useRealTimers();
+  resetTestDb();
+});
 
 describe('API tokens service', () => {
   it('creates a plaintext token once and stores only its sha256 hash and 12-char prefix', async () => {
@@ -86,6 +91,65 @@ describe('API tokens service', () => {
       expect(row?.lastUsedAt).toBeTruthy();
       expect(Number.isFinite(Date.parse(row?.lastUsedAt ?? ''))).toBe(true);
       expect(listApiTokens()[0].lastUsedAt).toBe(row?.lastUsedAt ?? null);
+    });
+  });
+
+  it('throttles lastUsedAt writes to once per five minutes', async () => {
+    await withTestDb(async (db) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      expect(TOKEN_PREFIX).toBe('mst_');
+      expect(TOKEN_LAST_USED_INTERVAL_MS).toBe(5 * 60_000);
+      const { token, record } = await createApiToken(
+        { name: 'Build script', scope: 'read' },
+        actor,
+      );
+      expect(token.startsWith(TOKEN_PREFIX)).toBe(true);
+      const getRow = () =>
+        db.select().from(apiTokens).where(eq(apiTokens.id, record.id)).get();
+
+      expect(authenticateBearer(`Bearer ${token}`)?.tokenId).toBe(record.id);
+      expect(getRow()?.lastUsedAt).toBe('2026-01-01T00:00:00.000Z');
+
+      vi.setSystemTime(new Date('2026-01-01T00:04:59Z'));
+      expect(authenticateBearer(`Bearer ${token}`)?.tokenId).toBe(record.id);
+      expect(getRow()?.lastUsedAt).toBe('2026-01-01T00:00:00.000Z');
+
+      vi.setSystemTime(new Date('2026-01-01T00:05:00Z'));
+      expect(authenticateBearer(`Bearer ${token}`)?.tokenId).toBe(record.id);
+      expect(getRow()?.lastUsedAt).toBe('2026-01-01T00:05:00.000Z');
+    });
+  });
+
+  it('rejects tokens without the mst_ prefix before querying the database', async () => {
+    await withTestDb(async (db) => {
+      const legacy = 'legacy-token-without-prefix';
+      db.insert(apiTokens)
+        .values({
+          name: 'Legacy',
+          tokenHash: sha256(legacy),
+          prefix: legacy.slice(0, 12),
+          scope: 'read',
+          lastUsedAt: null,
+          revokedAt: null,
+          createdBy: '1',
+          createdAt: new Date().toISOString(),
+        })
+        .run();
+      const selectSpy = vi.spyOn(db, 'select');
+      try {
+        expect(authenticateBearer(`Bearer ${legacy}`)).toBeNull();
+        expect(selectSpy).not.toHaveBeenCalled();
+      } finally {
+        selectSpy.mockRestore();
+      }
+      expect(
+        db
+          .select()
+          .from(apiTokens)
+          .where(eq(apiTokens.tokenHash, sha256(legacy)))
+          .get()?.lastUsedAt,
+      ).toBeNull();
     });
   });
 

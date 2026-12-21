@@ -1,10 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
-import {
-  ADMIN_SESSION_COOKIE,
-  verifySessionToken,
-} from '../../../auth/sessions';
+import { ADMIN_SESSION_COOKIE, peekSessionToken } from '../../../auth/sessions';
 import { AdminShell } from '../../../components/admin/AdminShell';
 import { themeInitScript } from '../../../lib/theme-script';
 import { apiVersion } from '../../../lib/version';
@@ -23,7 +20,7 @@ export default async function AdminRootLayout({
   children: ReactNode;
 }) {
   const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
-  const session = verifySessionToken(token);
+  const session = peekSessionToken(token);
   const fullSession = session && !session.pending ? session : null;
 
   return (

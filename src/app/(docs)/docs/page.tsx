@@ -451,10 +451,13 @@ export default function DocsPage() {
               <strong>Sessions:</strong> a random session token is stored only
               as an HMAC hash in SQLite. The cookie is HttpOnly, SameSite=Lax,
               Secure when <code>APP_URL</code> is HTTPS, and Path=/. Pending MFA
-              sessions expire after a fixed 10 minutes; full sessions slide for
-              7 days of inactivity and the browser cookie is renewed on admin
-              activity. Login promotes a pending session by issuing a new token.
-              Logout, password changes, and sign-out-all revoke sessions.
+              sessions expire after a fixed 10 minutes and are never updated;
+              full sessions slide for 7 days of inactivity, with expiry and
+              last-seen writes throttled to at most once per 60 seconds. Cookie
+              renewal and the admin layout only peek sessions without writing,
+              and <code>requireAdmin</code> performs the sliding verification.
+              Login promotes a pending session by issuing a new token. Logout,
+              password changes, and sign-out-all revoke sessions.
             </li>
             <li>
               <strong>CSRF and origin:</strong> admin mutations check the Origin
@@ -470,9 +473,12 @@ export default function DocsPage() {
             </li>
             <li>
               <strong>API authorization:</strong> REST and MCP authenticate
-              bearer tokens only, never admin cookies. Read tokens see public
-              content, public stats, and no revision snapshots. Write tokens see
-              drafts, admin profile views, revision history, and can mutate.
+              bearer tokens only, never admin cookies. Tokens without the{' '}
+              <code>mst_</code> prefix are rejected before hashing or querying,
+              and last-used timestamps update at most once every five minutes.
+              Read tokens see public content, public stats, and no revision
+              snapshots. Write tokens see drafts, admin profile views, revision
+              history, and can mutate.
             </li>
             <li>
               <strong>Headers:</strong> the proxy applies a per-request
@@ -786,7 +792,10 @@ curl -s -H "Authorization: Bearer mst_..." \\
             loads <code>.env</code> itself, while standalone scripts read
             variables from the shell. Docker Compose reads <code>.env</code> for
             interpolation and passes every variable explicitly to the container
-            in its <code>environment</code> block.
+            in its <code>environment</code> block. Startup validates environment
+            configuration on the Node.js runtime before running migrations and
+            fails fast when required values such as <code>SESSION_SECRET</code>{' '}
+            are missing or invalid.
           </p>
           <div className="docs-table-wrap">
             <table className="docs-table">

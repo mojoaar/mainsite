@@ -30,7 +30,9 @@ import {
 } from './recovery-codes';
 import {
   ADMIN_SESSION_COOKIE,
+  SESSION_TOUCH_INTERVAL_MS,
   createSession,
+  peekSessionToken,
   promoteSession,
   revokeAllSessions,
   revokeSession,
@@ -688,7 +690,7 @@ describe('sessions', () => {
       if (!pendingRow || !fullRow) throw new Error('session rows missing');
       expect(pendingRow.expiresAt).toBe(pending.expiresAt);
       expect(pendingRow.lastSeenAt).toBe(
-        new Date('2026-01-01T00:09:00Z').toISOString(),
+        new Date('2026-01-01T00:00:00Z').toISOString(),
       );
       expect(Date.parse(fullRow.expiresAt)).toBe(
         Date.parse('2026-01-01T00:09:00Z') + 7 * 24 * 60 * 60 * 1000,
@@ -696,6 +698,106 @@ describe('sessions', () => {
 
       vi.setSystemTime(new Date('2026-01-01T00:10:01Z'));
       expect(verifySessionToken(pending.token)).toBeNull();
+    });
+  });
+
+  it('slides full sessions at most once per touch interval and peeks without writes', async () => {
+    await withAuthTest(async (db) => {
+      freezeTime();
+      expect(SESSION_TOUCH_INTERVAL_MS).toBe(60_000);
+      const admin = await seedAdmin();
+      const created = await createSession(admin.id);
+      const initial = db.select().from(sessions).get();
+      if (!initial) throw new Error('session missing');
+
+      expect(verifySessionToken(created.token)?.userId).toBe(admin.id);
+      let row = db.select().from(sessions).get();
+      expect(row?.expiresAt).toBe(initial.expiresAt);
+      expect(row?.lastSeenAt).toBe(initial.lastSeenAt);
+
+      vi.setSystemTime(new Date('2026-01-01T00:00:59Z'));
+      expect(verifySessionToken(created.token)?.userId).toBe(admin.id);
+      row = db.select().from(sessions).get();
+      expect(row?.expiresAt).toBe(initial.expiresAt);
+      expect(row?.lastSeenAt).toBe(initial.lastSeenAt);
+
+      vi.setSystemTime(new Date('2026-01-01T00:01:01Z'));
+      expect(peekSessionToken(created.token)).toEqual({
+        userId: admin.id,
+        username: 'admin',
+        pending: false,
+      });
+      row = db.select().from(sessions).get();
+      expect(row?.expiresAt).toBe(initial.expiresAt);
+      expect(row?.lastSeenAt).toBe(initial.lastSeenAt);
+
+      expect(verifySessionToken(created.token)?.userId).toBe(admin.id);
+      row = db.select().from(sessions).get();
+      expect(row?.lastSeenAt).toBe(
+        new Date('2026-01-01T00:01:01Z').toISOString(),
+      );
+      expect(Date.parse(row?.expiresAt ?? '')).toBe(
+        Date.parse('2026-01-01T00:01:01Z') + 7 * 24 * 60 * 60 * 1000,
+      );
+
+      db.update(sessions)
+        .set({ lastSeenAt: 'not-a-date' })
+        .where(eq(sessions.id, initial.id))
+        .run();
+      vi.setSystemTime(new Date('2026-01-01T00:01:02Z'));
+      expect(verifySessionToken(created.token)?.userId).toBe(admin.id);
+      row = db.select().from(sessions).get();
+      expect(row?.lastSeenAt).toBe(
+        new Date('2026-01-01T00:01:02Z').toISOString(),
+      );
+      expect(Date.parse(row?.expiresAt ?? '')).toBe(
+        Date.parse('2026-01-01T00:01:02Z') + 7 * 24 * 60 * 60 * 1000,
+      );
+    });
+  });
+
+  it('never touches pending sessions even past the touch interval', async () => {
+    await withAuthTest(async (db) => {
+      freezeTime();
+      const admin = await seedAdmin();
+      const pending = await createSession(admin.id, { pending: true });
+      vi.setSystemTime(new Date('2026-01-01T00:01:01Z'));
+      expect(verifySessionToken(pending.token)).toEqual({
+        userId: admin.id,
+        username: 'admin',
+        pending: true,
+      });
+      const row = db.select().from(sessions).get();
+      expect(row?.expiresAt).toBe(pending.expiresAt);
+      expect(row?.lastSeenAt).toBe(
+        new Date('2026-01-01T00:00:00Z').toISOString(),
+      );
+    });
+  });
+
+  it('peeks expired sessions without writing or deleting', async () => {
+    await withAuthTest(async (db) => {
+      freezeTime();
+      const admin = await seedAdmin();
+      const created = await createSession(admin.id);
+      const row = db.select().from(sessions).get();
+      if (!row) throw new Error('session missing');
+      db.update(sessions)
+        .set({ expiresAt: new Date(Date.now() - 1000).toISOString() })
+        .where(eq(sessions.id, row.id))
+        .run();
+
+      expect(peekSessionToken(created.token)).toBeNull();
+      expect(peekSessionToken(null)).toBeNull();
+      expect(peekSessionToken(undefined)).toBeNull();
+      expect(
+        db.select().from(sessions).where(eq(sessions.id, row.id)).get(),
+      ).toBeDefined();
+
+      expect(verifySessionToken(created.token)).toBeNull();
+      expect(
+        db.select().from(sessions).where(eq(sessions.id, row.id)).get(),
+      ).toBeUndefined();
     });
   });
 
