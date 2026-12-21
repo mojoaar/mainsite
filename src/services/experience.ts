@@ -2,6 +2,13 @@ import { asc, desc, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { experience, experienceTranslations } from '../db/schema';
 import { AppError } from '../lib/errors';
+import {
+  emptyTranslationMap,
+  localizedTranslation,
+  mergeTranslationMap,
+  validateReorder,
+  type LocalizedTranslationMap,
+} from './localized-content';
 import { recordRevision } from './revision-log';
 import {
   experienceInputSchema,
@@ -9,7 +16,6 @@ import {
   experienceSnapshotSchema,
   localeSchema,
   parseOrThrow,
-  reorderSchema,
   type ExperienceInput,
   type ExperiencePatch,
 } from './schemas';
@@ -18,10 +24,9 @@ import type { Actor, AdminExperience, ExperienceView, Locale } from './types';
 const LOCALES: Locale[] = ['en', 'da'];
 
 type ExperienceRow = typeof experience.$inferSelect;
-type TranslationMap = Record<Locale, string | null>;
 interface ExperienceTranslations {
-  role: TranslationMap;
-  description: TranslationMap;
+  role: LocalizedTranslationMap;
+  description: LocalizedTranslationMap;
 }
 interface ValidationIssue {
   path: string[];
@@ -69,8 +74,8 @@ function dateRangeIssues(
 
 function emptyTranslations(): ExperienceTranslations {
   return {
-    role: { en: null, da: null },
-    description: { en: null, da: null },
+    role: emptyTranslationMap(),
+    description: emptyTranslationMap(),
   };
 }
 
@@ -108,11 +113,8 @@ function toExperienceView(
     endDate: admin.endDate,
     sortOrder: admin.sortOrder,
     published: admin.published,
-    role: admin.translations[locale] ?? admin.translations.en ?? '',
-    description:
-      admin.descriptionTranslations[locale] ??
-      admin.descriptionTranslations.en ??
-      null,
+    role: localizedTranslation(admin.translations, locale) ?? '',
+    description: localizedTranslation(admin.descriptionTranslations, locale),
   };
 }
 
@@ -262,23 +264,17 @@ export function updateExperience(
   if (issues.length > 0) {
     throw new AppError('validation_error', 422, 'Validation failed', issues);
   }
-  const roleTranslations: TranslationMap = {
-    en: parsed.translations?.en?.role ?? current.translations.en,
-    da:
-      parsed.translations?.da?.role !== undefined
-        ? parsed.translations.da.role
-        : current.translations.da,
-  };
-  const descriptionTranslations: TranslationMap = {
-    en:
-      parsed.translations?.en?.description !== undefined
-        ? parsed.translations.en.description
-        : current.descriptionTranslations.en,
-    da:
-      parsed.translations?.da?.description !== undefined
-        ? parsed.translations.da.description
-        : current.descriptionTranslations.da,
-  };
+  const roleTranslations = mergeTranslationMap(current.translations, {
+    en: parsed.translations?.en?.role,
+    da: parsed.translations?.da?.role,
+  });
+  const descriptionTranslations = mergeTranslationMap(
+    current.descriptionTranslations,
+    {
+      en: parsed.translations?.en?.description,
+      da: parsed.translations?.da?.description,
+    },
+  );
   const now = new Date().toISOString();
 
   getDb().transaction((tx) => {
@@ -340,26 +336,15 @@ export function reorderExperience(
   ids: number[],
   actor: Actor,
 ): AdminExperience[] {
-  const parsed = parseOrThrow(reorderSchema, { ids });
-  const current = listExperienceAdmin();
-  const byId = new Map(current.map((row) => [row.id, row]));
-  const unique = new Set(parsed.ids);
-  const isPermutation =
-    parsed.ids.length === current.length &&
-    unique.size === parsed.ids.length &&
-    parsed.ids.every((id) => byId.has(id));
-  if (!isPermutation) {
-    throw new AppError(
-      'validation_error',
-      422,
-      'ids must be a permutation of all experience ids',
-      { expected: current.map((row) => row.id), received: parsed.ids },
-    );
-  }
+  const { ids: orderedIds, byId } = validateReorder(
+    listExperienceAdmin(),
+    ids,
+    'experience',
+  );
 
   const now = new Date().toISOString();
   getDb().transaction((tx) => {
-    parsed.ids.forEach((id, index) => {
+    orderedIds.forEach((id, index) => {
       const entity = byId.get(id);
       if (!entity || entity.sortOrder === index) return;
       recordRevision('experience', id, { action: 'reorder', entity }, actor);

@@ -3,6 +3,13 @@ import { getDb } from '../db/client';
 import { isUniqueConstraintError } from '../db/errors';
 import { projects, projectTranslations } from '../db/schema';
 import { AppError } from '../lib/errors';
+import {
+  emptyTranslationMap,
+  localizedTranslation,
+  mergeTranslationMap,
+  validateReorder,
+  type LocalizedTranslationMap,
+} from './localized-content';
 import { recordRevision } from './revision-log';
 import {
   localeSchema,
@@ -10,7 +17,6 @@ import {
   projectInputSchema,
   projectPatchSchema,
   projectSnapshotSchema,
-  reorderSchema,
   type ProjectInput,
   type ProjectPatch,
 } from './schemas';
@@ -19,9 +25,11 @@ import type { Actor, AdminProject, Locale, ProjectView } from './types';
 const LOCALES: Locale[] = ['en', 'da'];
 
 type ProjectRow = typeof projects.$inferSelect;
-type TranslationMap = Record<Locale, string | null>;
 
-function toAdminProject(row: ProjectRow, tr: TranslationMap): AdminProject {
+function toAdminProject(
+  row: ProjectRow,
+  tr: LocalizedTranslationMap,
+): AdminProject {
   return {
     id: row.id,
     slug: row.slug,
@@ -48,12 +56,12 @@ function toProjectView(admin: AdminProject, locale: Locale): ProjectView {
     visibility: admin.visibility,
     sortOrder: admin.sortOrder,
     published: admin.published,
-    description: admin.translations[locale] ?? admin.translations.en ?? '',
+    description: localizedTranslation(admin.translations, locale) ?? '',
   };
 }
 
-function getTranslations(id: number): TranslationMap {
-  const result: TranslationMap = { en: null, da: null };
+function getTranslations(id: number): LocalizedTranslationMap {
+  const result = emptyTranslationMap();
   const rows = getDb()
     .select()
     .from(projectTranslations)
@@ -90,8 +98,8 @@ export function listProjectsAdmin(): AdminProject[] {
     .from(projects)
     .orderBy(asc(projects.sortOrder), asc(projects.id))
     .all();
-  const byId = new Map<number, TranslationMap>();
-  for (const row of rows) byId.set(row.id, { en: null, da: null });
+  const byId = new Map<number, LocalizedTranslationMap>();
+  for (const row of rows) byId.set(row.id, emptyTranslationMap());
   for (const tr of db.select().from(projectTranslations).all()) {
     const target = byId.get(tr.projectId);
     if (target && (tr.locale === 'en' || tr.locale === 'da')) {
@@ -99,7 +107,7 @@ export function listProjectsAdmin(): AdminProject[] {
     }
   }
   return rows.map((row) =>
-    toAdminProject(row, byId.get(row.id) ?? { en: null, da: null }),
+    toAdminProject(row, byId.get(row.id) ?? emptyTranslationMap()),
   );
 }
 
@@ -193,13 +201,10 @@ export function updateProject(
     ]);
   }
   const url = visibility === 'private' ? null : requestedUrl;
-  const translations: TranslationMap = {
-    en: parsed.translations?.en?.description ?? current.translations.en,
-    da:
-      parsed.translations?.da?.description !== undefined
-        ? parsed.translations.da.description
-        : current.translations.da,
-  };
+  const translations = mergeTranslationMap(current.translations, {
+    en: parsed.translations?.en?.description,
+    da: parsed.translations?.da?.description,
+  });
   const now = new Date().toISOString();
   const db = getDb();
 
@@ -253,26 +258,15 @@ export function deleteProject(id: number, actor: Actor): void {
 }
 
 export function reorderProjects(ids: number[], actor: Actor): AdminProject[] {
-  const parsed = parseOrThrow(reorderSchema, { ids });
-  const current = listProjectsAdmin();
-  const byId = new Map(current.map((project) => [project.id, project]));
-  const unique = new Set(parsed.ids);
-  const isPermutation =
-    parsed.ids.length === current.length &&
-    unique.size === parsed.ids.length &&
-    parsed.ids.every((id) => byId.has(id));
-  if (!isPermutation) {
-    throw new AppError(
-      'validation_error',
-      422,
-      'ids must be a permutation of all project ids',
-      { expected: current.map((project) => project.id), received: parsed.ids },
-    );
-  }
+  const { ids: orderedIds, byId } = validateReorder(
+    listProjectsAdmin(),
+    ids,
+    'project',
+  );
 
   const now = new Date().toISOString();
   getDb().transaction((tx) => {
-    parsed.ids.forEach((id, index) => {
+    orderedIds.forEach((id, index) => {
       const entity = byId.get(id);
       if (!entity || entity.sortOrder === index) return;
       recordRevision('project', id, { action: 'reorder', entity }, actor);

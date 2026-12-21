@@ -2,11 +2,17 @@ import { asc, desc, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { skills, skillTranslations } from '../db/schema';
 import { AppError } from '../lib/errors';
+import {
+  emptyTranslationMap,
+  localizedTranslation,
+  mergeTranslationMap,
+  validateReorder,
+  type LocalizedTranslationMap,
+} from './localized-content';
 import { recordRevision } from './revision-log';
 import {
   localeSchema,
   parseOrThrow,
-  reorderSchema,
   skillInputSchema,
   skillPatchSchema,
   skillSnapshotSchema,
@@ -18,9 +24,8 @@ import type { Actor, AdminSkill, Locale, SkillView } from './types';
 const LOCALES: Locale[] = ['en', 'da'];
 
 type SkillRow = typeof skills.$inferSelect;
-type TranslationMap = Record<Locale, string | null>;
 
-function toAdminSkill(row: SkillRow, tr: TranslationMap): AdminSkill {
+function toAdminSkill(row: SkillRow, tr: LocalizedTranslationMap): AdminSkill {
   return {
     id: row.id,
     name: row.name,
@@ -39,12 +44,12 @@ function toSkillView(admin: AdminSkill, locale: Locale): SkillView {
     name: admin.name,
     sortOrder: admin.sortOrder,
     published: admin.published,
-    label: admin.translations[locale] ?? admin.translations.en ?? null,
+    label: localizedTranslation(admin.translations, locale),
   };
 }
 
-function getTranslations(id: number): TranslationMap {
-  const result: TranslationMap = { en: null, da: null };
+function getTranslations(id: number): LocalizedTranslationMap {
+  const result = emptyTranslationMap();
   const rows = getDb()
     .select()
     .from(skillTranslations)
@@ -81,8 +86,8 @@ export function listSkillsAdmin(): AdminSkill[] {
     .from(skills)
     .orderBy(asc(skills.sortOrder), asc(skills.id))
     .all();
-  const byId = new Map<number, TranslationMap>();
-  for (const row of rows) byId.set(row.id, { en: null, da: null });
+  const byId = new Map<number, LocalizedTranslationMap>();
+  for (const row of rows) byId.set(row.id, emptyTranslationMap());
   for (const tr of db.select().from(skillTranslations).all()) {
     const target = byId.get(tr.skillId);
     if (target && (tr.locale === 'en' || tr.locale === 'da')) {
@@ -90,7 +95,7 @@ export function listSkillsAdmin(): AdminSkill[] {
     }
   }
   return rows.map((row) =>
-    toAdminSkill(row, byId.get(row.id) ?? { en: null, da: null }),
+    toAdminSkill(row, byId.get(row.id) ?? emptyTranslationMap()),
   );
 }
 
@@ -117,10 +122,10 @@ export function getSkill(
 
 export function createSkill(input: SkillInput, actor: Actor): AdminSkill {
   const parsed = parseOrThrow(skillInputSchema, input);
-  const translations: TranslationMap = {
-    en: parsed.translations?.en?.label ?? null,
-    da: parsed.translations?.da?.label ?? null,
-  };
+  const translations = mergeTranslationMap(emptyTranslationMap(), {
+    en: parsed.translations?.en?.label,
+    da: parsed.translations?.da?.label,
+  });
   const db = getDb();
   const now = new Date().toISOString();
   let id = 0;
@@ -163,16 +168,10 @@ export function updateSkill(
   const current = getSkillAdmin(id);
   if (!current) throw new AppError('not_found', 404, 'Skill not found');
 
-  const translations: TranslationMap = {
-    en:
-      parsed.translations?.en?.label !== undefined
-        ? parsed.translations.en.label
-        : current.translations.en,
-    da:
-      parsed.translations?.da?.label !== undefined
-        ? parsed.translations.da.label
-        : current.translations.da,
-  };
+  const translations = mergeTranslationMap(current.translations, {
+    en: parsed.translations?.en?.label,
+    da: parsed.translations?.da?.label,
+  });
   const now = new Date().toISOString();
 
   getDb().transaction((tx) => {
@@ -208,26 +207,15 @@ export function deleteSkill(id: number, actor: Actor): void {
 }
 
 export function reorderSkills(ids: number[], actor: Actor): AdminSkill[] {
-  const parsed = parseOrThrow(reorderSchema, { ids });
-  const current = listSkillsAdmin();
-  const byId = new Map(current.map((skill) => [skill.id, skill]));
-  const unique = new Set(parsed.ids);
-  const isPermutation =
-    parsed.ids.length === current.length &&
-    unique.size === parsed.ids.length &&
-    parsed.ids.every((id) => byId.has(id));
-  if (!isPermutation) {
-    throw new AppError(
-      'validation_error',
-      422,
-      'ids must be a permutation of all skill ids',
-      { expected: current.map((skill) => skill.id), received: parsed.ids },
-    );
-  }
+  const { ids: orderedIds, byId } = validateReorder(
+    listSkillsAdmin(),
+    ids,
+    'skill',
+  );
 
   const now = new Date().toISOString();
   getDb().transaction((tx) => {
-    parsed.ids.forEach((id, index) => {
+    orderedIds.forEach((id, index) => {
       const entity = byId.get(id);
       if (!entity || entity.sortOrder === index) return;
       recordRevision('skill', id, { action: 'reorder', entity }, actor);
