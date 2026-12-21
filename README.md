@@ -7,7 +7,7 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Localized public site (English at `/`, Danish at `/da`) with light/dark theme and responsive layout.
 - Typewriter hero terminal with a visually hidden full copy for assistive technology, toggleable December effects (snow, fireworks on December 31; default on configurable with `SEASONAL_EFFECTS_DEFAULT`), and a floating back-to-top button.
 - Localized project list with GitHub star badges for linked public repositories.
-- Optional GitHub activity section (contributions, stats, top languages, recent repositories, and contribution day labels for assistive technology) when `GITHUB_TOKEN` is set, with a GitHub link in the top navigation.
+- Optional GitHub activity section (contributions, stats, top languages, recent repositories, and calendar region, group, and day labels for assistive technology) when `GITHUB_TOKEN` is set, with a GitHub link in the top navigation.
 - GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
 - Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile and skills reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
@@ -20,7 +20,9 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` exposing content, revision, and stats tools.
 - Built-in resource sampler (CPU, memory, storage breakdown, network, and trend charts) with no external analytics required.
 - Optional Umami analytics script, admin panel, and stats endpoints.
+- Localized custom 404 pages at `/` and `/da`, a public error boundary with retry, and a bilingual global error fallback for root layout failures. Status screens use a skip link, keep the language switch, and adapt to small screens.
 - Security headers including a runtime Content-Security-Policy, a non-root standalone Docker image, and a GHCR release workflow.
+- GitHub Actions security workflow running CodeQL and a production-only `npm audit`, Dependabot version updates for npm, Actions, and Docker, and SBOM plus build provenance attestations on published images.
 
 ## Local development
 
@@ -293,6 +295,8 @@ GitHub Actions verification lives in the reusable workflow `.github/workflows/ve
 - `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It calls the verify workflow once, and after a successful `main` push publishes `ghcr.io/mojoaar/mainsite` with tags `edge` and `sha-<commit>`. Main pushes do not run verification twice.
 - `.github/workflows/release.yml` runs on tags `v*`. It calls the same verify workflow (including the version/changelog check), publishes tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`, then creates or updates the GitHub Release with notes from the matching `CHANGELOG.md` section.
 - The publish job has `packages: write`; the release job has `contents: write` to create GitHub Releases; the verify workflow only has `contents: read`. Publishing uses concurrency with cancellation disabled.
+
+Security scanning lives in `.github/workflows/security.yml`: CodeQL analysis (advanced setup, `build-mode: none`, JavaScript/TypeScript) runs on pushes, pull requests, and a weekly schedule, and a production-only `npm audit --omit=dev --audit-level=high` gates the shipped dependencies. Published images carry a generated SBOM and `provenance: mode=max` build attestations, and `.github/dependabot.yml` keeps npm, GitHub Actions, and Docker dependencies current with grouped weekly pull requests. Repository settings: secret scanning and push protection are already enabled; enable Dependabot security updates in repository settings if desired; keep CodeQL default setup off because the workflow is advanced setup. Dev-only `npm audit` findings in `drizzle-kit` are not shipped in the runtime image and stay outside the production gate.
 
 The latest release is `v1.0.2`; see `CHANGELOG.md` for release notes.
 

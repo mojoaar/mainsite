@@ -7,9 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Localized custom 404 pages at `/` and `/da` and a public error boundary with retry, sharing an accessible status screen with a skip link, language switch, and mobile layout.
+- A bilingual global error fallback for root layout failures that needs no next-intl provider or theme state, following the operating system color scheme for dark mode.
+
 ### Changed
 
 - Remove the duplicate Account link from the admin top navigation; account settings remain reachable from the admin username dropdown.
+
+### Fixed
+
+- Label the GitHub contribution calendar as a region with a group summary and localized per-day labels for assistive technology instead of a title attribute.
+
+### Security
+
+- Add a GitHub Actions security workflow that runs CodeQL analysis (JavaScript/TypeScript) on pushes, pull requests, and a weekly schedule, and gates a production-only `npm audit --omit=dev --audit-level=high`.
+- Add Dependabot version updates for npm, GitHub Actions, and Docker dependencies, and generate SBOM plus build provenance attestations on published images.
 
 ## [1.1.0] - 2026-12-21
 

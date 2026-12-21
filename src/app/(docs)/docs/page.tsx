@@ -253,6 +253,15 @@ export default function DocsPage() {
               optional profile copy is omitted from the page.
             </li>
             <li>
+              <strong>Not found and errors:</strong> unknown public routes show
+              a localized 404 and render errors show a localized boundary with a
+              retry action. Both share a status screen with a skip link, home
+              link, and language switch, and adapt to small screens. If the root
+              layout itself fails, a static bilingual fallback renders outside
+              the next-intl and theme providers using the operating system color
+              scheme.
+            </li>
+            <li>
               <strong>Links and assets:</strong> content links accept only HTTP
               or HTTPS URLs. Avatar and favicon paths must be local
               root-relative static paths up to 500 characters without{' '}
@@ -885,17 +894,17 @@ curl -s -H "Authorization: Bearer mst_..." \\
             compact GitHub section after Skills (before the footer). It uses the
             profile handle and server-side GitHub GraphQL to show contributions,
             commits, pull requests, issues, reviews, current streak, followers,
-            public repositories, a contribution heatmap with localized day
-            labels, top languages, and recent repositories. Without the token,
-            or when GitHub is unavailable, the section is omitted without an
-            error. The section streams in after the rest of the page through a
-            Suspense boundary, so GitHub latency does not block first paint.
-            Results are cached in SQLite for six hours with
-            stale-while-revalidate rendering: fresh entries return immediately,
-            stale entries render immediately while one background refresh per
-            key runs, and missing entries wait for one shared fetch. Fetch
-            failures keep stale data or omit the section without an error, and
-            requests time out after four seconds.
+            public repositories, a contribution heatmap labeled as a region with
+            a group summary and localized day labels, top languages, and recent
+            repositories. Without the token, or when GitHub is unavailable, the
+            section is omitted without an error. The section streams in after
+            the rest of the page through a Suspense boundary, so GitHub latency
+            does not block first paint. Results are cached in SQLite for six
+            hours with stale-while-revalidate rendering: fresh entries return
+            immediately, stale entries render immediately while one background
+            refresh per key runs, and missing entries wait for one shared fetch.
+            Fetch failures keep stale data or omit the section without an error,
+            and requests time out after four seconds.
           </p>
           <p>
             Public projects that link to github.com also show a star count badge
@@ -1115,6 +1124,23 @@ docker compose exec app npm run seed`}</code>
             contents read permission, the publish job has package write
             permission, the release job has contents write permission, and
             publishing disables concurrency cancellation.
+          </p>
+          <p>
+            Security scanning runs in{' '}
+            <code>.github/workflows/security.yml</code>: CodeQL analysis
+            (advanced setup, <code>build-mode: none</code>,
+            JavaScript/TypeScript) on pushes, pull requests, and a weekly
+            schedule, plus a production-only{' '}
+            <code>npm audit --omit=dev --audit-level=high</code> gate. Published
+            images carry a generated SBOM and <code>provenance: mode=max</code>{' '}
+            build attestations, and <code>.github/dependabot.yml</code> keeps
+            npm, GitHub Actions, and Docker dependencies current with grouped
+            weekly pull requests. Repository settings: secret scanning and push
+            protection are already enabled; enable Dependabot security updates
+            in repository settings if desired; keep CodeQL default setup off
+            because the workflow is advanced setup. Dev-only{' '}
+            <code>npm audit</code> findings in <code>drizzle-kit</code> are not
+            shipped in the runtime image and stay outside the production gate.
           </p>
         </section>
 
