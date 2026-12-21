@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Share ID and form-field parsing helpers across actions and API routes, detect SQLite unique constraint errors by error code, and reuse the exported site base URL helper for robots and SEO.
-- Remove legacy editorial and console design options from types, schemas, MCP input, and admin settings while legacy stored values still render as Original. Metadata now uses the shipped Apple touch icon, robots no longer disallows the removed preview path, and the health endpoint probes SQLite with a safe 503 response.
+- Remove legacy editorial and console design options from types, schemas, MCP input, and admin settings while legacy stored values still render as Original; restoring a snapshot with a legacy design value is rejected as `invalid_revision`. Metadata now uses the shipped Apple touch icon, robots no longer disallows the removed preview path, and the health endpoint probes SQLite with a safe 503 response.
+- Split GitHub Actions verification into a reusable workflow called once by CI on pull requests and main pushes and by releases on tags; main pushes publish `edge` and sha images without running verification twice, and tags verify before publishing semver images and GitHub Releases with least-privilege job permissions.
 - Seed and version-check scripts now print insertion and skip summaries, and check-version also verifies the package-lock root package version.
 - Deduplicate the admin Umami panel into a single three-fetch report, cache SQLite storage breakdowns for 30 seconds per active database path, and share request-scoped profile and skills reads across public metadata, layout, and home rendering while keeping mutations and API/MCP services uncached.
 - Throttle session expiry and last-seen writes to once per 60 seconds, leave pending sessions untouched, and make cookie renewal and admin layout session peeks read-only.
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Open the admin Docs link in a new tab.
 - Allow fresh installs to save Site settings and Profile with blank optional copy. Blank profile translations for English and Danish now normalize to null while site name, name, and handle remain required.
 - Scale resource trend charts from each series minimum to maximum with matching axis labels, correct network ingress and egress arrows, expose localized GitHub contribution day labels, hide animated typewriter text duplicates from assistive technology, add roving keyboard support to admin locale tabs, link field hints and errors to admin inputs, and preserve an all-unchecked sections selection after validation errors.
 

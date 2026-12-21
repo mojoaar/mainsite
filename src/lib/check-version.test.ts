@@ -43,10 +43,19 @@ function makeFixture(options: {
   return dir;
 }
 
-function runCheck(root: string, args: string[] = []) {
+function runCheck(
+  root: string,
+  args: string[] = [],
+  env: Record<string, string> = {},
+) {
   return spawnSync(process.execPath, [script, ...args], {
     cwd: process.cwd(),
-    env: { ...process.env, VERSION_ROOT: root, GITHUB_REF_NAME: '' },
+    env: {
+      ...process.env,
+      VERSION_ROOT: root,
+      GITHUB_REF_NAME: '',
+      ...env,
+    },
     encoding: 'utf8',
   });
 }
@@ -59,6 +68,13 @@ describe('check-version script', () => {
     expect(result.stdout).toContain('v1.2.3 matches package.json');
     expect(result.stdout).toContain('package-lock.json');
     expect(result.stdout).toContain('CHANGELOG.md');
+  });
+
+  it('passes with VERSION_ROOT fixtures when the tag comes from GITHUB_REF_NAME', () => {
+    const root = makeFixture({});
+    const result = runCheck(root, [], { GITHUB_REF_NAME: 'v1.2.3' });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('v1.2.3 matches package.json');
   });
 
   it('fails clearly when the root package-lock version mismatches', () => {

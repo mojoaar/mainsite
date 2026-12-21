@@ -438,7 +438,10 @@ export default function DocsPage() {
             <li>
               <strong>Revisions:</strong> filter snapshots by entity type or ID
               and restore a previous snapshot. Restoring creates another
-              revision with the current actor.
+              revision with the current actor. Snapshots containing removed
+              legacy design values are rejected on restore with{' '}
+              <code>invalid_revision</code>, while stored legacy values still
+              render as Original.
             </li>
             <li>
               <strong>API Tokens:</strong> create read or write bearer tokens,
@@ -452,7 +455,8 @@ export default function DocsPage() {
             </li>
             <li>
               <strong>Docs:</strong> every admin screen links to this page at{' '}
-              <code>/docs</code> from the admin navigation.
+              <code>/docs</code> from the admin navigation and opens it in a new
+              tab.
             </li>
           </ul>
           <p>
@@ -1041,17 +1045,21 @@ docker compose exec app npm run seed`}</code>
             stays at the proxy.
           </p>
           <p>
-            GitHub Actions CI runs on pushes to main and pull requests:
-            typecheck, lint, format check, unit tests, production build, and
-            Playwright e2e. The release workflow runs the same checks on tags{' '}
-            <code>v*</code> and pushes to main, with a tag/version/changelog
-            check on tags. Tags publish version tags <code>X.Y.Z</code>,{' '}
-            <code>X.Y</code>, <code>latest</code>, and a commit sha tag for
-            linux/amd64 to GHCR; main publishes <code>edge</code> and a commit
-            sha tag. On tags, a separate job creates or updates the GitHub
-            Release using the matching <code>CHANGELOG.md</code> section. The
-            publish job has package write permission and the release job has
-            contents write permission.
+            GitHub Actions verification runs in the reusable workflow{' '}
+            <code>.github/workflows/verify.yml</code>: typecheck, lint, format
+            check, unit tests, production build, and Playwright e2e, plus the
+            tag/version/changelog check on version tags. The CI workflow runs on
+            pull requests and pushes to main, calls verify once, and after a
+            successful main push publishes <code>edge</code> and a commit sha
+            tag for linux/amd64 to GHCR; main pushes do not verify twice. The
+            release workflow runs on tags <code>v*</code>, calls the same verify
+            workflow, publishes version tags <code>X.Y.Z</code>,{' '}
+            <code>X.Y</code>, <code>latest</code>, and a commit sha tag, then
+            creates or updates the GitHub Release from the matching{' '}
+            <code>CHANGELOG.md</code> section. The verify workflow has only
+            contents read permission, the publish job has package write
+            permission, the release job has contents write permission, and
+            publishing disables concurrency cancellation.
           </p>
         </section>
 
@@ -1125,8 +1133,10 @@ npm run e2e`}</code>
             <code>node scripts/check-version.mjs vX.Y.Z</code>. The check
             verifies package.json, package-lock.json, the tag, and the changelog
             heading. Tag <code>vX.Y.Z</code> must match the package version. The
-            release workflow publishes a GitHub Release whose notes come from
-            that changelog section.
+            check prints the verified version on success, and the seed script
+            prints insertion counts or reports that it skipped an existing
+            profile. The release workflow publishes a GitHub Release whose notes
+            come from that changelog section.
           </p>
         </section>
       </article>

@@ -12,8 +12,8 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
 - Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile and skills reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
 - Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
-- In-app documentation at `/docs`, linked from the admin navigation.
-- Revision history for content changes, with snapshots and restore.
+- In-app documentation at `/docs`, opened in a new tab from the admin navigation.
+- Revision history for content changes, with snapshots and restore. Restoring a snapshot with a removed legacy design value is rejected as `invalid_revision`; stored legacy values still render as Original.
 - Admin authentication with argon2id passwords (12 to 256 characters when set), TOTP MFA (enrollment required by default; enrolled TOTP always required, `ADMIN_MFA_REQUIRED=false` only skips forced enrollment), single-use 12-character recovery codes (`XXXX-XXXX-XXXX`), hashed sessions with throttled touch writes, CSRF checks, and rate limiting.
 - Versioned REST API under `/api/v1` with `mst_` bearer tokens, `read`/`write` scopes, and throttled last-used updates.
 - Stateless Streamable HTTP MCP endpoint at `/api/mcp` exposing content, revision, and stats tools.
@@ -72,7 +72,7 @@ See `.env.example` for a ready-to-copy template.
 2. Sign in at `/admin/login`. By default, first login forces TOTP enrollment: scan the QR code or enter the secret, verify a code, and save the eight 12-character recovery codes (`XXXX-XXXX-XXXX`) shown once. Set `ADMIN_MFA_REQUIRED=false` to skip forced enrollment until TOTP is enabled from `/admin/account`; an admin who has already enrolled TOTP is always challenged for TOTP or a recovery code.
 3. Create REST/MCP API tokens at `/admin/tokens`. Tokens are shown in plaintext once; only a hash and prefix are stored. Bearer values must start with `mst_`, and last-used timestamps update at most once every five minutes. Choose `read` or `write` scope and revoke tokens you no longer need.
 4. Change the password, sign out other sessions, and use recovery codes at `/admin/account`.
-5. See `/docs` in the running app for complete documentation of routes, content rules, API, MCP, stats, deployment, and backups.
+5. See `/docs` in the running app (the admin Docs link opens it in a new tab) for complete documentation of routes, content rules, API, MCP, stats, deployment, and backups.
 
 Repeated failed logins are rate limited and can lock out the account. To recover access (or reset a lost password/TOTP), run the reset command. It sets a new password and clears TOTP, recovery codes, and all sessions:
 
@@ -226,7 +226,7 @@ docker compose up -d
 docker compose exec app npm run seed
 ```
 
-Migrations and bootstrap-admin creation run automatically when the container starts. A fresh, unseeded database boots to a generic branded-empty site, and the public pages (`/`, `/da`, `/me`, sitemap, and metadata) render without crashing. Sign in to `/admin` and use the Site settings and Profile editors to save the singleton profile; that first save creates the profile row. Only Site name, Name, and Handle are required: optional profile and SEO copy can be left blank, saves as `null`, and is omitted publicly or filled from the English fallback. `npm run seed` is optional: it inserts Morten's content only when the profile table is empty, so it is safe to skip or rerun.
+Migrations and bootstrap-admin creation run automatically when the container starts. A fresh, unseeded database boots to a generic branded-empty site, and the public pages (`/`, `/da`, `/me`, sitemap, and metadata) render without crashing. Sign in to `/admin` and use the Site settings and Profile editors to save the singleton profile; that first save creates the profile row. Only Site name, Name, and Handle are required: optional profile and SEO copy can be left blank, saves as `null`, and is omitted publicly or filled from the English fallback. `npm run seed` is optional: it inserts Morten's content only when the profile table is empty, so it is safe to skip or rerun. The seed script prints a summary of inserted rows or reports that it skipped an existing profile.
 
 `docker-compose.yml` runs service `app` with image `ghcr.io/mojoaar/mainsite:${IMAGE_TAG:-latest}` and passes every configuration variable explicitly in its `environment` block. Compose reads `.env` for `${VAR}` interpolation; `APP_URL` and `SESSION_SECRET` are required, `DATABASE_PATH` is fixed to `/data/site.db`, and optional variables fall back to their defaults. It mounts the named volume `site-data` at `/data`, restarts unless stopped, and joins the external proxy network `${PROXY_NETWORK:-npm_default}`. It publishes no host ports.
 
@@ -263,16 +263,14 @@ Release process:
 
 1. Bump the version in `package.json` and `package-lock.json` (for example `npm version 1.1.0 --no-git-tag-version`).
 2. Move `[Unreleased]` entries under a new `## [1.1.0] - YYYY-MM-DD` section in `CHANGELOG.md`.
-3. Verify locally: `node scripts/check-version.mjs v1.1.0` (checks the package.json version, the package-lock.json root `packages[""].version`, that the tag matches `v<package.json version>`, and that `CHANGELOG.md` has `## [<version>]`). Running the script without a tag argument checks package.json, package-lock.json, and the changelog.
+3. Verify locally: `node scripts/check-version.mjs v1.1.0` (checks the package.json version, the package-lock.json root `packages[""].version`, that the tag matches `v<package.json version>`, and that `CHANGELOG.md` has `## [<version>]`). Running the script without a tag argument checks package.json, package-lock.json, and the changelog; it prints the verified version on success.
 4. Commit, then tag after merging: `git tag v1.1.0 && git push origin v1.1.0`.
 
-GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests: `npm ci`, typecheck, lint, format check, unit tests, production build, and Playwright e2e tests.
+GitHub Actions verification lives in the reusable workflow `.github/workflows/verify.yml`: `npm ci`, typecheck, lint, format check, unit tests, production build, and Playwright e2e tests, plus the version/changelog check on version tags.
 
-`.github/workflows/release.yml` runs on tags `v*` and on pushes to `main`:
-
-- On tags, it checks the version/changelog, runs typecheck, lint, format check, tests, build, and Playwright e2e, publishes `ghcr.io/mojoaar/mainsite` with tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`, then creates or updates the GitHub Release with notes from the matching `CHANGELOG.md` section.
-- On `main`, it runs the same verification suite, then publishes tags `edge` and `sha-<commit>`.
-- The publish job has `packages: write`; the release job has `contents: write` to create GitHub Releases; other jobs only have `contents: read`.
+- `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It calls the verify workflow once, and after a successful `main` push publishes `ghcr.io/mojoaar/mainsite` with tags `edge` and `sha-<commit>`. Main pushes do not run verification twice.
+- `.github/workflows/release.yml` runs on tags `v*`. It calls the same verify workflow (including the version/changelog check), publishes tags `X.Y.Z`, `X.Y`, `latest`, and `sha-<commit>`, then creates or updates the GitHub Release with notes from the matching `CHANGELOG.md` section.
+- The publish job has `packages: write`; the release job has `contents: write` to create GitHub Releases; the verify workflow only has `contents: read`. Publishing uses concurrency with cancellation disabled.
 
 The latest release is `v1.0.2`; see `CHANGELOG.md` for release notes.
 
