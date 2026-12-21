@@ -3,7 +3,6 @@ import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
-import UmamiScript from '../../../components/public/UmamiScript';
 import { isLocale } from '../../../i18n/locales';
 import { designFor } from '../../../lib/design';
 import {
@@ -66,7 +65,6 @@ export default async function SiteLayout({
       </head>
       <body data-direction={designFor(profile.designDirection).direction}>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
-        <UmamiScript nonce={nonce} />
       </body>
     </html>
   );
