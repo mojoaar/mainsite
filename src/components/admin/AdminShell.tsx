@@ -29,7 +29,13 @@ export function AdminShell({
                 <ul>
                   {registryEntries.map((entry) => (
                     <li key={entry.type}>
-                      <Link href={entry.href}>{entry.label}</Link>
+                      <Link
+                        href={entry.href}
+                        target={entry.newTab ? '_blank' : undefined}
+                        rel={entry.newTab ? 'noopener noreferrer' : undefined}
+                      >
+                        {entry.label}
+                      </Link>
                     </li>
                   ))}
                 </ul>
