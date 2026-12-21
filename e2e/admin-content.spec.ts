@@ -203,6 +203,60 @@ test('site settings: toggling skills hides and restores the public section', asy
   await expect(page.locator('#skills li')).toHaveCount(36);
 });
 
+test('site settings: locale tabs support arrow, Home, and End keys', async ({
+  browser,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/site');
+  const enTab = page.getByRole('tab', { name: 'English' });
+  const daTab = page.getByRole('tab', { name: 'Dansk' });
+  await enTab.focus();
+  await expect(enTab).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(daTab).toHaveAttribute('aria-selected', 'true');
+  await expect(daTab).toBeFocused();
+  await expect(page.getByTestId('locale-panel-da')).toHaveAttribute(
+    'data-active',
+    'true',
+  );
+  await page.keyboard.press('ArrowLeft');
+  await expect(enTab).toHaveAttribute('aria-selected', 'true');
+  await expect(enTab).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(daTab).toHaveAttribute('aria-selected', 'true');
+  await expect(daTab).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(enTab).toHaveAttribute('aria-selected', 'true');
+  await expect(enTab).toBeFocused();
+});
+
+test('site settings: keeps all sections unchecked after a validation error', async ({
+  browser,
+}) => {
+  const page = await openAdminPage(browser);
+  await page.goto('/admin/site');
+  const siteName = page.getByLabel('Site name');
+  const originalName = await siteName.inputValue();
+  const sectionLabels = ['Home', 'Projects', 'About', 'Experience', 'Skills'];
+  for (const label of sectionLabels) {
+    await page.getByLabel(label).uncheck();
+  }
+  await siteName.fill('');
+  await page.getByRole('button', { name: 'Save site settings' }).click();
+  await expect(page.locator('.admin-field-error')).toContainText(
+    'This field is required.',
+  );
+  for (const label of sectionLabels) {
+    await expect(page.getByLabel(label)).not.toBeChecked();
+  }
+  await siteName.fill(originalName);
+  for (const label of sectionLabels) {
+    await page.getByLabel(label).check();
+  }
+  await page.getByRole('button', { name: 'Save site settings' }).click();
+  await expect(page.getByRole('status')).toContainText('Site settings saved.');
+});
+
 test('projects: create, publish, unpublish, and private visibility flow', async ({
   browser,
   request,

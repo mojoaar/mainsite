@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Allow fresh installs to save Site settings and Profile with blank optional copy. Blank profile translations for English and Danish now normalize to null while site name, name, and handle remain required.
+- Scale resource trend charts from each series minimum to maximum with matching axis labels, correct network ingress and egress arrows, expose localized GitHub contribution day labels, hide animated typewriter text duplicates from assistive technology, add roving keyboard support to admin locale tabs, link field hints and errors to admin inputs, and preserve an all-unchecked sections selection after validation errors.
 
 ## [1.0.2] - 2026-12-20
 

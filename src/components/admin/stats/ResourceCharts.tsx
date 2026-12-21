@@ -29,15 +29,26 @@ function samples(
     );
 }
 
+const Y_TOP = 6;
+const Y_BOTTOM = 40;
+const Y_MID = (Y_TOP + Y_BOTTOM) / 2;
+
 function points(history: ResourceRow[], key: ChartKey): string {
   const data = samples(history, key);
   if (!data.length) return '';
-  const max = Math.max(...data.map((entry) => entry.value), 1);
+  const values = data.map((entry) => entry.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min;
   return data
-    .map(
-      (entry, index) =>
-        `${(index / Math.max(data.length - 1, 1)) * 100},${40 - (entry.value / max) * 34}`,
-    )
+    .map((entry, index) => {
+      const x = (index / Math.max(data.length - 1, 1)) * 100;
+      const y =
+        range === 0
+          ? Y_MID
+          : Y_BOTTOM - ((entry.value - min) / range) * (Y_BOTTOM - Y_TOP);
+      return `${x},${y}`;
+    })
     .join(' ');
 }
 

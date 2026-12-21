@@ -205,8 +205,9 @@ export default function DocsPage() {
             <li>
               <strong>Hero terminal:</strong> the tagline types in on the
               client, then shows static facts for the current role, location,
-              and stack. With reduced motion enabled the full text appears
-              immediately.
+              and stack. A visually hidden copy exposes the full tagline to
+              assistive technology. With reduced motion enabled the full text
+              appears immediately.
             </li>
             <li>
               <strong>Projects:</strong> projects render in configured order.
@@ -415,7 +416,9 @@ export default function DocsPage() {
             <li>
               <strong>Dashboard:</strong> built-in Resources cards, Storage
               breakdown, Resource trends charts for 24 hours, 7 days, or 30
-              days, an optional Umami panel, and recent changes.
+              days, an optional Umami panel, and recent changes. Trend charts
+              scale each series from its minimum to maximum with matching axis
+              labels.
             </li>
             <li>
               <strong>Projects, Experience, Skills:</strong> list, create, edit,
@@ -426,7 +429,8 @@ export default function DocsPage() {
               <strong>Site and Profile:</strong> edit site settings, profile
               fields, social links, enabled sections, avatar and favicon paths,
               and optional localized copy. Only site name, name, and handle are
-              required; blank translated fields save as <code>null</code>.
+              required; blank translated fields save as <code>null</code>. The
+              EN and DA tabs support ArrowLeft, ArrowRight, Home, and End keys.
             </li>
             <li>
               <strong>Revisions:</strong> filter snapshots by entity type or ID
@@ -760,7 +764,7 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <li>
               <strong>Resources cards:</strong> CPU, memory, data volume usage
               and free space, database, WAL, SHM, and other data, uptime, and
-              network ingress and egress rates.
+              network ingress (down arrow) and egress (up arrow) rates.
             </li>
             <li>
               <strong>Storage panel:</strong> SQLite page size, page count,
@@ -821,16 +825,17 @@ curl -s -H "Authorization: Bearer mst_..." \\
             compact GitHub section after Skills (before the footer). It uses the
             profile handle and server-side GitHub GraphQL to show contributions,
             commits, pull requests, issues, reviews, current streak, followers,
-            public repositories, a contribution heatmap, top languages, and
-            recent repositories. Without the token, or when GitHub is
-            unavailable, the section is omitted without an error. The section
-            streams in after the rest of the page through a Suspense boundary,
-            so GitHub latency does not block first paint. Results are cached in
-            SQLite for six hours with stale-while-revalidate rendering: fresh
-            entries return immediately, stale entries render immediately while
-            one background refresh per key runs, and missing entries wait for
-            one shared fetch. Fetch failures keep stale data or omit the section
-            without an error, and requests time out after four seconds.
+            public repositories, a contribution heatmap with localized day
+            labels, top languages, and recent repositories. Without the token,
+            or when GitHub is unavailable, the section is omitted without an
+            error. The section streams in after the rest of the page through a
+            Suspense boundary, so GitHub latency does not block first paint.
+            Results are cached in SQLite for six hours with
+            stale-while-revalidate rendering: fresh entries return immediately,
+            stale entries render immediately while one background refresh per
+            key runs, and missing entries wait for one shared fetch. Fetch
+            failures keep stale data or omit the section without an error, and
+            requests time out after four seconds.
           </p>
           <p>
             Public projects that link to github.com also show a star count badge

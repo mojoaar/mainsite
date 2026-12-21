@@ -99,7 +99,7 @@ export async function GithubSection({ activity, locale }: GithubSectionProps) {
               })}
               tabIndex={0}
             >
-              <div className="or-gh-calendar" aria-hidden="true">
+              <div className="or-gh-calendar" role="group">
                 {activity.weeks.map((week, weekIndex) => (
                   <div className="or-gh-week" key={weekIndex}>
                     {week.days.map((day) => (
@@ -107,6 +107,11 @@ export async function GithubSection({ activity, locale }: GithubSectionProps) {
                         key={day.date}
                         className="or-gh-day"
                         data-level={day.level}
+                        role="img"
+                        aria-label={t('dayContributions', {
+                          date: day.date,
+                          count: day.count,
+                        })}
                         title={`${day.date}: ${day.count}`}
                       />
                     ))}

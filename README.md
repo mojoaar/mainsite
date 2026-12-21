@@ -5,9 +5,9 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 ## Features
 
 - Localized public site (English at `/`, Danish at `/da`) with light/dark theme and responsive layout.
-- Typewriter hero terminal, toggleable December effects (snow, fireworks on December 31; default on configurable with `SEASONAL_EFFECTS_DEFAULT`), and a floating back-to-top button.
+- Typewriter hero terminal with a visually hidden full copy for assistive technology, toggleable December effects (snow, fireworks on December 31; default on configurable with `SEASONAL_EFFECTS_DEFAULT`), and a floating back-to-top button.
 - Localized project list with GitHub star badges for linked public repositories.
-- Optional GitHub activity section (contributions, stats, top languages, recent repositories) when `GITHUB_TOKEN` is set.
+- Optional GitHub activity section (contributions, stats, top languages, recent repositories, and contribution day labels for assistive technology) when `GITHUB_TOKEN` is set.
 - GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, batched star cache reads, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
 - Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile and skills reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
@@ -204,7 +204,7 @@ Example opencode remote MCP configuration:
 
 ## Stats and analytics
 
-Built-in stats are always available in the admin dashboard (Resources cards, SQLite storage breakdown, and resource trend charts) and through `/api/v1/stats/resources` and `/api/v1/stats/storage`. The resource sampler records CPU, memory, data volume usage, database/WAL/SHM sizes, uptime, and network rates every five minutes and keeps 30 days of samples. Missing or unsupported measurements appear as unavailable. Paths can be adjusted with `RESOURCE_CGROUP_PATH`, `RESOURCE_DATA_PATH`, and `RESOURCE_NET_PATH`. SQLite storage breakdown and free-space reads are cached for 30 seconds per active database path; resource samples and sampler status are still read live.
+Built-in stats are always available in the admin dashboard (Resources cards, SQLite storage breakdown, and resource trend charts) and through `/api/v1/stats/resources` and `/api/v1/stats/storage`. The resource sampler records CPU, memory, data volume usage, database/WAL/SHM sizes, uptime, and network rates every five minutes and keeps 30 days of samples. Missing or unsupported measurements appear as unavailable. Paths can be adjusted with `RESOURCE_CGROUP_PATH`, `RESOURCE_DATA_PATH`, and `RESOURCE_NET_PATH`. SQLite storage breakdown and free-space reads are cached for 30 seconds per active database path; resource samples and sampler status are still read live. Trend charts scale each series from its minimum to maximum with matching axis labels, and resource cards show network ingress with a down arrow and egress with an up arrow.
 
 Umami analytics is optional:
 

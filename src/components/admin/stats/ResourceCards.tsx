@@ -115,9 +115,9 @@ export default function ResourceCards({
         </div>
         <div className="admin-resource-card">
           <span>Network</span>
-          <strong>↑ {rate(currentValue(current, 'networkIngressBps'))}</strong>
+          <strong>↓ {rate(currentValue(current, 'networkIngressBps'))}</strong>
           <small>
-            ↓ {rate(currentValue(current, 'networkEgressBps'))} egress · bytes
+            ↑ {rate(currentValue(current, 'networkEgressBps'))} egress · bytes
             per second
           </small>
         </div>

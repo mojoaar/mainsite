@@ -125,7 +125,11 @@ function collectSubmittedValues(formData: FormData): Record<string, string> {
   }
   for (const repeated of ['enabledSections', 'socialPlatform', 'socialUrl']) {
     const all = formData.getAll(repeated).map(String);
-    if (all.length > 0) values[repeated] = JSON.stringify(all);
+    if (all.length > 0) {
+      values[repeated] = JSON.stringify(
+        repeated === 'enabledSections' ? all.filter(Boolean) : all,
+      );
+    }
   }
   return values;
 }

@@ -43,7 +43,8 @@ export function TypewriterText({ text }: { text: string }) {
 
   return (
     <>
-      <span ref={textRef} className="or-terminal__text" aria-label={text}>
+      <span className="sr-only">{text}</span>
+      <span ref={textRef} className="or-terminal__text" aria-hidden="true">
         {text}
       </span>
       <span ref={caretRef} className="or-terminal__caret" aria-hidden="true" />

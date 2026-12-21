@@ -66,6 +66,7 @@
     "topLanguages": "Top languages",
     "recentRepositories": "Recent repositories",
     "calendarLabel": "{count} contributions in the last 12 months",
+    "dayContributions": "{date}: {count} contributions",
     "less": "Less",
     "more": "More",
     "stars": "{count, plural, one {# star} other {# stars}}",

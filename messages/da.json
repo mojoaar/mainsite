@@ -66,6 +66,7 @@
     "topLanguages": "Top sprog",
     "recentRepositories": "Seneste repositories",
     "calendarLabel": "{count} bidrag de sidste 12 måneder",
+    "dayContributions": "{date}: {count} bidrag",
     "less": "Mindre",
     "more": "Mere",
     "stars": "{count, plural, one {# stjerne} other {# stjerner}}",

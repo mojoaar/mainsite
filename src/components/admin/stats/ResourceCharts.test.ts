@@ -47,6 +47,44 @@ describe('ResourceCharts', () => {
     expect(html).not.toContain('<polyline');
   });
 
+  it('scales the polyline from the series minimum to maximum and labels actual bounds', () => {
+    const series = [
+      { ...history[0], memoryUsedBytes: 100 },
+      { ...history[1], memoryUsedBytes: 200 },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(ResourceCharts, {
+        history: series,
+        range: '24h',
+        timezone: 'UTC',
+      }),
+    );
+    const points = html.match(/<polyline points="([^"]+)"/)?.[1];
+    expect(points).toBe('0,40 100,6');
+    expect(html).toContain(
+      '<div class="admin-chart-y" aria-hidden="true"><span>200 B</span><span>100 B</span></div>',
+    );
+  });
+
+  it('renders a flat mid-line when min and max are equal', () => {
+    const series = [
+      { ...history[0], memoryUsedBytes: 150 },
+      { ...history[1], memoryUsedBytes: 150 },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(ResourceCharts, {
+        history: series,
+        range: '24h',
+        timezone: 'UTC',
+      }),
+    );
+    const points = html.match(/<polyline points="([^"]+)"/)?.[1];
+    expect(points).toBe('0,23 100,23');
+    expect(html).toContain(
+      '<div class="admin-chart-y" aria-hidden="true"><span>150 B</span><span>150 B</span></div>',
+    );
+  });
+
   it('renders five trend charts with polylines and summaries when data exists', () => {
     const html = renderToStaticMarkup(
       createElement(ResourceCharts, {

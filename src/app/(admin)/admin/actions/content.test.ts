@@ -344,6 +344,31 @@ describe('admin content server actions', () => {
     });
   });
 
+  it('preserves an explicitly submitted empty enabledSections selection on validation failure', async () => {
+    await withActionTest(async () => {
+      await signIn();
+      const data = formData({
+        siteName: '',
+        name: 'Site Owner',
+        handle: 'admin',
+        designDirection: 'original',
+        'translations.en.metaDescription': '',
+        'translations.da.metaDescription': '',
+      });
+      data.append('enabledSections', '');
+      const result = await actions.updateSiteSettingsAction(
+        { ok: false },
+        data,
+      );
+      expect(result.ok).toBe(false);
+      expect(result.fieldErrors).toEqual({
+        siteName: 'This field is required.',
+      });
+      expect(result.values?.enabledSections).toBe('[]');
+      expect(JSON.parse(result.values?.enabledSections ?? 'null')).toEqual([]);
+    });
+  });
+
   it('rejects a javascript URL when creating a project and saves nothing', async () => {
     await withActionTest(async () => {
       await signIn();

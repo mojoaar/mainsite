@@ -137,6 +137,7 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
         <h2 id="site-sections-heading">Sections</h2>
         <fieldset className="admin-fieldset">
           <legend className="admin-label">Enabled sections</legend>
+          <input type="hidden" name="enabledSections" value="" />
           {SECTIONS.map((section) => (
             <label key={section.id} className="admin-check">
               <input
