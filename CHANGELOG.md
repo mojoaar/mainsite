@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the MIT license and a Buy Me a Coffee funding link.
+
 ### Security
 
 - Enforce TOTP or recovery-code verification for admins with enrolled MFA even when `ADMIN_MFA_REQUIRED=false`; the flag now only controls forced enrollment.

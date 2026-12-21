@@ -290,3 +290,9 @@ node scripts/check-version.mjs v1.0.0
 The app source contains no personal name or domain strings outside `src/seed/`; `src/branding.test.ts` enforces this. The seed content in `src/seed/content.json` is separate demo/personal data and is only inserted by `npm run seed` when the profile table is empty.
 
 To rebrand a deployment, edit Site and Profile settings in the admin UI (or via the REST API / MCP tools): site name, name, handle, translations, social links, and content. For a fresh repository fork, replace seed content and keep personal strings out of `src/` outside `src/seed/`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Support the project via [Buy Me a Coffee](https://www.buymeacoffee.com/mojoaar).
