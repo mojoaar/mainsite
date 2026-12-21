@@ -87,6 +87,13 @@
     "body": "The page you are looking for does not exist or has moved.",
     "home": "Go to the home page"
   },
+  "errorPage": {
+    "kicker": "Error",
+    "title": "Something went wrong",
+    "body": "An unexpected error occurred. Try again, or go back to the home page.",
+    "retry": "Try again",
+    "home": "Go to the home page"
+  },
   "themes": {
     "original": {
       "windowLabel": "Terminal",

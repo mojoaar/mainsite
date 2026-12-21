@@ -29,6 +29,20 @@
   --focus: #5eead4;
 }
 
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) {
+    --bg: #0d1014;
+    --surface: #141920;
+    --surface-2: #1c232c;
+    --text: #eef1f4;
+    --muted: #a3adba;
+    --border: #2a333f;
+    --accent: #5eead4;
+    --accent-contrast: #04211d;
+    --focus: #5eead4;
+  }
+}
+
 *,
 *::before,
 *::after {

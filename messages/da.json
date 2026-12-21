@@ -87,6 +87,13 @@
     "body": "Siden, du leder efter, findes ikke eller er flyttet.",
     "home": "Gå til forsiden"
   },
+  "errorPage": {
+    "kicker": "Fejl",
+    "title": "Noget gik galt",
+    "body": "Der opstod en uventet fejl. Prøv igen, eller gå tilbage til forsiden.",
+    "retry": "Prøv igen",
+    "home": "Gå til forsiden"
+  },
   "themes": {
     "original": {
       "windowLabel": "Terminal",
