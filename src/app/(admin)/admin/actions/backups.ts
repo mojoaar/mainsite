@@ -28,6 +28,8 @@ export async function createBackupAction(
   _prev: BackupActionState,
   _formData: FormData,
 ): Promise<BackupActionState> {
+  void _prev;
+  void _formData;
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');

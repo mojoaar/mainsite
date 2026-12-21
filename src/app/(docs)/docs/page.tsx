@@ -17,6 +17,7 @@ const toc = [
   ['configuration', 'Configuration'],
   ['deployment', 'Deployment'],
   ['backups', 'Backups and recovery'],
+  ['media', 'Media library'],
   ['development', 'Development and releases'],
 ] as const;
 
@@ -131,6 +132,16 @@ export default function DocsPage() {
                 </tr>
                 <tr>
                   <td>
+                    <code>{'/media/<slug>.<ext>'}</code>
+                  </td>
+                  <td>Public</td>
+                  <td>
+                    Uploaded media assets from the admin library, served with
+                    immutable caching.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
                     <code>/admin</code>
                   </td>
                   <td>Admin session</td>
@@ -215,10 +226,11 @@ export default function DocsPage() {
               <strong>Projects:</strong> projects render in configured order.
               Public projects link to their website URL, falling back to the
               repository URL. When both are configured, the card also shows a
-              repository link. Private projects are visible publicly as Private
-              with no outbound link or URL. Draft projects (published false) are
-              hidden from public pages,
-              <code>/me</code>, and read tokens.
+              repository link. An optional cover image from the media library
+              renders above the card text with localized alt text (English
+              fallback). Private projects are visible publicly as Private with
+              no outbound link or URL. Draft projects (published false) are
+              hidden from public pages, <code>/me</code>, and read tokens.
             </li>
             <li>
               <strong>Experience:</strong> each role has a localized title,
@@ -273,9 +285,10 @@ export default function DocsPage() {
               empty or trailing segments, or <code>.</code>/<code>..</code>{' '}
               segments. Avatars must be <code>.png</code>, <code>.jpg</code>, or{' '}
               <code>.jpeg</code>; favicons must be <code>.ico</code>,{' '}
-              <code>.png</code>, or <code>.svg</code>. Legacy invalid stored
-              paths render as absent. Content is rendered as text, never raw
-              HTML.
+              <code>.png</code>, or <code>.svg</code>. Media library URLs such
+              as <code>{'/media/<slug>.png'}</code> work as avatar or favicon
+              paths. Legacy invalid stored paths render as absent. Content is
+              rendered as text, never raw HTML.
             </li>
           </ul>
           <div className="docs-callout">
@@ -331,9 +344,21 @@ export default function DocsPage() {
                     <code>skill_translations</code>
                   </td>
                   <td>
-                    Slugs, ordering, visibility or publication state, dates, and
-                    per-locale text. Translations are keyed by entity and
-                    locale.
+                    Slugs, ordering, visibility or publication state, dates,
+                    optional project cover asset reference, and per-locale text.
+                    Translations are keyed by entity and locale.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Media</td>
+                  <td>
+                    <code>assets</code>
+                  </td>
+                  <td>
+                    PNG, JPEG, and WebP bytes stored as BLOBs with generated
+                    slug, filename, MIME type, size, SHA-256, EN/DA alt text,
+                    and timestamps. Included automatically in backups, so media
+                    grows database and backup size.
                   </td>
                 </tr>
                 <tr>
@@ -361,11 +386,14 @@ export default function DocsPage() {
                 <tr>
                   <td>Operations</td>
                   <td>
-                    <code>resource_samples</code>, <code>github_cache</code>
+                    <code>resource_samples</code>, <code>github_cache</code>,{' '}
+                    <code>backup_runs</code>
                   </td>
                   <td>
-                    Five-minute resource samples with 30-day retention, and
-                    six-hour GitHub activity and star caches.
+                    Five-minute resource samples with 30-day retention, six-hour
+                    GitHub activity and star caches, and backup run history with
+                    trigger, filename, checksum, per-target status, and safe
+                    error code.
                   </td>
                 </tr>
               </tbody>
@@ -439,16 +467,31 @@ export default function DocsPage() {
             <li>
               <strong>Projects, Experience, Skills:</strong> list, create, edit,
               delete, reorder, publish or unpublish, and edit EN and DA content.
-              Validation errors preserve unsaved form values.
+              Project forms include a Cover image selector fed by the media
+              library. Validation errors preserve unsaved form values.
             </li>
             <li>
               <strong>Site and Profile:</strong> edit site settings, profile
               fields, social links, enabled sections, avatar and favicon paths,
-              and optional localized copy. Only site name, name, and handle are
-              required; blank translated fields save as <code>null</code>. The
-              design direction offers Original only; legacy stored values fall
-              back to Original. The EN and DA tabs support ArrowLeft,
-              ArrowRight, Home, and End keys.
+              and optional localized copy. Paste media URLs such as{' '}
+              <code>{'/media/<slug>.png'}</code> for avatars and favicons. Only
+              site name, name, and handle are required; blank translated fields
+              save as <code>null</code>. The design direction offers Original
+              only; legacy stored values fall back to Original. The EN and DA
+              tabs support ArrowLeft, ArrowRight, Home, and End keys.
+            </li>
+            <li>
+              <strong>Media:</strong> upload PNG, JPEG, or WebP images up to 5
+              MB at <code>/admin/media</code>, edit EN and DA alt text, copy the
+              generated immutable URL, and delete assets. Assets in use as a
+              project cover or profile avatar/favicon cannot be deleted.
+            </li>
+            <li>
+              <strong>Backups:</strong> at <code>/admin/backups</code>, create a
+              backup now, download local backups, browse configured WebDAV or S3
+              targets with their resolved paths, restore local or remote backups
+              after typing RESTORE, and review recent runs with per-target
+              status.
             </li>
             <li>
               <strong>Revisions:</strong> filter snapshots by entity type or ID
@@ -468,7 +511,8 @@ export default function DocsPage() {
               JPEG, or WebP avatar (up to 2 MB) shown in the admin top bar,
               change password (12 to 256 characters), enable or re-enroll TOTP
               MFA, regenerate recovery codes, and sign out other sessions. The
-              admin username menu links to this page.
+              admin username menu links to this page. Media library URLs work in
+              the profile avatar and favicon fields.
             </li>
             <li>
               <strong>Docs:</strong> every admin screen links to this page at{' '}
@@ -750,6 +794,20 @@ curl -s -H "Authorization: Bearer mst_..." \\
   "$APP_URL/api/v1/projects?locale=da"`}</code>
           </pre>
           <p>
+            Projects accept <code>coverAssetId</code> (a positive media asset
+            ID, or <code>null</code>/empty to clear the cover) on create and
+            update. Public and read-token project responses include{' '}
+            <code>coverImage</code> as <code>{'{ url, alt }'}</code> or{' '}
+            <code>null</code>, with alt text in the requested locale and English
+            fallback, and omit <code>coverAssetId</code>. Write-token and admin
+            project reads include both <code>coverAssetId</code> and{' '}
+            <code>coverImage</code>. A missing cover asset ID is rejected with{' '}
+            <code>validation_error</code>. There are no media upload REST
+            endpoints in this version. <code>GET /me</code> is unchanged: its
+            project objects still contain only <code>name</code>,{' '}
+            <code>url</code>, and <code>description</code>, with no cover image.
+          </p>
+          <p>
             Patching <code>searchConsoleVerification</code> replaces the entire
             verification map, which is how to remove out-of-policy custom
             entries (for example from an older snapshot) that the Site settings
@@ -789,6 +847,16 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <code>list_revisions</code>, and <code>restore_revision</code>.{' '}
             <code>get_profile</code> with <code>locale: all</code> also requires
             write scope.
+          </p>
+          <p>
+            <code>create_project</code> and <code>update_project</code> accept{' '}
+            <code>coverAssetId</code> (positive media asset ID, or{' '}
+            <code>null</code> to clear the cover). Project tool results include{' '}
+            <code>coverImage</code> as <code>{'{ url, alt }'}</code> or{' '}
+            <code>null</code> with locale alt fallback; write-token and admin
+            results also include <code>coverAssetId</code>. There are no media
+            upload or media management MCP tools in this version; uploads use
+            the admin media library.
           </p>
           <p>
             Tools return structured JSON content and set <code>isError</code>{' '}
@@ -1076,6 +1144,71 @@ curl -s -H "Authorization: Bearer mst_..." \\
                 </tr>
                 <tr>
                   <td>
+                    <code>BACKUP_ENABLED</code>, <code>BACKUP_DIR</code>,{' '}
+                    <code>BACKUP_SCHEDULE</code>
+                  </td>
+                  <td>
+                    No, defaults: true, backups folder next to the database
+                    (/data/backups in Compose), 0 3 * * *
+                  </td>
+                  <td>
+                    Scheduled backup switch (false stops the scheduler; manual
+                    runs at /admin/backups still work), local backup directory,
+                    and 5-field cron expression in UTC. Overlapping runs are
+                    skipped and missed runs are not backfilled.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>BACKUP_LOCAL_RETENTION_DAYS</code>,{' '}
+                    <code>BACKUP_REMOTE_RETENTION_DAYS</code>
+                  </td>
+                  <td>No, defaults: 14, 30</td>
+                  <td>
+                    Retention in days (1-3650) for local snapshots and offsite
+                    targets. The newest local backup is kept; remote pruning is
+                    best-effort after successful uploads.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>BACKUP_WEBDAV_URL</code>,{' '}
+                    <code>BACKUP_WEBDAV_USERNAME</code>,{' '}
+                    <code>BACKUP_WEBDAV_PASSWORD</code>,{' '}
+                    <code>BACKUP_WEBDAV_PATH</code>
+                  </td>
+                  <td>No, path default /mainsite-backups/</td>
+                  <td>
+                    Optional WebDAV target (HTTPS, pCloud compatible with
+                    https://webdav.pcloud.com). URL, username, and password must
+                    all be set to enable; the normalized path is confined to
+                    that folder, nested folders are created, and the path is
+                    shown in the admin page. Credentials are never shown or
+                    logged, and backup files are sensitive.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>BACKUP_S3_ENDPOINT</code>,{' '}
+                    <code>BACKUP_S3_REGION</code>, <code>BACKUP_S3_BUCKET</code>
+                    , <code>BACKUP_S3_ACCESS_KEY_ID</code>,{' '}
+                    <code>BACKUP_S3_SECRET_ACCESS_KEY</code>,{' '}
+                    <code>BACKUP_S3_PREFIX</code>,{' '}
+                    <code>BACKUP_S3_FORCE_PATH_STYLE</code>
+                  </td>
+                  <td>
+                    No, defaults: empty endpoint, us-east-1, empty bucket, empty
+                    keys, mainsite-backups/, false
+                  </td>
+                  <td>
+                    Optional S3-compatible target (AWS S3, R2, MinIO). Bucket
+                    and key pair must be set to enable; omit endpoint for AWS
+                    and set force path style true for MinIO-like services.
+                    Prefix is normalized and validated.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
                     <code>TZ</code>
                   </td>
                   <td>No, default UTC</td>
@@ -1124,12 +1257,17 @@ docker compose exec app npm run seed`}</code>
             (default latest), passes configuration variables through its{' '}
             <code>environment</code> block from <code>.env</code> interpolation
             (requiring <code>APP_URL</code> and <code>SESSION_SECRET</code>),
+            including all <code>BACKUP_*</code> variables with{' '}
+            <code>BACKUP_DIR</code> defaulting to <code>/data/backups</code>,
             joins the external proxy network <code>PROXY_NETWORK</code> (default{' '}
             <code>npm_default</code>
-            ), and publishes no host port. Nginx Proxy Manager should point
-            hostname <code>app</code> to port 3000 over HTTP, enable WebSockets,
-            terminate SSL, enable Force SSL, and redirect www to apex. HSTS
-            stays at the proxy.
+            ), and publishes no host port. The persistent <code>
+              /data
+            </code>{' '}
+            volume holds the SQLite database, media BLOBs, and local backups.
+            Nginx Proxy Manager should point hostname <code>app</code> to port
+            3000 over HTTP, enable WebSockets, terminate SSL, enable Force SSL,
+            and redirect www to apex. HSTS stays at the proxy.
           </p>
           <p>
             GitHub Actions verification runs in the reusable workflow{' '}
@@ -1201,10 +1339,126 @@ gh workflow list`}</code>
 
         <section id="backups">
           <h2>Backups and recovery</h2>
+          <h3>Scheduled and manual backups</h3>
+          <p>
+            Backups are enabled by default. At startup the server registers an
+            in-process scheduler using a 5-field cron expression in UTC,{' '}
+            <code>BACKUP_SCHEDULE</code> (default <code>0 3 * * *</code>, daily
+            at 03:00 UTC). The scheduler skips overlapping runs, a stopped
+            container misses scheduled runs without backfilling them, and{' '}
+            <code>BACKUP_ENABLED=false</code> disables the scheduler only;
+            manual <strong>Back up now</strong> runs at{' '}
+            <code>/admin/backups</code> still work. Invalid cron expressions log
+            a warning and leave the scheduler off.
+          </p>
+          <p>
+            Each run uses the better-sqlite3 online backup API to write a
+            consistent raw SQLite snapshot named{' '}
+            <code>mainsite-YYYYMMDD-HHMMSS.sqlite</code>, then validates it with
+            SQLite <code>integrity_check</code> and a required-table check
+            before publishing it. Snapshots are stored in{' '}
+            <code>BACKUP_DIR</code>, defaulting to a <code>backups</code> folder
+            next to <code>DATABASE_PATH</code>; Docker Compose sets{' '}
+            <code>/data/backups</code> inside the persistent{' '}
+            <code>site-data</code> volume. Local snapshots older than{' '}
+            <code>BACKUP_LOCAL_RETENTION_DAYS</code> (default 14) are pruned
+            after each run, always keeping the newest local backup. Optional
+            offsite targets use <code>BACKUP_REMOTE_RETENTION_DAYS</code>{' '}
+            (default 30) and prune only after a successful upload; prune
+            failures are best-effort. Each run is recorded in{' '}
+            <code>backup_runs</code> with local, WebDAV, and S3 status plus a
+            safe error code. Failures on one target are recorded per target and
+            never fail, roll back, or remove the local backup.
+          </p>
+          <p>
+            The admin page <code>/admin/backups</code> lists local backups and
+            recent runs, offers <strong>Back up now</strong>, downloads local
+            snapshots, shows each target&apos;s resolved path, and lets an admin
+            browse remote backups. Restoring from a remote target first
+            downloads the selected object into the local backup directory, then
+            runs the same validated restore as a local snapshot.
+          </p>
+          <h3>Restore behavior and risks</h3>
+          <ul>
+            <li>
+              Restore first validates the selected file; invalid or missing
+              tables are rejected without touching the live database.
+            </li>
+            <li>
+              A pre-restore safety backup is created automatically before the
+              live database is replaced.
+            </li>
+            <li>
+              The database is closed, the backup file is copied into place,
+              stale <code>-wal</code>/<code>-shm</code> files are removed, and
+              migrations run on the restored database. If the swap fails, the
+              app rolls back to the safety backup.
+            </li>
+            <li>
+              The current admin session is signed out and the browser is
+              redirected to <code>/admin/login</code>; sign in again with the
+              credentials from the restored backup.
+            </li>
+            <li>
+              Backup and restore operations are serialized, and requests are
+              briefly blocked while the database is swapped. Restore is
+              destructive: content, settings, admins, tokens, and media added
+              after the backup are lost. Keep the pre-restore safety backup
+              until the restored site is verified.
+            </li>
+            <li>
+              To restore an external backup file, name it{' '}
+              <code>mainsite-YYYYMMDD-HHMMSS.sqlite</code>, copy it into the
+              backup directory (<code>/data/backups</code> in Docker), and
+              restore it from <code>/admin/backups</code>. Other filenames are
+              ignored and rejected.
+            </li>
+          </ul>
+          <h3>Offsite targets</h3>
+          <p>
+            WebDAV is enabled when <code>BACKUP_WEBDAV_URL</code>,{' '}
+            <code>BACKUP_WEBDAV_USERNAME</code>, and{' '}
+            <code>BACKUP_WEBDAV_PASSWORD</code> are set.{' '}
+            <code>BACKUP_WEBDAV_PATH</code> defaults to{' '}
+            <code>/mainsite-backups/</code>; it is normalized and validated
+            against traversal, missing nested folders are created, all WebDAV
+            operations stay inside that path, and the resolved path is shown on{' '}
+            <code>/admin/backups</code>. For pCloud use:
+          </p>
+          <pre>
+            <code>{`BACKUP_WEBDAV_URL=https://webdav.pcloud.com
+BACKUP_WEBDAV_USERNAME=you@example.com
+BACKUP_WEBDAV_PASSWORD=your-app-password
+BACKUP_WEBDAV_PATH=/mainsite-backups/`}</code>
+          </pre>
+          <p>
+            S3-compatible targets (AWS S3, Cloudflare R2, MinIO, and similar)
+            are enabled when <code>BACKUP_S3_BUCKET</code>,{' '}
+            <code>BACKUP_S3_ACCESS_KEY_ID</code>, and{' '}
+            <code>BACKUP_S3_SECRET_ACCESS_KEY</code> are set.{' '}
+            <code>BACKUP_S3_ENDPOINT</code> is the service origin and can be
+            empty for AWS S3; <code>BACKUP_S3_REGION</code> defaults to{' '}
+            <code>us-east-1</code>, <code>BACKUP_S3_PREFIX</code> defaults to{' '}
+            <code>mainsite-backups/</code>, and{' '}
+            <code>BACKUP_S3_FORCE_PATH_STYLE=true</code> enables path-style
+            addressing for services such as MinIO. Credentials and endpoints are
+            never rendered in errors or logged, and admin and logs show only
+            safe status codes.
+          </p>
+          <p>
+            <strong>Sensitive contents:</strong> backups are complete database
+            snapshots and include password hashes, TOTP secrets and
+            recovery-code hashes, API token hashes, sessions, all content, and
+            uploaded media. Keep the local volume and every offsite target
+            private and encrypted at rest, and use HTTPS endpoints with TLS.
+            Snapshots are uncompressed and unencrypted by the app; at-rest and
+            transport protection rely on the volume and destination.
+          </p>
+          <h3>Manual CLI backups</h3>
           <p>
             SQLite runs in WAL mode, so do not copy only <code>site.db</code>{' '}
-            from a live container. Take an online consistent backup with the
-            SQLite backup API, or stop the app and checkpoint first.
+            from a live container. The manual CLI commands below remain valid
+            alternatives to the admin UI:
           </p>
           <pre>
             <code>{`# Online backup from the running container
@@ -1227,6 +1481,71 @@ docker compose start app`}</code>
             produces a consistent copy. Admin access recovery is covered under
             Authentication and security.
           </p>
+        </section>
+
+        <section id="media">
+          <h2>Media library</h2>
+          <p>
+            The admin media library at <code>/admin/media</code> is the upload
+            surface for public images. Uploads accept PNG, JPEG, and WebP only
+            (detected from file bytes) up to 5 MB and reject empty files or
+            other formats. The admin server action body limit is{' '}
+            <code>6mb</code> in <code>next.config.ts</code> to cover 5 MB plus
+            multipart overhead.
+          </p>
+          <ul>
+            <li>
+              <strong>Assets and URLs:</strong> each upload gets a generated
+              unique slug and a public URL <code>{'/media/<slug>.<ext>'}</code>{' '}
+              that can be copied from the media page. The public route serves
+              the stored bytes with <code>ETag</code> and{' '}
+              <code>Cache-Control: public, max-age=31536000, immutable</code>,
+              so assets are immutable at their URL. Updating alt text does not
+              change the URL.
+            </li>
+            <li>
+              <strong>Alt text:</strong> EN and DA alt text (500 characters
+              each) can be edited after upload. Blank values are stored as{' '}
+              <code>null</code>.
+            </li>
+            <li>
+              <strong>Storage and backups:</strong> assets are stored as BLOBs
+              in the SQLite <code>assets</code> table, so they are included in
+              database backups automatically and grow the database, WAL, and
+              backup sizes. There is no resizing, thumbnail generation, GIF/SVG
+              support, or external image storage in this version.
+            </li>
+            <li>
+              <strong>Delete guard:</strong> assets in use as a project cover or
+              as the profile avatar or favicon URL cannot be deleted; the
+              service rejects the delete with an in-use error. Clear the
+              reference first, then delete.
+            </li>
+            <li>
+              <strong>Project covers:</strong> project forms include a Cover
+              image selector. Public project cards render the cover using the
+              asset alt text for the current locale with English fallback. REST
+              and MCP project inputs accept <code>coverAssetId</code> (positive
+              asset ID, or <code>null</code> to clear) and responses include{' '}
+              <code>coverImage: {'{ url, alt }'} | null</code>; read views omit{' '}
+              <code>coverAssetId</code>, while admin/write views include it.{' '}
+              <code>GET /me</code> is unchanged and does not include covers.
+            </li>
+            <li>
+              <strong>Profile media:</strong> profile avatar and favicon path
+              fields accept root-relative media URLs such as{' '}
+              <code>{'/media/<slug>.png'}</code>. Avatars must be{' '}
+              <code>.png</code>, <code>.jpg</code>, or <code>.jpeg</code>;
+              favicons must be <code>.ico</code>, <code>.png</code>, or{' '}
+              <code>.svg</code>. Paste the copied URL into the profile or site
+              settings form.
+            </li>
+            <li>
+              <strong>Limits:</strong> the admin UI is the only upload surface
+              in this version; there are no media upload or management REST/MCP
+              endpoints.
+            </li>
+          </ul>
         </section>
 
         <section id="development">
@@ -1262,11 +1581,15 @@ npm run e2e`}</code>
             boots <code>next start</code> against a temporary database and a
             seeded GitHub cache fixture, and requires <code>npm run build</code>{' '}
             first (CI builds before e2e; a local full e2e run also needs a
-            build, or the spec skips with a message). axe WCAG 2 A/AA scans run
-            inside e2e against the 404 (EN/DA), segment error, global error, and
-            GitHub calendar screens. Dead legacy CSS was removed from{' '}
-            <code>src/app/globals.css</code> while keeping the shared primitives
-            and admin, docs, status, and seasonal styles.
+            build, or the spec skips with a message). The Playwright config sets{' '}
+            <code>BACKUP_ENABLED=false</code> so the scheduler stays off in
+            tests, while the admin backups spec still exercises manual backup
+            and restore against the seeded e2e database (local backups live in{' '}
+            <code>e2e/.data/backups</code> and are cleaned on each prepare). axe
+            WCAG 2 A/AA scans run inside e2e against the 404 (EN/DA), segment
+            error, global error, and GitHub calendar screens. Dead legacy CSS
+            was removed from <code>src/app/globals.css</code> while keeping the
+            shared primitives and admin, docs, status, and seasonal styles.
           </p>
           <p>
             The version in <code>package.json</code> is shown in the health

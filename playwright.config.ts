@@ -36,6 +36,7 @@ export default defineConfig({
       GITHUB_TOKEN: '',
       APP_URL,
       TRUSTED_PROXY_HOPS: '1',
+      BACKUP_ENABLED: 'false',
     },
   },
 });

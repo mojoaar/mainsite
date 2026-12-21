@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Scheduled SQLite backups (daily 03:00 UTC by default) with configurable UTC cron schedule, local and remote retention, run history, and an admin backups page at `/admin/backups` with manual runs, downloads, and restore guarded by a pre-restore safety backup.
+- Optional WebDAV (pCloud compatible, configurable target path created on demand) and S3-compatible (custom endpoint, prefix, force path style) offsite backup targets with remote listing, download restore, and per-target status.
+- Media library at `/admin/media` for PNG, JPEG, and WebP uploads up to 5 MB stored in SQLite, with EN/DA alt text, copyable immutable `/media/<slug>.<ext>` URLs, and delete protection for assets in use.
+- Project cover images selectable in the project form, rendered with localized alt text on public cards, with `coverAssetId` input and `coverImage` output on REST and MCP project APIs while `/me` stays unchanged.
+
+### Changed
+
+- Document backups, restore behavior, WebDAV/S3 targets, and the media library in `README.md` and `/docs`, and pass all backup configuration through `docker-compose.yml`.
+
 ## [1.1.2] - 2026-12-21
 
 ### Added

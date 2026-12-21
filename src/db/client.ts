@@ -13,7 +13,11 @@ export type DrizzleDb = BetterSQLite3Database<typeof schema> & {
 };
 export type Db = DrizzleDb & Omit<Database.Database, 'transaction'>;
 
-let db: Db | null = null;
+// Keep the connection on globalThis so duplicate route bundles share one handle
+// that closeDb (used by restore) can actually close before swapping the file.
+const globalDb = globalThis as typeof globalThis & {
+  __mainsiteDb?: Db | null;
+};
 
 function createDb(): Db {
   const { DATABASE_PATH } = getEnv();
@@ -35,14 +39,15 @@ function createDb(): Db {
 }
 
 export function getDb(): Db {
-  if (!db) db = createDb();
-  return db;
+  if (!globalDb.__mainsiteDb) globalDb.__mainsiteDb = createDb();
+  return globalDb.__mainsiteDb;
 }
 
 export function closeDb(): void {
+  const db = globalDb.__mainsiteDb;
   if (!db) return;
   if (db.$client.open) db.$client.close();
-  db = null;
+  globalDb.__mainsiteDb = null;
 }
 
 export { runMigrations } from './migrate';
