@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { ADMIN_SESSION_COOKIE, peekSessionToken } from '../../../auth/sessions';
 import { AdminShell } from '../../../components/admin/AdminShell';
@@ -20,13 +20,17 @@ export default async function AdminRootLayout({
   children: ReactNode;
 }) {
   const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   const session = peekSessionToken(token);
   const fullSession = session && !session.pending ? session : null;
 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: themeInitScript }}
+        />
       </head>
       <body className="admin-body">
         <AdminShell

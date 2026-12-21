@@ -244,7 +244,7 @@ docker compose exec app node -e "fetch('http://127.0.0.1:3000/api/v1/health').th
 
 Compose also reads `${IMAGE_TAG:-latest}` and `${PROXY_NETWORK:-npm_default}` from `.env` or the shell.
 
-Security headers are applied by the app: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and a `Content-Security-Policy` built per request (including the Umami script origin when configured). CSP allows `'unsafe-inline'` for the theme no-flash script, JSON-LD blocks, Next.js hydration inline scripts, and inline style attributes; production does not allow `'unsafe-eval'`.
+Security headers are applied by the app: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`, and a `Content-Security-Policy` built per request with a fresh script nonce (including the Umami script origin when configured). Production `script-src` allows `'self'`, the nonce, and `'strict-dynamic'` with no `'unsafe-inline'` or `'unsafe-eval'`; `'unsafe-eval'` is development-only. `style-src` keeps `'unsafe-inline'` because React and components use inline style attributes that cannot carry a nonce. `img-src` allows `'self'` and `data:` only.
 
 Local image build without publishing:
 

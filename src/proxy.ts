@@ -1,5 +1,5 @@
 import createMiddleware from 'next-intl/middleware';
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { renewAdminSessionCookie } from './auth/session-renewal';
 import { ADMIN_SESSION_COOKIE } from './auth/sessions';
 import { DEFAULT_LOCALE, LOCALES } from './i18n/locales';
@@ -20,9 +20,21 @@ const INTL_PATHS =
   /^\/(?!api(?:\/|$)|admin(?:\/|$)|me(?:\/|$)|docs(?:\/|$)|(?:da\/)?opengraph-image(?:\/|$)|_next|_vercel|.*\..*).*/;
 
 export function proxy(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const csp = buildCsp({
+    nonce,
+    scriptOrigin: cspOrigin(getEnv().UMAMI_SCRIPT_URL),
+  });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+  const requestWithNonce = new NextRequest(request, {
+    headers: requestHeaders,
+  });
+
   const response = INTL_PATHS.test(request.nextUrl.pathname)
-    ? intlMiddleware(request)
-    : NextResponse.next();
+    ? intlMiddleware(requestWithNonce)
+    : NextResponse.next({ request: { headers: requestHeaders } });
 
   // The database session expiry slides on each authenticated activity, but the
   // browser cookie Max-Age is only issued at login. Renew it here for an active
@@ -36,11 +48,7 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  const env = getEnv();
-  response.headers.set(
-    'Content-Security-Policy',
-    buildCsp({ scriptOrigin: cspOrigin(env.UMAMI_SCRIPT_URL) }),
-  );
+  response.headers.set('Content-Security-Policy', csp);
   return response;
 }
 

@@ -508,13 +508,21 @@ export default function DocsPage() {
               history, and can mutate.
             </li>
             <li>
-              <strong>Headers:</strong> the proxy applies a per-request
-              Content-Security-Policy and the app sets{' '}
-              <code>X-Content-Type-Options: nosniff</code>,{' '}
-              <code>Referrer-Policy: strict-origin-when-cross-origin</code>, and{' '}
-              <code>X-Frame-Options: DENY</code>. The CSP allows inline theme
-              and hydration scripts and adds the configured Umami script origin
-              at runtime.
+              <strong>Headers:</strong> the proxy applies a per-request{' '}
+              <code>Content-Security-Policy</code> with a fresh script nonce,
+              and the app sets <code>X-Content-Type-Options: nosniff</code>,{' '}
+              <code>Referrer-Policy: strict-origin-when-cross-origin</code>,{' '}
+              <code>X-Frame-Options: DENY</code>, and{' '}
+              <code>
+                Permissions-Policy: camera=(), microphone=(), geolocation=(),
+                payment=(), usb=()
+              </code>
+              . Production CSP uses nonce-based <code>script-src</code> with{' '}
+              <code>&apos;strict-dynamic&apos;</code> and no{' '}
+              <code>&apos;unsafe-inline&apos;</code>; <code>style-src</code>{' '}
+              keeps <code>&apos;unsafe-inline&apos;</code> for React inline
+              style attributes. The policy adds the configured Umami script
+              origin at runtime.
             </li>
             <li>
               <strong>Recovery:</strong> if access is lost, run{' '}

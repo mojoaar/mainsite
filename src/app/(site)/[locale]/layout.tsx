@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
@@ -35,6 +36,7 @@ export default async function SiteLayout({
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   const profile = getPublicProfile(locale);
   const skills = listSkills({ locale });
   const personJsonLd = serializeJsonLd(
@@ -45,19 +47,24 @@ export default async function SiteLayout({
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: themeInitScript }}
+        />
+        <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: personJsonLd }}
         />
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: websiteJsonLd }}
         />
       </head>
       <body data-direction={designFor(profile.designDirection).direction}>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
-        <UmamiScript />
+        <UmamiScript nonce={nonce} />
       </body>
     </html>
   );

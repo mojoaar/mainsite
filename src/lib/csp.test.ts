@@ -21,11 +21,19 @@ describe('cspOrigin', () => {
 });
 
 describe('buildCsp', () => {
-  it('builds a production policy without dev allowances or a third-party origin', () => {
-    const csp = buildCsp({ dev: false });
-    expect(csp).toContain("script-src 'self' 'unsafe-inline';");
+  it('builds a production policy with a nonce, strict-dynamic, and no unsafe-inline script-src', () => {
+    const csp = buildCsp({ dev: false, nonce: 'test-nonce' });
+    expect(csp).toContain(
+      "script-src 'self' 'nonce-test-nonce' 'strict-dynamic';",
+    );
+    const scriptSrc = csp
+      .split('; ')
+      .find((directive) => directive.startsWith('script-src '));
+    expect(scriptSrc).toBeDefined();
+    expect(scriptSrc).not.toContain('unsafe-inline');
     expect(csp).not.toContain('unsafe-eval');
     expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("img-src 'self' data:;");
     expect(csp).toContain("connect-src 'self';");
     expect(csp).toContain("frame-ancestors 'none'");
   });
@@ -33,17 +41,21 @@ describe('buildCsp', () => {
   it('adds the Umami origin to script-src and connect-src', () => {
     const csp = buildCsp({
       dev: false,
+      nonce: 'test-nonce',
       scriptOrigin: 'https://analytics.example.test',
     });
     expect(csp).toContain(
-      "script-src 'self' 'unsafe-inline' https://analytics.example.test",
+      "script-src 'self' 'nonce-test-nonce' 'strict-dynamic' https://analytics.example.test;",
     );
     expect(csp).toContain("connect-src 'self' https://analytics.example.test");
   });
 
   it('allows eval and websockets only in development', () => {
-    const devCsp = buildCsp({ dev: true });
-    expect(devCsp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
+    const devCsp = buildCsp({ dev: true, nonce: 'test-nonce' });
+    expect(devCsp).toContain(
+      "script-src 'self' 'nonce-test-nonce' 'unsafe-eval';",
+    );
+    expect(devCsp).not.toContain('strict-dynamic');
     expect(devCsp).toContain("connect-src 'self' ws: wss:");
   });
 });
