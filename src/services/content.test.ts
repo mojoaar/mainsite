@@ -282,6 +282,22 @@ describe('content services', () => {
     });
   });
 
+  it('maps duplicate project slug updates to conflict 409', async () => {
+    await withTestDb(() => {
+      createProject({ ...baseProject, slug: 'taken', name: 'Taken' }, actor);
+      const other = createProject(
+        { ...baseProject, slug: 'other', name: 'Other' },
+        actor,
+      );
+      expectAppError(
+        () => updateProject(other.id, { slug: 'taken' }, actor),
+        'conflict',
+        409,
+      );
+      expect(getProjectAdmin(other.id)?.slug).toBe('other');
+    });
+  });
+
   it('rejects experience with endDate before startDate', async () => {
     await withTestDb(() => {
       const baseExperience: ExperienceInput = {

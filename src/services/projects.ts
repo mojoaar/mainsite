@@ -1,5 +1,6 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
+import { isUniqueConstraintError } from '../db/errors';
 import { projects, projectTranslations } from '../db/schema';
 import { AppError } from '../lib/errors';
 import { recordRevision } from './revision-log';
@@ -74,12 +75,6 @@ function nextSortOrder(): number {
     .limit(1)
     .get();
   return (last?.sortOrder ?? -1) + 1;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    error instanceof Error && error.message.includes('UNIQUE constraint failed')
-  );
 }
 
 export function getProjectAdmin(id: number): AdminProject | null {
@@ -173,7 +168,7 @@ export function createProject(input: ProjectInput, actor: Actor): AdminProject {
       recordRevision('project', id, { action: 'create', entity }, actor);
     });
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    if (isUniqueConstraintError(error)) {
       throw new AppError('conflict', 409, 'Project slug already exists');
     }
     throw error;
@@ -240,7 +235,7 @@ export function updateProject(
       }
     });
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    if (isUniqueConstraintError(error)) {
       throw new AppError('conflict', 409, 'Project slug already exists');
     }
     throw error;
@@ -373,7 +368,7 @@ export function applyProjectSnapshot(
         .run();
     });
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    if (isUniqueConstraintError(error)) {
       throw new AppError('conflict', 409, 'Project slug already exists');
     }
     throw error;

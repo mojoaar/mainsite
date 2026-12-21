@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '../../../../auth/require-admin';
 import { AppError } from '../../../../lib/errors';
+import { parseFormId } from '../../../../lib/ids';
 import { restoreRevision } from '../../../../services/revisions';
 import { assertServerActionOrigin } from './guard';
 import type { ContentFormState } from './types';
@@ -21,16 +22,12 @@ const RESTORE_PATHS = [
   '/admin/revisions',
 ];
 
-function fieldString(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === 'string' ? value : '';
-}
-
-function parseId(formData: FormData): number | null {
-  const raw = fieldString(formData, 'id').trim();
-  if (!/^\d+$/.test(raw)) return null;
-  const id = Number(raw);
-  return id > 0 ? id : null;
+function formIdOrNull(formData: FormData): number | null {
+  try {
+    return parseFormId(formData, 'id', 'Revision');
+  } catch {
+    return null;
+  }
 }
 
 export async function restoreRevisionAction(
@@ -39,7 +36,7 @@ export async function restoreRevisionAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData);
   if (id === null) return { ok: false, error: 'Revision not found.' };
   try {
     restoreRevision(id, { type: 'session', id: String(admin.userId) });

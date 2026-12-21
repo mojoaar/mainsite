@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '../../../../auth/require-admin';
 import { AppError } from '../../../../lib/errors';
+import { collectSubmittedValues, fieldString } from '../../../../lib/form-data';
+import { parseFormId } from '../../../../lib/ids';
 import {
   createExperience,
   deleteExperience,
@@ -56,16 +58,12 @@ function revalidateContent(): void {
   revalidatePath('/(admin)/admin', 'layout');
 }
 
-function fieldString(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === 'string' ? value : '';
-}
-
-function parseId(formData: FormData): number | null {
-  const raw = fieldString(formData, 'id').trim();
-  if (!/^\d+$/.test(raw)) return null;
-  const id = Number(raw);
-  return id > 0 ? id : null;
+function formIdOrNull(formData: FormData, entity: string): number | null {
+  try {
+    return parseFormId(formData, 'id', entity);
+  } catch {
+    return null;
+  }
 }
 
 function friendlyIssueMessage(key: string, message: string): string {
@@ -116,22 +114,6 @@ function failure(error: unknown, formData?: FormData): ContentFormState {
   return fieldErrors
     ? { ok: false, error: message, fieldErrors, values }
     : { ok: false, error: message, values };
-}
-
-function collectSubmittedValues(formData: FormData): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const [key, value] of formData.entries()) {
-    if (typeof value === 'string') values[key] = value;
-  }
-  for (const repeated of ['enabledSections', 'socialPlatform', 'socialUrl']) {
-    const all = formData.getAll(repeated).map(String);
-    if (all.length > 0) {
-      values[repeated] = JSON.stringify(
-        repeated === 'enabledSections' ? all.filter(Boolean) : all,
-      );
-    }
-  }
-  return values;
 }
 
 function readSocials(formData: FormData): { platform: string; url: string }[] {
@@ -334,7 +316,7 @@ export async function updateProjectAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Project');
   if (id === null) return { ok: false, error: 'Project not found.' };
   try {
     updateProject(
@@ -356,7 +338,7 @@ export async function deleteProjectAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Project');
   if (id === null) return { ok: false, error: 'Project not found.' };
   try {
     deleteProject(id, sessionActor(admin.userId));
@@ -374,7 +356,7 @@ export async function reorderProjectAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Project');
   const direction = fieldString(formData, 'direction');
   if (id === null || (direction !== 'up' && direction !== 'down')) {
     return { ok: false, error: 'Invalid reorder request.' };
@@ -423,7 +405,7 @@ export async function updateExperienceAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Experience');
   if (id === null) return { ok: false, error: 'Experience not found.' };
   try {
     updateExperience(
@@ -445,7 +427,7 @@ export async function deleteExperienceAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Experience');
   if (id === null) return { ok: false, error: 'Experience not found.' };
   try {
     deleteExperience(id, sessionActor(admin.userId));
@@ -463,7 +445,7 @@ export async function reorderExperienceAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Experience');
   const direction = fieldString(formData, 'direction');
   if (id === null || (direction !== 'up' && direction !== 'down')) {
     return { ok: false, error: 'Invalid reorder request.' };
@@ -509,7 +491,7 @@ export async function updateSkillAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Skill');
   if (id === null) return { ok: false, error: 'Skill not found.' };
   try {
     updateSkill(id, skillPatchFromForm(formData), sessionActor(admin.userId));
@@ -527,7 +509,7 @@ export async function deleteSkillAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Skill');
   if (id === null) return { ok: false, error: 'Skill not found.' };
   try {
     deleteSkill(id, sessionActor(admin.userId));
@@ -545,7 +527,7 @@ export async function reorderSkillAction(
   await assertServerActionOrigin();
   const admin = await requireAdmin();
   if (!admin) redirect('/admin/login');
-  const id = parseId(formData);
+  const id = formIdOrNull(formData, 'Skill');
   const direction = fieldString(formData, 'direction');
   if (id === null || (direction !== 'up' && direction !== 'down')) {
     return { ok: false, error: 'Invalid reorder request.' };

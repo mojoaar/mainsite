@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Share ID and form-field parsing helpers across actions and API routes, detect SQLite unique constraint errors by error code, and reuse the exported site base URL helper for robots and SEO.
 - Remove legacy editorial and console design options from types, schemas, MCP input, and admin settings while legacy stored values still render as Original. Metadata now uses the shipped Apple touch icon, robots no longer disallows the removed preview path, and the health endpoint probes SQLite with a safe 503 response.
 - Seed and version-check scripts now print insertion and skip summaries, and check-version also verifies the package-lock root package version.
 - Deduplicate the admin Umami panel into a single three-fetch report, cache SQLite storage breakdowns for 30 seconds per active database path, and share request-scoped profile and skills reads across public metadata, layout, and home rendering while keeping mutations and API/MCP services uncached.

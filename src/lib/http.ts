@@ -101,16 +101,7 @@ export async function withApiAuth(
   });
 }
 
-export function parseId(raw: string, entity: string): number {
-  if (!/^[1-9]\d*$/.test(raw)) {
-    throw new AppError('not_found', 404, `${entity} not found`);
-  }
-  const id = Number(raw);
-  if (!Number.isSafeInteger(id)) {
-    throw new AppError('not_found', 404, `${entity} not found`);
-  }
-  return id;
-}
+export { parseId } from './ids';
 
 export async function readJson(request: Request): Promise<unknown> {
   const declaredLength = request.headers.get('content-length');

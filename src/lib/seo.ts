@@ -6,7 +6,7 @@ import { getAdminProfile } from '../services/profile';
 import { getRequestProfile, getRequestSkills } from '../services/public-reads';
 import type { Locale, PublicProfile, SkillView } from '../services/types';
 
-function siteBaseUrl(): string {
+export function siteBaseUrl(): string {
   return getEnv().APP_URL.replace(/\/+$/, '');
 }
 
