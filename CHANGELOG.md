@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-21
+
 ### Added
 
 - Localized custom 404 pages at `/` and `/da` and a public error boundary with retry, sharing an accessible status screen with a skip link, language switch, and mobile layout.
