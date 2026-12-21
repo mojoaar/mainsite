@@ -11,6 +11,8 @@ afterEach(() => {
     if (key.startsWith('TEST_')) delete process.env[key];
   delete process.env.ADMIN_BOOTSTRAP_USERNAME;
   delete process.env.ADMIN_BOOTSTRAP_PASSWORD;
+  for (const key of Object.keys(process.env))
+    if (key.startsWith('BACKUP_')) delete process.env[key];
 });
 
 describe('getEnv', () => {
@@ -64,5 +66,60 @@ describe('getEnv', () => {
     const env = getEnv();
     expect(env.ADMIN_BOOTSTRAP_USERNAME).toBeUndefined();
     expect(env.ADMIN_BOOTSTRAP_PASSWORD).toBeUndefined();
+  });
+  it('defaults backup settings when no backup vars are set', () => {
+    Object.assign(process.env, base);
+    const env = getEnv();
+    expect(env.BACKUP_ENABLED).toBe(true);
+    expect(env.BACKUP_SCHEDULE).toBe('0 3 * * *');
+    expect(env.BACKUP_LOCAL_RETENTION_DAYS).toBe(14);
+    expect(env.BACKUP_REMOTE_RETENTION_DAYS).toBe(30);
+    expect(env.BACKUP_WEBDAV_PATH).toBe('/mainsite-backups/');
+    expect(env.BACKUP_S3_REGION).toBe('us-east-1');
+    expect(env.BACKUP_S3_PREFIX).toBe('mainsite-backups/');
+    expect(env.BACKUP_S3_FORCE_PATH_STYLE).toBe(false);
+    expect(env.BACKUP_DIR).toBeUndefined();
+    expect(env.BACKUP_WEBDAV_URL).toBeUndefined();
+    expect(env.BACKUP_S3_BUCKET).toBeUndefined();
+  });
+  it('disables backups when BACKUP_ENABLED=false', () => {
+    Object.assign(process.env, { ...base, BACKUP_ENABLED: 'false' });
+    expect(getEnv().BACKUP_ENABLED).toBe(false);
+    process.env.BACKUP_ENABLED = 'true';
+    expect(getEnv().BACKUP_ENABLED).toBe(true);
+    delete process.env.BACKUP_ENABLED;
+    expect(getEnv().BACKUP_ENABLED).toBe(true);
+  });
+  it('coerces retention days and rejects out-of-bounds values', () => {
+    Object.assign(process.env, { ...base, BACKUP_LOCAL_RETENTION_DAYS: '7' });
+    expect(getEnv().BACKUP_LOCAL_RETENTION_DAYS).toBe(7);
+    process.env.BACKUP_LOCAL_RETENTION_DAYS = '0';
+    expect(() => getEnv()).toThrow(/BACKUP_LOCAL_RETENTION_DAYS/);
+    process.env.BACKUP_LOCAL_RETENTION_DAYS = '3651';
+    expect(() => getEnv()).toThrow(/BACKUP_LOCAL_RETENTION_DAYS/);
+    delete process.env.BACKUP_LOCAL_RETENTION_DAYS;
+    process.env.BACKUP_REMOTE_RETENTION_DAYS = '0';
+    expect(() => getEnv()).toThrow(/BACKUP_REMOTE_RETENTION_DAYS/);
+    delete process.env.BACKUP_REMOTE_RETENTION_DAYS;
+  });
+  it('parses optional backup target vars and S3 path-style flag', () => {
+    Object.assign(process.env, {
+      ...base,
+      BACKUP_DIR: '/tmp/backups',
+      BACKUP_WEBDAV_URL: 'https://webdav.pcloud.com',
+      BACKUP_WEBDAV_USERNAME: 'user@example.com',
+      BACKUP_WEBDAV_PASSWORD: 'secret',
+      BACKUP_S3_ENDPOINT: 'https://s3.example.com',
+      BACKUP_S3_BUCKET: 'my-bucket',
+      BACKUP_S3_ACCESS_KEY_ID: 'key',
+      BACKUP_S3_SECRET_ACCESS_KEY: 'secret',
+      BACKUP_S3_FORCE_PATH_STYLE: 'true',
+    });
+    const env = getEnv();
+    expect(env.BACKUP_DIR).toBe('/tmp/backups');
+    expect(env.BACKUP_WEBDAV_URL).toBe('https://webdav.pcloud.com');
+    expect(env.BACKUP_WEBDAV_USERNAME).toBe('user@example.com');
+    expect(env.BACKUP_S3_BUCKET).toBe('my-bucket');
+    expect(env.BACKUP_S3_FORCE_PATH_STYLE).toBe(true);
   });
 });

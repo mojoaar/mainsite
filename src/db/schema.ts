@@ -225,3 +225,23 @@ export const resourceSamples = sqliteTable(
   },
   (table) => [index('idx_resource_samples_ts').on(table.ts)],
 );
+
+export const backupRuns = sqliteTable('backup_runs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  startedAt: text('started_at').notNull(),
+  finishedAt: text('finished_at'),
+  trigger: text('trigger', {
+    enum: ['scheduled', 'manual', 'pre_restore'],
+  }).notNull(),
+  filename: text('filename').notNull(),
+  sizeBytes: integer('size_bytes'),
+  sha256: text('sha256'),
+  localStatus: text('local_status', { enum: ['ok', 'failed'] }).notNull(),
+  webdavStatus: text('webdav_status', {
+    enum: ['ok', 'failed', 'not_configured', 'skipped'],
+  }),
+  s3Status: text('s3_status', {
+    enum: ['ok', 'failed', 'not_configured', 'skipped'],
+  }),
+  error: text('error'),
+});

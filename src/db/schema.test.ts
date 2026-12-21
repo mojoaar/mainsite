@@ -30,6 +30,7 @@ describe('database', () => {
         'api_tokens',
         'github_cache',
         'resource_samples',
+        'backup_runs',
       ]) {
         expect(names).toContain(table);
       }

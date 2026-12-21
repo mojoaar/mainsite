@@ -33,6 +33,38 @@ const envSchema = z.object({
   RESOURCE_CGROUP_PATH: z.string().default('/sys/fs/cgroup'),
   RESOURCE_DATA_PATH: z.string().default('/data'),
   RESOURCE_NET_PATH: z.string().default('/proc/net/dev'),
+  BACKUP_ENABLED: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim().toLowerCase() !== 'false'),
+  BACKUP_DIR: z.string().optional(),
+  BACKUP_SCHEDULE: z.string().default('0 3 * * *'),
+  BACKUP_LOCAL_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(3650)
+    .default(14),
+  BACKUP_REMOTE_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(3650)
+    .default(30),
+  BACKUP_WEBDAV_URL: z.string().optional(),
+  BACKUP_WEBDAV_USERNAME: z.string().optional(),
+  BACKUP_WEBDAV_PASSWORD: z.string().optional(),
+  BACKUP_WEBDAV_PATH: z.string().default('/mainsite-backups/'),
+  BACKUP_S3_ENDPOINT: z.string().optional(),
+  BACKUP_S3_REGION: z.string().default('us-east-1'),
+  BACKUP_S3_BUCKET: z.string().optional(),
+  BACKUP_S3_ACCESS_KEY_ID: z.string().optional(),
+  BACKUP_S3_SECRET_ACCESS_KEY: z.string().optional(),
+  BACKUP_S3_PREFIX: z.string().default('mainsite-backups/'),
+  BACKUP_S3_FORCE_PATH_STYLE: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim().toLowerCase() === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;
