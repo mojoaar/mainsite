@@ -5,6 +5,7 @@ const cases = [
     path: '/does-not-exist',
     lang: 'en',
     title: 'Page not found',
+    documentTitle: 'Page not found | johansen.foo',
     description: 'The page you are looking for does not exist or has moved.',
     home: '/',
     langHref: '/da',
@@ -13,6 +14,7 @@ const cases = [
     path: '/da/does-not-exist',
     lang: 'da',
     title: 'Siden blev ikke fundet',
+    documentTitle: 'Siden blev ikke fundet | johansen.foo',
     description: 'Siden, du leder efter, findes ikke eller er flyttet.',
     home: '/da',
     langHref: '/',
@@ -33,6 +35,12 @@ for (const item of cases) {
       new RegExp(`<title>${item.title} \\| johansen\\.foo</title>`),
     );
     expect(html).toContain(`content="${item.description}"`);
+
+    await expect(page).toHaveTitle(item.documentTitle);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      item.description,
+    );
 
     await expect(page.getByTestId('status-screen')).toHaveAttribute(
       'data-status',
@@ -64,5 +72,9 @@ for (const item of cases) {
         `no horizontal overflow at ${width}px`,
       ).toBeLessThanOrEqual(innerWidth);
     }
+
+    await page.getByTestId('status-home-link').click();
+    await expect(page).toHaveURL(item.home === '/' ? /\/$/ : /\/da$/);
+    await expect(page).not.toHaveTitle(item.documentTitle);
   });
 }
