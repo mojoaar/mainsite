@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-21
+
+### Fixed
+
+- Keep the admin header navigation on one line and scroll it horizontally without a visible scrollbar when it overflows.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added
