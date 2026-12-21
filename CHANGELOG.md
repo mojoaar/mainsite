@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
 ### Added
 
 - Scheduled SQLite backups (daily 03:00 UTC by default) with configurable UTC cron schedule, local and remote retention, run history, and an admin backups page at `/admin/backups` with manual runs, downloads, and restore guarded by a pre-restore safety backup.
