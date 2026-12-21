@@ -40,3 +40,9 @@ export interface ContentFormState {
   /** Submitted non-secret form values, preserved for repopulation on validation errors. */
   values?: Record<string, string>;
 }
+
+export interface BackupActionState {
+  ok?: boolean;
+  error?: string;
+  message?: string;
+}

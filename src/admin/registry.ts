@@ -17,6 +17,7 @@ export const contentRegistryEntries: AdminNavEntry[] = [
 export const fixedNavEntries: AdminNavEntry[] = [
   { type: 'dashboard', label: 'Dashboard', href: '/admin' },
   { type: 'tokens', label: 'API Tokens', href: '/admin/tokens' },
+  { type: 'backups', label: 'Backups', href: '/admin/backups' },
   { type: 'docs', label: 'Docs', href: '/docs', newTab: true },
 ];
 
