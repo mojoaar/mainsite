@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Enforce TOTP or recovery-code verification for admins with enrolled MFA even when `ADMIN_MFA_REQUIRED=false`; the flag now only controls forced enrollment.
+- Require 12 to 256 characters for new, changed, bootstrapped, and reset admin passwords.
+
 ## [1.0.2] - 2026-12-20
 
 ### Added
