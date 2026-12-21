@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { profile, profileTranslations, socials } from '../db/schema';
+import { isAvatarAssetPath, isFaviconAssetPath } from '../lib/links';
 import { recordRevision } from './revision-log';
 import {
   parseOrThrow,
@@ -102,8 +103,14 @@ export function getAdminProfile(): AdminProfile {
     name: row.name,
     handle: row.handle,
     dob: row.dob ?? null,
-    avatarPath: row.avatarPath ?? null,
-    faviconPath: row.faviconPath ?? null,
+    avatarPath:
+      row.avatarPath && isAvatarAssetPath(row.avatarPath)
+        ? row.avatarPath
+        : null,
+    faviconPath:
+      row.faviconPath && isFaviconAssetPath(row.faviconPath)
+        ? row.faviconPath
+        : null,
     sourceRepoUrl: row.sourceRepoUrl ?? null,
     enabledSections: [...(row.enabledSections ?? DEFAULT_SECTIONS)],
     designDirection: normalizeDesignDirection(row.designDirection),

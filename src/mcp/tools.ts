@@ -30,12 +30,20 @@ import {
 import { listRevisions } from '../services/revision-log';
 import { restoreRevision } from '../services/revisions';
 import {
-  dateSchema,
-  httpUrlSchema,
-  localeSchema,
+  experienceCreateInputSchema,
+  experiencePatchInputSchema,
+  idInputSchema,
+  idLocaleInputSchema,
+  listInputSchema,
+  positiveIdSchema,
+  profileGetInputSchema,
+  profilePatchInputSchema,
+  projectCreateInputSchema,
+  projectPatchInputSchema,
   reorderSchema,
-  slugSchema,
-  visibilitySchema,
+  revisionFilterInputSchema,
+  skillCreateInputSchema,
+  skillPatchInputSchema,
 } from '../services/schemas';
 import {
   createSkill,
@@ -56,207 +64,6 @@ import {
 import type { Locale } from '../services/types';
 import { getUmamiOverview, getUmamiPages } from '../services/umami';
 
-const requiredText = z.string().trim().min(1);
-const nullableText = z.string().nullable();
-const clearableUrl = z.union([httpUrlSchema, z.literal(''), z.null()]);
-const nullableDate = z.union([dateSchema, z.literal(''), z.null()]);
-const positiveId = z.number().int().positive();
-const localeInput = localeSchema.optional();
-const profileLocaleInput = z.enum(['en', 'da', 'all']).optional();
-
-const profileTranslationFields = [
-  'tagline',
-  'intro',
-  'about',
-  'bio',
-  'metaDescription',
-  'location',
-  'footer',
-] as const;
-
-const profileTranslationEnPatch = z.strictObject(
-  Object.fromEntries(
-    profileTranslationFields.map((field) => [field, requiredText.optional()]),
-  ),
-);
-
-const profileTranslationDaPatch = z.strictObject(
-  Object.fromEntries(
-    profileTranslationFields.map((field) => [field, nullableText.optional()]),
-  ),
-);
-
-const profilePatchInput = z.strictObject({
-  siteName: requiredText.optional(),
-  name: requiredText.optional(),
-  handle: requiredText.optional(),
-  dob: nullableDate.optional(),
-  avatarPath: nullableText.optional(),
-  faviconPath: nullableText.optional(),
-  sourceRepoUrl: clearableUrl.optional(),
-  enabledSections: z.array(requiredText).optional(),
-  designDirection: z.enum(['original', 'editorial', 'console']).optional(),
-  searchConsoleVerification: z
-    .record(z.string(), z.string())
-    .nullable()
-    .optional(),
-  socials: z
-    .array(
-      z.strictObject({
-        platform: requiredText,
-        url: httpUrlSchema,
-      }),
-    )
-    .optional(),
-  translations: z
-    .strictObject({
-      en: profileTranslationEnPatch.optional(),
-      da: profileTranslationDaPatch.optional(),
-    })
-    .optional(),
-});
-
-const projectDescriptionEn = z.strictObject({ description: requiredText });
-const projectDescriptionDa = z.strictObject({
-  description: nullableText.optional(),
-});
-
-const privateProjectRule = {
-  check(value: {
-    visibility?: 'public' | 'private';
-    url?: string | null;
-  }): boolean {
-    return !(value.visibility === 'private' && value.url != null);
-  },
-  config: {
-    path: ['url'],
-    message: 'Private projects cannot have a URL',
-  },
-};
-
-const projectInput = z
-  .strictObject({
-    slug: slugSchema,
-    name: requiredText,
-    url: clearableUrl.optional(),
-    repoUrl: clearableUrl.optional(),
-    visibility: visibilitySchema.optional(),
-    published: z.boolean().optional(),
-    translations: z.strictObject({
-      en: projectDescriptionEn,
-      da: projectDescriptionDa.optional(),
-    }),
-  })
-  .superRefine((value, ctx) => {
-    if (!privateProjectRule.check(value)) {
-      ctx.addIssue({ code: 'custom', ...privateProjectRule.config });
-    }
-  });
-
-const projectPatchInput = z
-  .strictObject({
-    slug: slugSchema.optional(),
-    name: requiredText.optional(),
-    url: clearableUrl.optional(),
-    repoUrl: clearableUrl.optional(),
-    visibility: visibilitySchema.optional(),
-    published: z.boolean().optional(),
-    translations: z
-      .strictObject({
-        en: projectDescriptionEn.optional(),
-        da: projectDescriptionDa.optional(),
-      })
-      .optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (!privateProjectRule.check(value)) {
-      ctx.addIssue({ code: 'custom', ...privateProjectRule.config });
-    }
-  });
-
-const experienceRoleEn = z.strictObject({
-  role: requiredText,
-  description: nullableText.optional(),
-});
-const experienceRoleDa = z.strictObject({
-  role: nullableText.optional(),
-  description: nullableText.optional(),
-});
-
-function checkExperienceDates(
-  value: { startDate?: string; endDate?: string | null },
-  ctx: z.RefinementCtx,
-): void {
-  if (value.startDate && value.endDate && value.endDate < value.startDate) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['endDate'],
-      message: 'endDate must not be before startDate',
-    });
-  }
-}
-
-const experienceInput = z
-  .strictObject({
-    company: requiredText,
-    startDate: dateSchema,
-    endDate: nullableDate.optional(),
-    published: z.boolean().optional(),
-    translations: z.strictObject({
-      en: experienceRoleEn,
-      da: experienceRoleDa.optional(),
-    }),
-  })
-  .superRefine(checkExperienceDates);
-
-const experiencePatchInput = z
-  .strictObject({
-    company: requiredText.optional(),
-    startDate: dateSchema.optional(),
-    endDate: nullableDate.optional(),
-    published: z.boolean().optional(),
-    translations: z
-      .strictObject({
-        en: experienceRoleEn.optional(),
-        da: experienceRoleDa.optional(),
-      })
-      .optional(),
-  })
-  .superRefine(checkExperienceDates);
-
-const skillLabelEn = z.strictObject({ label: nullableText.optional() });
-const skillLabelDa = z.strictObject({ label: nullableText.optional() });
-
-const skillInput = z.strictObject({
-  name: requiredText,
-  published: z.boolean().optional(),
-  translations: z
-    .strictObject({
-      en: skillLabelEn.optional(),
-      da: skillLabelDa.optional(),
-    })
-    .optional(),
-});
-
-const skillPatchInput = z.strictObject({
-  name: requiredText.optional(),
-  published: z.boolean().optional(),
-  translations: z
-    .strictObject({
-      en: skillLabelEn.optional(),
-      da: skillLabelDa.optional(),
-    })
-    .optional(),
-});
-
-const revisionFilterInput = z.strictObject({
-  entityType: z.enum(['profile', 'project', 'experience', 'skill']).optional(),
-  entityId: positiveId.optional(),
-});
-
-const idInput = z.strictObject({ id: positiveId });
-const idLocaleInput = z.strictObject({ id: positiveId, locale: localeInput });
-const listInput = z.strictObject({ locale: localeInput });
 const statsInput = z.strictObject({ range: statsRangeSchema });
 const emptyInput = z.strictObject({});
 
@@ -352,7 +159,7 @@ export function registerTools(
     {
       description:
         'Read the site profile. Required: none. Optional locale: en (default), da, or all; locale=all requires a write-scope token and returns EN and DA translation maps. Read tokens receive public localized fields. Text values are plain strings; dob uses YYYY-MM-DD date units.',
-      inputSchema: z.strictObject({ locale: profileLocaleInput }),
+      inputSchema: profileGetInputSchema,
     },
     runTool((args: { locale?: 'en' | 'da' | 'all' }) => {
       if (args.locale === 'all') {
@@ -369,9 +176,9 @@ export function registerTools(
     {
       description:
         'Update the site profile with merge semantics. Required: send only fields to change. Omitted fields stay unchanged; partial translations update only given locales; null clears a DA translation and public reads fall back to EN; empty generated EN text is rejected. Requires write scope. Social and source URLs must be http(s) links; dob uses YYYY-MM-DD date units.',
-      inputSchema: profilePatchInput,
+      inputSchema: profilePatchInputSchema,
     },
-    runTool((args: z.infer<typeof profilePatchInput>) => {
+    runTool((args: z.infer<typeof profilePatchInputSchema>) => {
       requireWrite(principal, 'update_profile');
       return updateProfile(args, actor);
     }),
@@ -382,7 +189,7 @@ export function registerTools(
     {
       description:
         'List projects ordered by sortOrder (zero-based integer position units). Required: none. Optional locale: en (default) or da. Read tokens see published public projects only; write tokens see drafts, admin fields, and EN/DA translations.',
-      inputSchema: listInput,
+      inputSchema: listInputSchema,
     },
     runTool((args: { locale?: Locale }) => {
       const locale = args.locale ?? 'en';
@@ -398,7 +205,7 @@ export function registerTools(
     {
       description:
         'Get one project by id (positive integer). Required: id. Optional locale: en (default) or da. Read tokens see published public projects only and receive localized public fields; write tokens can read drafts and admin data with translations.',
-      inputSchema: idLocaleInput,
+      inputSchema: idLocaleInputSchema,
     },
     runTool((args: { id: number; locale?: Locale }) => {
       const locale = args.locale ?? 'en';
@@ -422,9 +229,9 @@ export function registerTools(
     {
       description:
         'Create a project. Required: slug (lowercase kebab-case), name, translations.en.description. Optional: url and repoUrl (http(s) links), visibility public|private (default public; private forces url null), published boolean (default true), translations.da.description. Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
-      inputSchema: projectInput,
+      inputSchema: projectCreateInputSchema,
     },
-    runTool((args: z.infer<typeof projectInput>) => {
+    runTool((args: z.infer<typeof projectCreateInputSchema>) => {
       requireWrite(principal, 'create_project');
       return createProject(
         {
@@ -442,13 +249,15 @@ export function registerTools(
     {
       description:
         'Update a project with merge semantics. Required: id (positive integer). Optional fields: slug, name, url and repoUrl (http(s) links or null/empty to clear), visibility, published, translations. Omitted fields and locales stay unchanged; partial translations update only given locales; null clears a DA description (public falls back to EN); empty required EN description is rejected. Requires write scope. sortOrder remains in zero-based integer units until reordered.',
-      inputSchema: projectPatchInput.extend({ id: positiveId }),
+      inputSchema: projectPatchInputSchema.extend({ id: positiveIdSchema }),
     },
-    runTool((args: z.infer<typeof projectPatchInput> & { id: number }) => {
-      requireWrite(principal, 'update_project');
-      const { id, ...patch } = args;
-      return updateProject(id, patch, actor);
-    }),
+    runTool(
+      (args: z.infer<typeof projectPatchInputSchema> & { id: number }) => {
+        requireWrite(principal, 'update_project');
+        const { id, ...patch } = args;
+        return updateProject(id, patch, actor);
+      },
+    ),
   );
 
   server.registerTool(
@@ -456,7 +265,7 @@ export function registerTools(
     {
       description:
         'Delete a project by id (positive integer) and record a revision snapshot. Required: id. Requires write scope. The revision can be restored later with restore_revision.',
-      inputSchema: idInput,
+      inputSchema: idInputSchema,
     },
     runTool((args: { id: number }) => {
       requireWrite(principal, 'delete_project');
@@ -483,7 +292,7 @@ export function registerTools(
     {
       description:
         'List experience entries ordered by sortOrder (zero-based integer position units). Required: none. Optional locale: en (default) or da. Read tokens see published public entries only; write tokens see drafts, admin fields, and EN/DA translations.',
-      inputSchema: listInput,
+      inputSchema: listInputSchema,
     },
     runTool((args: { locale?: Locale }) => {
       const locale = args.locale ?? 'en';
@@ -499,7 +308,7 @@ export function registerTools(
     {
       description:
         'Get one experience entry by id (positive integer). Required: id. Optional locale: en (default) or da. Read tokens see published public entries only and receive localized public fields; write tokens can read drafts and admin data with translations.',
-      inputSchema: idLocaleInput,
+      inputSchema: idLocaleInputSchema,
     },
     runTool((args: { id: number; locale?: Locale }) => {
       const locale = args.locale ?? 'en';
@@ -523,9 +332,9 @@ export function registerTools(
     {
       description:
         'Create an experience entry. Required: company, startDate (YYYY-MM-DD date units), translations.en.role. Optional: endDate (YYYY-MM-DD or null; must not be before startDate), published boolean (default true), translations.da.role, and translations.en.description / translations.da.description (nullable text). Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
-      inputSchema: experienceInput,
+      inputSchema: experienceCreateInputSchema,
     },
-    runTool((args: z.infer<typeof experienceInput>) => {
+    runTool((args: z.infer<typeof experienceCreateInputSchema>) => {
       requireWrite(principal, 'create_experience');
       return createExperience(
         { ...args, published: args.published ?? true },
@@ -539,13 +348,15 @@ export function registerTools(
     {
       description:
         'Update an experience entry with merge semantics. Required: id (positive integer). Optional fields: company, startDate and endDate (YYYY-MM-DD date units), published, translations (role and description). Omitted fields and locales stay unchanged; partial translations update only given fields/locales; null clears a DA role or description (public falls back to EN); empty required EN role is rejected. Requires write scope. endDate must not be before startDate.',
-      inputSchema: experiencePatchInput.extend({ id: positiveId }),
+      inputSchema: experiencePatchInputSchema.extend({ id: positiveIdSchema }),
     },
-    runTool((args: z.infer<typeof experiencePatchInput> & { id: number }) => {
-      requireWrite(principal, 'update_experience');
-      const { id, ...patch } = args;
-      return updateExperience(id, patch, actor);
-    }),
+    runTool(
+      (args: z.infer<typeof experiencePatchInputSchema> & { id: number }) => {
+        requireWrite(principal, 'update_experience');
+        const { id, ...patch } = args;
+        return updateExperience(id, patch, actor);
+      },
+    ),
   );
 
   server.registerTool(
@@ -553,7 +364,7 @@ export function registerTools(
     {
       description:
         'Delete an experience entry by id (positive integer) and record a revision snapshot. Required: id. Requires write scope. The revision can be restored later with restore_revision.',
-      inputSchema: idInput,
+      inputSchema: idInputSchema,
     },
     runTool((args: { id: number }) => {
       requireWrite(principal, 'delete_experience');
@@ -580,7 +391,7 @@ export function registerTools(
     {
       description:
         'List skills ordered by sortOrder (zero-based integer position units). Required: none. Optional locale: en (default) or da. Read tokens see published public skills only; write tokens see drafts, admin fields, and EN/DA translations.',
-      inputSchema: listInput,
+      inputSchema: listInputSchema,
     },
     runTool((args: { locale?: Locale }) => {
       const locale = args.locale ?? 'en';
@@ -596,7 +407,7 @@ export function registerTools(
     {
       description:
         'Get one skill by id (positive integer). Required: id. Optional locale: en (default) or da. Read tokens see published public skills only and receive localized public fields; write tokens can read drafts and admin data with translations.',
-      inputSchema: idLocaleInput,
+      inputSchema: idLocaleInputSchema,
     },
     runTool((args: { id: number; locale?: Locale }) => {
       const locale = args.locale ?? 'en';
@@ -620,9 +431,9 @@ export function registerTools(
     {
       description:
         'Create a skill. Required: name. Optional: published boolean (default true), translations.en.label and translations.da.label. Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
-      inputSchema: skillInput,
+      inputSchema: skillCreateInputSchema,
     },
-    runTool((args: z.infer<typeof skillInput>) => {
+    runTool((args: z.infer<typeof skillCreateInputSchema>) => {
       requireWrite(principal, 'create_skill');
       return createSkill({ ...args, published: args.published ?? true }, actor);
     }),
@@ -633,9 +444,9 @@ export function registerTools(
     {
       description:
         'Update a skill with merge semantics. Required: id (positive integer). Optional fields: name, published, translations. Omitted fields and locales stay unchanged; partial translations update only given locales; null clears a DA label (public falls back to EN); empty required EN text is rejected. Requires write scope.',
-      inputSchema: skillPatchInput.extend({ id: positiveId }),
+      inputSchema: skillPatchInputSchema.extend({ id: positiveIdSchema }),
     },
-    runTool((args: z.infer<typeof skillPatchInput> & { id: number }) => {
+    runTool((args: z.infer<typeof skillPatchInputSchema> & { id: number }) => {
       requireWrite(principal, 'update_skill');
       const { id, ...patch } = args;
       return updateSkill(id, patch, actor);
@@ -647,7 +458,7 @@ export function registerTools(
     {
       description:
         'Delete a skill by id (positive integer) and record a revision snapshot. Required: id. Requires write scope. The revision can be restored later with restore_revision.',
-      inputSchema: idInput,
+      inputSchema: idInputSchema,
     },
     runTool((args: { id: number }) => {
       requireWrite(principal, 'delete_skill');
@@ -674,7 +485,7 @@ export function registerTools(
     {
       description:
         'List revision history newest first with parsed JSON snapshots. Required: none. Optional filters: entityType (profile, project, experience, or skill), entityId (positive integer). Requires write scope because snapshots include draft and admin data.',
-      inputSchema: revisionFilterInput,
+      inputSchema: revisionFilterInputSchema,
     },
     runTool((args: { entityType?: string; entityId?: number }) => {
       requireWrite(principal, 'list_revisions');
@@ -691,7 +502,7 @@ export function registerTools(
     {
       description:
         'Restore a revision snapshot by revision id (positive integer). Required: id. Requires write scope. Records a new revision with the token actor and returns the restored entityType and entityId.',
-      inputSchema: idInput,
+      inputSchema: idInputSchema,
     },
     runTool((args: { id: number }) => {
       requireWrite(principal, 'restore_revision');

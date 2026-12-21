@@ -3,17 +3,29 @@ import path from 'node:path';
 import { ImageResponse } from 'next/og';
 import { getPublicProfile } from '../services/profile';
 import type { Locale } from '../services/types';
+import { isAvatarAssetPath } from './links';
 
 export const ogImageSize = { width: 1200, height: 630 };
 
+export function avatarMimeType(
+  assetPath: string,
+): 'image/png' | 'image/jpeg' | null {
+  if (!isAvatarAssetPath(assetPath)) return null;
+  const lower = assetPath.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  return null;
+}
+
 async function readAvatar(avatarPath: string | null): Promise<string | null> {
-  if (!avatarPath || /^https?:\/\//i.test(avatarPath)) return null;
+  if (!avatarPath) return null;
+  const mime = avatarMimeType(avatarPath);
+  if (!mime) return null;
   const publicDir = path.resolve(process.cwd(), 'public');
   const fullPath = path.resolve(publicDir, avatarPath.replace(/^\/+/, ''));
   if (!fullPath.startsWith(publicDir + path.sep)) return null;
   try {
     const data = await readFile(fullPath);
-    const mime = /\.jpe?g$/i.test(fullPath) ? 'image/jpeg' : 'image/png';
     return `data:${mime};base64,${data.toString('base64')}`;
   } catch {
     return null;

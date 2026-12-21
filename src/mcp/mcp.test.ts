@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST, GET, DELETE } from '../app/api/mcp/route';
+import { POST as restCreateProject } from '../app/api/v1/projects/route';
+import { PATCH as restUpdateProject } from '../app/api/v1/projects/[id]/route';
 import { resetTestDb, withTestDb } from '../db/test-db';
 import { insertResourceSample } from '../lib/resources';
 import content from '../seed/content.json';
@@ -533,6 +535,128 @@ describe('MCP /api/mcp', () => {
       expect(writeGet.structuredContent.repoUrl).toBe(
         'https://example.test/mcp-private',
       );
+    });
+  });
+
+  it('normalizes private empty URLs and rejects private URLs on both REST and MCP', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const restPost = (body: unknown) =>
+        new Request('http://localhost/api/v1/projects', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokens.writeToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+      const restPatch = (id: number, body: unknown) =>
+        new Request(`http://localhost/api/v1/projects/${id}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${tokens.writeToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        });
+
+      for (const [label, url] of [
+        ['empty', ''],
+        ['null', null],
+      ] as const) {
+        const restRes = await restCreateProject(
+          restPost({
+            slug: `rest-private-${label}`,
+            name: 'REST Private',
+            visibility: 'private',
+            url,
+            translations: { en: { description: 'Private EN' } },
+          }),
+        );
+        expect(restRes.status).toBe(201);
+        expect((await restRes.json()).url).toBeNull();
+
+        const mcpRes = await callTool(tokens.writeToken, 'create_project', {
+          slug: `mcp-private-${label}`,
+          name: 'MCP Private',
+          visibility: 'private',
+          url,
+          translations: { en: { description: 'Private EN' } },
+        });
+        expect(mcpRes.isError).toBe(false);
+        expect(mcpRes.structuredContent.url).toBeNull();
+      }
+
+      const restPublicRes = await restCreateProject(
+        restPost({
+          slug: 'rest-private-patch',
+          name: 'REST Public',
+          visibility: 'public',
+          url: 'https://example.test/old',
+          translations: { en: { description: 'Public EN' } },
+        }),
+      );
+      const restPublic = await restPublicRes.json();
+      const restPatchRes = await restUpdateProject(
+        restPatch(restPublic.id, { visibility: 'private', url: '' }),
+        { params: Promise.resolve({ id: String(restPublic.id) }) },
+      );
+      expect(restPatchRes.status).toBe(200);
+      expect((await restPatchRes.json()).url).toBeNull();
+
+      const mcpPublicRes = await callTool(tokens.writeToken, 'create_project', {
+        slug: 'mcp-private-patch',
+        name: 'MCP Public',
+        visibility: 'public',
+        url: 'https://example.test/old',
+        translations: { en: { description: 'Public EN' } },
+      });
+      expect(mcpPublicRes.isError).toBe(false);
+      const mcpPatchRes = await callTool(tokens.writeToken, 'update_project', {
+        id: mcpPublicRes.structuredContent.id,
+        visibility: 'private',
+        url: '',
+      });
+      expect(mcpPatchRes.isError).toBe(false);
+      expect(mcpPatchRes.structuredContent.url).toBeNull();
+
+      const restBad = await restCreateProject(
+        restPost({
+          slug: 'rest-private-url',
+          name: 'REST Private URL',
+          visibility: 'private',
+          url: 'https://example.com',
+          translations: { en: { description: 'Private EN' } },
+        }),
+      );
+      expect(restBad.status).toBe(422);
+      expect((await restBad.json()).error.code).toBe('validation_error');
+      const restBadPatch = await restUpdateProject(
+        restPatch(restPublic.id, {
+          visibility: 'private',
+          url: 'https://example.com',
+        }),
+        { params: Promise.resolve({ id: String(restPublic.id) }) },
+      );
+      expect(restBadPatch.status).toBe(422);
+      expect((await restBadPatch.json()).error.code).toBe('validation_error');
+
+      const mcpBad = await callTool(tokens.writeToken, 'create_project', {
+        slug: 'mcp-private-url',
+        name: 'MCP Private URL',
+        visibility: 'private',
+        url: 'https://example.com',
+        translations: { en: { description: 'Private EN' } },
+      });
+      expect(mcpBad.isError).toBe(true);
+      expect(mcpBad.text).toMatch(/private projects cannot have a url/i);
+      const mcpBadPatch = await callTool(tokens.writeToken, 'update_project', {
+        id: mcpPublicRes.structuredContent.id,
+        visibility: 'private',
+        url: 'https://example.com',
+      });
+      expect(mcpBadPatch.isError).toBe(true);
+      expect(mcpBadPatch.text).toMatch(/private projects cannot have a url/i);
     });
   });
 

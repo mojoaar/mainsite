@@ -209,6 +209,21 @@ describe('profile service', () => {
     });
   });
 
+  it('renders legacy invalid stored avatar and favicon paths as absent', async () => {
+    await withTestDb(() => {
+      seedBaseProfile();
+      getDb()
+        .prepare(
+          'UPDATE profile SET avatar_path = ?, favicon_path = ? WHERE id = 1',
+        )
+        .run('/avatar.gif', '/favicon.gif');
+      expect(getAdminProfile().avatarPath).toBeNull();
+      expect(getAdminProfile().faviconPath).toBeNull();
+      expect(getPublicProfile('en').avatarPath).toBeNull();
+      expect(getPublicProfile('en').faviconPath).toBeNull();
+    });
+  });
+
   it('applies a profile snapshot after recording the current state', async () => {
     await withTestDb(() => {
       seedBaseProfile();

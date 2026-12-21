@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { localePath } from '../i18n/locales';
 import { getEnv } from './env';
-import { isRootRelativeAssetPath } from './links';
+import { isAvatarAssetPath, isFaviconAssetPath } from './links';
 import { getAdminProfile, getPublicProfile } from '../services/profile';
 import { listSkills } from '../services/skills';
 import type { Locale, PublicProfile, SkillView } from '../services/types';
@@ -10,8 +10,11 @@ function siteBaseUrl(): string {
   return getEnv().APP_URL.replace(/\/+$/, '');
 }
 
-function absoluteAssetUrl(path: string | null): string | undefined {
-  if (!path || !isRootRelativeAssetPath(path)) return undefined;
+function absoluteAssetUrl(
+  path: string | null,
+  isValid: (value: string | null | undefined) => boolean,
+): string | undefined {
+  if (!path || !isValid(path)) return undefined;
   return new URL(path, `${siteBaseUrl()}/`).toString();
 }
 
@@ -43,7 +46,7 @@ export function buildPersonJsonLd(
     '@type': 'Person',
     name: profile.name,
     url: canonicalUrl(locale),
-    image: absoluteAssetUrl(profile.avatarPath),
+    image: absoluteAssetUrl(profile.avatarPath, isAvatarAssetPath),
     jobTitle: profile.tagline,
     sameAs: profile.socials.map((social) => social.url),
     knowsAbout: skills.map((skill) => skill.name),
@@ -127,7 +130,7 @@ export function metadataForLocale(locale: Locale): Metadata {
       description: profile.metaDescription,
       images: [ogImage],
     },
-    icons: isRootRelativeAssetPath(profile.faviconPath)
+    icons: isFaviconAssetPath(profile.faviconPath)
       ? {
           icon: profile.faviconPath as string,
           apple: profile.faviconPath as string,

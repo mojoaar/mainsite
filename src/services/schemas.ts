@@ -1,143 +1,108 @@
 import { z } from 'zod';
 import { AppError } from '../lib/errors';
-import { isRootRelativeAssetPath } from '../lib/links';
-
-export const localeSchema = z.enum(['en', 'da']);
-export const rangeSchema = z.enum(['24h', '7d', '30d']);
-export const visibilitySchema = z.enum(['public', 'private']);
-export const designDirectionSchema = z.enum([
-  'original',
-  'editorial',
-  'console',
-]);
-export const tokenScopeSchema = z.enum(['read', 'write']);
-
-export const httpUrlSchema = z
-  .string()
-  .trim()
-  .refine(
-    (value) => {
-      try {
-        const url = new URL(value);
-        return url.protocol === 'http:' || url.protocol === 'https:';
-      } catch {
-        return false;
-      }
-    },
-    { message: 'URL must use http or https' },
-  );
-
-export const slugSchema = z
-  .string()
-  .trim()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-
-export const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
-const requiredText = z.string().trim().min(1);
-
-const nullableText = z
-  .string()
-  .trim()
-  .transform((value) => (value === '' ? null : value))
-  .nullable();
-
-const clearableHttpUrl = z.union([
-  httpUrlSchema,
-  z.literal('').transform(() => null),
-  z.null(),
-]);
-
-const nullableDate = z.union([
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_LIST_LENGTH,
+  MAX_NAME_LENGTH,
+  MAX_SHORT_TEXT_LENGTH,
+} from './limits';
+import {
+  avatarPathSchema,
   dateSchema,
-  z.literal('').transform(() => null),
-  z.null(),
-]);
+  designDirectionSchema,
+  experienceCreateInputSchema,
+  experiencePatchInputSchema,
+  faviconPathSchema,
+  httpUrlSchema,
+  nullableText,
+  profilePatchInputSchema,
+  profileTranslationFields,
+  profileTranslationLimits,
+  projectCreateInputSchema,
+  projectPatchInputSchema,
+  reorderSchema,
+  requiredText,
+  skillCreateInputSchema,
+  skillPatchInputSchema,
+  slugSchema,
+  tokenInputSchema,
+  visibilitySchema,
+} from './input-schemas';
 
-export const assetPathSchema = z.string().refine(isRootRelativeAssetPath, {
-  message: 'Asset path must be a root-relative static file path',
-});
+export * from './input-schemas';
 
-const nullableAssetPath = z.union([
-  assetPathSchema,
-  z.literal('').transform(() => null),
-  z.null(),
-]);
+function normalizeBlankStrings(value: unknown): unknown {
+  if (value === '') return null;
+  if (Array.isArray(value)) return value.map(normalizeBlankStrings);
+  if (value !== null && typeof value === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      result[key] = normalizeBlankStrings(item);
+    }
+    return result;
+  }
+  return value;
+}
 
-const translationFields = [
-  'tagline',
-  'intro',
-  'about',
-  'bio',
-  'metaDescription',
-  'location',
-  'footer',
-] as const;
+function normalized<S extends z.ZodType>(schema: S) {
+  return schema.transform(
+    (value) => normalizeBlankStrings(value) as z.infer<S>,
+  );
+}
 
-const profileTranslationEnPatch = z.strictObject(
-  Object.fromEntries(
-    translationFields.map((field) => [field, requiredText.optional()]),
-  ),
-);
+function clearableNullableText(max: number) {
+  return nullableText(max).transform((value) => (value === '' ? null : value));
+}
 
-const profileTranslationDaPatch = z.strictObject(
-  Object.fromEntries(
-    translationFields.map((field) => [field, nullableText.optional()]),
-  ),
-);
+export const profilePatchSchema = normalized(profilePatchInputSchema);
+export const projectInputSchema = normalized(projectCreateInputSchema);
+export const projectPatchSchema = normalized(projectPatchInputSchema);
+export const experienceInputSchema = normalized(experienceCreateInputSchema);
+export const experiencePatchSchema = normalized(experiencePatchInputSchema);
+export const skillInputSchema = normalized(skillCreateInputSchema);
+export const skillPatchSchema = normalized(skillPatchInputSchema);
 
 const profileTranslationSnapshot = z.strictObject(
   Object.fromEntries(
-    translationFields.map((field) => [field, z.string().nullable()]),
+    profileTranslationFields.map((field) => [
+      field,
+      z.string().max(profileTranslationLimits[field]).nullable(),
+    ]),
   ),
 );
 
-const socialInputSchema = z.strictObject({
-  platform: requiredText,
-  url: httpUrlSchema,
-});
-
-export const profilePatchSchema = z.strictObject({
-  siteName: requiredText.optional(),
-  name: requiredText.optional(),
-  handle: requiredText.optional(),
-  dob: nullableDate.optional(),
-  avatarPath: nullableAssetPath.optional(),
-  faviconPath: nullableAssetPath.optional(),
-  sourceRepoUrl: clearableHttpUrl.optional(),
-  enabledSections: z.array(z.string().trim().min(1)).optional(),
-  designDirection: designDirectionSchema.optional(),
-  searchConsoleVerification: z
-    .record(z.string().trim().min(1), z.string().trim())
-    .nullable()
-    .optional(),
-  socials: z.array(socialInputSchema).optional(),
-  translations: z
-    .strictObject({
-      en: profileTranslationEnPatch.optional(),
-      da: profileTranslationDaPatch.optional(),
-    })
-    .optional(),
-});
+const snapshotMeta = {
+  createdAt: z.string(),
+  updatedAt: z.string(),
+};
 
 export const profileSnapshotSchema = z.strictObject({
-  siteName: requiredText,
-  name: requiredText,
-  handle: requiredText,
+  siteName: requiredText(MAX_NAME_LENGTH),
+  name: requiredText(MAX_NAME_LENGTH),
+  handle: requiredText(MAX_NAME_LENGTH),
   dob: dateSchema.nullable(),
-  avatarPath: assetPathSchema.nullable(),
-  faviconPath: assetPathSchema.nullable(),
+  avatarPath: avatarPathSchema.nullable(),
+  faviconPath: faviconPathSchema.nullable(),
   sourceRepoUrl: httpUrlSchema.nullable(),
-  enabledSections: z.array(z.string()),
+  enabledSections: z
+    .array(z.string().max(MAX_NAME_LENGTH))
+    .max(MAX_LIST_LENGTH),
   designDirection: designDirectionSchema,
-  searchConsoleVerification: z.record(z.string(), z.string()).nullable(),
-  socials: z.array(
-    z.strictObject({
-      platform: requiredText,
-      url: httpUrlSchema,
-      sortOrder: z.number().int(),
-    }),
-  ),
+  searchConsoleVerification: z
+    .record(
+      z.string().max(MAX_NAME_LENGTH),
+      z.string().max(MAX_SHORT_TEXT_LENGTH),
+    )
+    .nullable(),
+  socials: z
+    .array(
+      z.strictObject({
+        platform: requiredText(MAX_NAME_LENGTH),
+        url: httpUrlSchema,
+        sortOrder: z.number().int(),
+      }),
+    )
+    .max(MAX_LIST_LENGTH),
   translations: z.strictObject({
     en: profileTranslationSnapshot,
     da: profileTranslationSnapshot,
@@ -145,160 +110,20 @@ export const profileSnapshotSchema = z.strictObject({
   updatedAt: z.string().optional(),
 });
 
-const projectDescriptionEn = z.strictObject({ description: requiredText });
-const projectDescriptionDa = z.strictObject({
-  description: nullableText.optional(),
-});
-
-export const projectInputSchema = z
-  .strictObject({
-    slug: slugSchema,
-    name: requiredText,
-    url: clearableHttpUrl.optional(),
-    repoUrl: clearableHttpUrl.optional(),
-    visibility: visibilitySchema.default('public'),
-    published: z.boolean().default(true),
-    translations: z.strictObject({
-      en: projectDescriptionEn,
-      da: projectDescriptionDa.optional(),
-    }),
-  })
-  .superRefine((value, ctx) => {
-    if (value.visibility === 'private' && value.url != null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['url'],
-        message: 'Private projects cannot have a URL',
-      });
-    }
-  });
-
-export const projectPatchSchema = z
-  .strictObject({
-    slug: slugSchema.optional(),
-    name: requiredText.optional(),
-    url: clearableHttpUrl.optional(),
-    repoUrl: clearableHttpUrl.optional(),
-    visibility: visibilitySchema.optional(),
-    published: z.boolean().optional(),
-    translations: z
-      .strictObject({
-        en: projectDescriptionEn.optional(),
-        da: projectDescriptionDa.optional(),
-      })
-      .optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (value.visibility === 'private' && value.url != null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['url'],
-        message: 'Private projects cannot have a URL',
-      });
-    }
-  });
-
-const experienceRoleEn = z.strictObject({
-  role: requiredText,
-  description: nullableText.optional(),
-});
-const experienceRoleDa = z.strictObject({
-  role: nullableText.optional(),
-  description: nullableText.optional(),
-});
-
-export const experienceInputSchema = z
-  .strictObject({
-    company: requiredText,
-    startDate: dateSchema,
-    endDate: nullableDate.optional(),
-    published: z.boolean().default(true),
-    translations: z.strictObject({
-      en: experienceRoleEn,
-      da: experienceRoleDa.optional(),
-    }),
-  })
-  .superRefine((value, ctx) => {
-    if (value.startDate && value.endDate && value.endDate < value.startDate) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['endDate'],
-        message: 'endDate must not be before startDate',
-      });
-    }
-  });
-
-export const experiencePatchSchema = z
-  .strictObject({
-    company: requiredText.optional(),
-    startDate: dateSchema.optional(),
-    endDate: nullableDate.optional(),
-    published: z.boolean().optional(),
-    translations: z
-      .strictObject({
-        en: experienceRoleEn.optional(),
-        da: experienceRoleDa.optional(),
-      })
-      .optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (value.startDate && value.endDate && value.endDate < value.startDate) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['endDate'],
-        message: 'endDate must not be before startDate',
-      });
-    }
-  });
-
-const skillLabelEn = z.strictObject({ label: nullableText.optional() });
-const skillLabelDa = z.strictObject({ label: nullableText.optional() });
-
-export const skillInputSchema = z.strictObject({
-  name: requiredText,
-  published: z.boolean().default(true),
-  translations: z
-    .strictObject({
-      en: skillLabelEn.optional(),
-      da: skillLabelDa.optional(),
-    })
-    .optional(),
-});
-
-export const skillPatchSchema = z.strictObject({
-  name: requiredText.optional(),
-  published: z.boolean().optional(),
-  translations: z
-    .strictObject({
-      en: skillLabelEn.optional(),
-      da: skillLabelDa.optional(),
-    })
-    .optional(),
-});
-
-export const reorderSchema = z.strictObject({
-  ids: z.array(z.number().int().positive()),
-});
-
-const snapshotMeta = {
-  createdAt: z.string(),
-  updatedAt: z.string(),
-};
-
 export const projectSnapshotSchema = z
   .strictObject({
     id: z.number().int().positive(),
     slug: slugSchema,
-    name: requiredText,
+    name: requiredText(MAX_NAME_LENGTH),
     url: httpUrlSchema.nullable(),
     repoUrl: httpUrlSchema.nullable(),
     visibility: visibilitySchema,
     sortOrder: z.number().int().min(0),
     published: z.boolean(),
-    description: z.string(),
+    description: z.string().max(MAX_DESCRIPTION_LENGTH),
     translations: z.strictObject({
-      en: requiredText,
-      da: nullableText,
+      en: requiredText(MAX_DESCRIPTION_LENGTH),
+      da: clearableNullableText(MAX_DESCRIPTION_LENGTH),
     }),
     ...snapshotMeta,
   })
@@ -314,21 +139,21 @@ export const projectSnapshotSchema = z
 
 export const experienceSnapshotSchema = z.strictObject({
   id: z.number().int().positive(),
-  company: requiredText,
+  company: requiredText(MAX_NAME_LENGTH),
   startDate: dateSchema,
   endDate: dateSchema.nullable(),
   sortOrder: z.number().int().min(0),
   published: z.boolean(),
-  role: z.string(),
-  description: z.string().nullable().optional(),
+  role: z.string().max(MAX_NAME_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
   translations: z.strictObject({
-    en: requiredText,
-    da: nullableText,
+    en: requiredText(MAX_NAME_LENGTH),
+    da: clearableNullableText(MAX_NAME_LENGTH),
   }),
   descriptionTranslations: z
     .strictObject({
-      en: nullableText,
-      da: nullableText,
+      en: clearableNullableText(MAX_DESCRIPTION_LENGTH),
+      da: clearableNullableText(MAX_DESCRIPTION_LENGTH),
     })
     .optional(),
   ...snapshotMeta,
@@ -336,13 +161,13 @@ export const experienceSnapshotSchema = z.strictObject({
 
 export const skillSnapshotSchema = z.strictObject({
   id: z.number().int().positive(),
-  name: requiredText,
+  name: requiredText(MAX_NAME_LENGTH),
   sortOrder: z.number().int().min(0),
   published: z.boolean(),
-  label: z.string().nullable(),
+  label: z.string().max(MAX_SHORT_TEXT_LENGTH).nullable(),
   translations: z.strictObject({
-    en: nullableText,
-    da: nullableText,
+    en: clearableNullableText(MAX_SHORT_TEXT_LENGTH),
+    da: clearableNullableText(MAX_SHORT_TEXT_LENGTH),
   }),
   ...snapshotMeta,
 });
@@ -357,11 +182,6 @@ export const revisionActionSchema = z.enum([
 export const contentRevisionSnapshotSchema = z.strictObject({
   action: revisionActionSchema,
   entity: z.unknown(),
-});
-
-export const tokenInputSchema = z.strictObject({
-  name: z.string().trim().min(1).max(80),
-  scope: tokenScopeSchema,
 });
 
 export type ProfilePatchInput = z.infer<typeof profilePatchSchema>;

@@ -1,0 +1,11 @@
+export const MAX_NAME_LENGTH = 200;
+export const MAX_SLUG_LENGTH = 100;
+export const MAX_TAGLINE_LENGTH = 300;
+export const MAX_META_DESCRIPTION_LENGTH = 500;
+export const MAX_SHORT_TEXT_LENGTH = 500;
+export const MAX_DESCRIPTION_LENGTH = 5000;
+export const MAX_LONG_TEXT_LENGTH = 10000;
+export const MAX_URL_LENGTH = 2048;
+export const MAX_LIST_LENGTH = 20;
+export const MAX_ASSET_PATH_LENGTH = 500;
+export const MAX_JSON_BODY_BYTES = 64 * 1024;

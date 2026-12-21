@@ -159,7 +159,9 @@ Errors use a consistent envelope:
 }
 ```
 
-`details` is omitted when absent. Common status codes: `401 unauthorized`, `403 forbidden`, `404 not_found`, `409 conflict`, `422 validation_error`, `500 internal_error`, `502 umami_unavailable`, `503 umami_not_configured`.
+`details` is omitted when absent. Common status codes: `401 unauthorized`, `403 forbidden`, `404 not_found`, `409 conflict`, `413 payload_too_large`, `422 validation_error`, `500 internal_error`, `502 umami_unavailable`, `503 umami_not_configured`.
+
+JSON request bodies are limited to 64 KiB; larger bodies return `413 payload_too_large`, while malformed JSON remains `422 validation_error`. Text inputs are bounded: site names, names, handles, platforms, companies, skill names, and roles 200 characters; slugs 100; taglines 300; meta descriptions, locations, footers, and verification values 500; project and experience descriptions 5000; intro, about, and bio 10000; URLs 2048. Socials, enabled sections, and verification entries are limited to 20 (verification keys 200). Avatar and favicon paths must be root-relative static paths up to 500 characters with no `%`, query/hash, backslashes, control characters, `//`, empty or trailing segments, or `.`/`..` segments. Avatars must be `.png`, `.jpg`, or `.jpeg`; favicons must be `.ico`, `.png`, or `.svg`. Legacy invalid stored paths render as absent.
 
 Example:
 
@@ -250,7 +252,7 @@ docker build -t mainsite:local .
 
 ## Releases and versioning
 
-`package.json` is the source of truth for the app version; `/api/v1/health`, `/api/mcp` server metadata, the admin footer, and the public footer show it. The public footer version links to the matching GitHub release tag when the Source repository URL is configured. The repository follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and SemVer. `CHANGELOG.md` keeps an empty `## [Unreleased]` section at the top.
+`package.json` is the source of truth for the app version; `/api/v1/health`, `/api/mcp` server metadata, the admin footer, and the public footer show it. The public footer version links to the matching GitHub release tag when the Source repository URL is configured. The repository follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and SemVer. `CHANGELOG.md` keeps an `## [Unreleased]` section at the top.
 
 Release process:
 

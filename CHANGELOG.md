@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Require 12 to 256 characters for new, changed, bootstrapped, and reset admin passwords.
 - Bound rate-limit storage, hash rate-limit keys, issue 12-character recovery codes hashed with HMAC-SHA256, and accept legacy recovery-code hashes once.
 - Reject bearer tokens without the `mst_` prefix before hashing or querying the database.
+- Share bounded validation schemas across REST, MCP, and services, limit JSON request bodies to 64 KiB with 413 responses, reject unsafe asset paths, and only render supported avatar and favicon formats.
 
 ### Changed
 

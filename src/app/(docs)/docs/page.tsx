@@ -244,7 +244,13 @@ export default function DocsPage() {
             <li>
               <strong>Links and assets:</strong> content links accept only HTTP
               or HTTPS URLs. Avatar and favicon paths must be local
-              root-relative asset paths. Content is rendered as text, never raw
+              root-relative static paths up to 500 characters without{' '}
+              <code>%</code>, query or hash, backslashes, control characters,
+              empty or trailing segments, or <code>.</code>/<code>..</code>{' '}
+              segments. Avatars must be <code>.png</code>, <code>.jpg</code>, or{' '}
+              <code>.jpeg</code>; favicons must be <code>.ico</code>,{' '}
+              <code>.png</code>, or <code>.svg</code>. Legacy invalid stored
+              paths render as absent. Content is rendered as text, never raw
               HTML.
             </li>
           </ul>
@@ -349,6 +355,19 @@ export default function DocsPage() {
             is rejected. Every accepted mutation is validated with zod, records
             a revision snapshot with its actor, and makes the change visible on
             the next read.
+          </p>
+          <h3>Input limits</h3>
+          <p>
+            REST, MCP, and admin mutations share the same bounded schemas. Site
+            names, names, handles, platforms, companies, skill names, and roles
+            are capped at 200 characters, slugs at 100, taglines at 300, meta
+            descriptions, locations, footers, and verification values at 500,
+            project and experience descriptions at 5000, intro, about, and bio
+            at 10000, and URLs at 2048. Socials, enabled sections, and
+            verification entries are limited to 20 (verification keys 200). JSON
+            request bodies are limited to 64 KiB; larger bodies return 413{' '}
+            <code>payload_too_large</code> and malformed JSON returns 422{' '}
+            <code>validation_error</code>.
           </p>
           <h3>Visibility rules</h3>
           <ul>
@@ -643,9 +662,10 @@ export default function DocsPage() {
           </pre>
           <p>
             Common statuses are 401 unauthorized, 403 forbidden, 404 not found,
-            422 validation error, 409 conflict, 500 internal error, 502
-            umami_unavailable, and 503 umami_not_configured. Unexpected 5xx
-            errors return a generic code rather than internal details.
+            409 conflict, 413 payload too large, 422 validation error, 500
+            internal error, 502 umami_unavailable, and 503 umami_not_configured.
+            Unexpected 5xx errors return a generic code rather than internal
+            details.
           </p>
           <pre>
             <code>{`curl -s "$APP_URL/api/v1/health"

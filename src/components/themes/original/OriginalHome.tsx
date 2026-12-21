@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
 import type { HomeViewProps } from '../../../lib/design';
 import { getEnv } from '../../../lib/env';
-import { isRootRelativeAssetPath, safeHttpUrl } from '../../../lib/links';
+import { isAvatarAssetPath, safeHttpUrl } from '../../../lib/links';
 import { apiVersion } from '../../../lib/version';
 import {
   getGithubActivity,
@@ -204,44 +204,43 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                   </ul>
                 )}
               </div>
-              {profile.avatarPath &&
-                isRootRelativeAssetPath(profile.avatarPath) && (
-                  <div className="or-hero__aside">
-                    <div className="or-avatar-frame">
-                      <div className="or-avatar-frame__bar">
-                        {github ? (
-                          <a
-                            className="or-avatar-frame__link"
-                            href={github}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={t('github.viewProfile')}
-                            title={t('github.viewProfile')}
-                          >
-                            <GitHubIcon
-                              size={14}
-                              className="or-avatar-frame__icon"
-                            />
-                          </a>
-                        ) : (
+              {profile.avatarPath && isAvatarAssetPath(profile.avatarPath) && (
+                <div className="or-hero__aside">
+                  <div className="or-avatar-frame">
+                    <div className="or-avatar-frame__bar">
+                      {github ? (
+                        <a
+                          className="or-avatar-frame__link"
+                          href={github}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={t('github.viewProfile')}
+                          title={t('github.viewProfile')}
+                        >
                           <GitHubIcon
                             size={14}
                             className="or-avatar-frame__icon"
                           />
-                        )}
-                        <span>{profile.handle}</span>
-                      </div>
-                      <Image
-                        src={profile.avatarPath}
-                        alt={profile.name}
-                        width={360}
-                        height={360}
-                        sizes="(max-width: 800px) 100vw, 360px"
-                        priority
-                      />
+                        </a>
+                      ) : (
+                        <GitHubIcon
+                          size={14}
+                          className="or-avatar-frame__icon"
+                        />
+                      )}
+                      <span>{profile.handle}</span>
                     </div>
+                    <Image
+                      src={profile.avatarPath}
+                      alt={profile.name}
+                      width={360}
+                      height={360}
+                      sizes="(max-width: 800px) 100vw, 360px"
+                      priority
+                    />
                   </div>
-                )}
+                </div>
+              )}
             </div>
           </section>
         )}

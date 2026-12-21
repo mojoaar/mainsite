@@ -1,5 +1,6 @@
 import { ZodError } from 'zod';
 import { authenticateRequest, scopeAllows } from '../auth/bearer';
+import { MAX_JSON_BODY_BYTES } from '../services/limits';
 import { localeSchema, parseOrThrow } from '../services/schemas';
 import type { TokenPrincipal } from '../services/tokens';
 import type { Locale, TokenScope } from '../services/types';
@@ -112,8 +113,30 @@ export function parseId(raw: string, entity: string): number {
 }
 
 export async function readJson(request: Request): Promise<unknown> {
+  const declaredLength = request.headers.get('content-length');
+  if (declaredLength !== null) {
+    const length = Number(declaredLength);
+    if (Number.isFinite(length) && length > MAX_JSON_BODY_BYTES) {
+      throw new AppError('payload_too_large', 413, 'Request body is too large');
+    }
+  }
+  let buffer: ArrayBuffer;
   try {
-    return await request.json();
+    buffer = await request.arrayBuffer();
+  } catch {
+    throw new AppError('validation_error', 422, 'Invalid JSON body');
+  }
+  if (buffer.byteLength > MAX_JSON_BODY_BYTES) {
+    throw new AppError('payload_too_large', 413, 'Request body is too large');
+  }
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    throw new AppError('validation_error', 422, 'Invalid JSON body');
+  }
+  try {
+    return JSON.parse(text);
   } catch {
     throw new AppError('validation_error', 422, 'Invalid JSON body');
   }
