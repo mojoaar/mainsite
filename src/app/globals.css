@@ -1654,14 +1654,18 @@ button {
 .or-gh-calendar-scroll {
   max-width: 100%;
   overflow-x: auto;
-  padding-bottom: 0.4rem;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .or-gh-calendar-scroll:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 0.25rem;
+}
+
+.or-gh-calendar-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .or-gh-calendar {
@@ -1683,6 +1687,21 @@ button {
   height: 11px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--muted) 16%, transparent);
+}
+
+@media (min-width: 900px) {
+  .or-gh-calendar {
+    width: 100%;
+  }
+
+  .or-gh-week {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .or-gh-day {
+    width: 100%;
+  }
 }
 
 .or-gh-day[data-level='1'] {
