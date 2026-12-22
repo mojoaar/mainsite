@@ -3,10 +3,12 @@ import { AppError } from '../lib/errors';
 import {
   MAX_DESCRIPTION_LENGTH,
   MAX_LIST_LENGTH,
+  MAX_MEDIA_BYTES,
   MAX_NAME_LENGTH,
   MAX_SHORT_TEXT_LENGTH,
 } from './limits';
 import {
+  assetPatchInputSchema,
   avatarPathSchema,
   dateSchema,
   designDirectionSchema,
@@ -62,6 +64,7 @@ export const experienceInputSchema = normalized(experienceCreateInputSchema);
 export const experiencePatchSchema = normalized(experiencePatchInputSchema);
 export const skillInputSchema = normalized(skillCreateInputSchema);
 export const skillPatchSchema = normalized(skillPatchInputSchema);
+export const assetPatchSchema = normalized(assetPatchInputSchema);
 
 const profileTranslationSnapshot = z.strictObject(
   Object.fromEntries(
@@ -211,4 +214,19 @@ export function parseOrThrow<S extends z.ZodType>(
     );
   }
   return result.data;
+}
+
+export function decodeMediaBase64(dataBase64: string): Uint8Array {
+  const bytes = Buffer.from(dataBase64, 'base64');
+  if (bytes.length === 0) {
+    throw new AppError('validation_error', 422, 'Media must not be empty');
+  }
+  if (bytes.length > MAX_MEDIA_BYTES) {
+    throw new AppError(
+      'validation_error',
+      422,
+      'Media must be 5 MB or smaller',
+    );
+  }
+  return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }

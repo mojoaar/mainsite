@@ -24,6 +24,12 @@ import {
 } from './experience/[id]/route';
 import { POST as experienceReorderPost } from './experience/reorder/route';
 import { GET as healthGet } from './health/route';
+import { GET as assetListGet, POST as assetPost } from './assets/route';
+import {
+  DELETE as assetDelete,
+  GET as assetGet,
+  PATCH as assetPatch,
+} from './assets/[id]/route';
 import { GET as profileGet, PATCH as profilePatch } from './profile/route';
 import { GET as projectListGet, POST as projectPost } from './projects/route';
 import {
@@ -1535,6 +1541,294 @@ describe('API v1 revisions', () => {
       const invalidBody = await invalidRestore.json();
       expect(Object.keys(invalidBody)).toEqual(['error']);
       expect(invalidBody.error.code).toBe('invalid_revision');
+    });
+  });
+});
+
+describe('API v1 assets', () => {
+  it('enforces read/write scopes, multipart upload, alt updates, and delete usage checks', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const jpeg = await sharp({
+        create: {
+          width: 16,
+          height: 12,
+          channels: 3,
+          background: { r: 220, g: 80, b: 40 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+      const webp = await sharp({
+        create: {
+          width: 16,
+          height: 12,
+          channels: 4,
+          background: { r: 40, g: 180, b: 90, alpha: 1 },
+        },
+      })
+        .webp()
+        .toBuffer();
+
+      for (const [label, buf, filename, mime] of [
+        ['png', PNG, 'photo.png', 'image/png'],
+        ['jpeg', jpeg, 'photo.jpg', 'image/jpeg'],
+        ['webp', webp, 'photo.webp', 'image/webp'],
+      ] as const) {
+        const form = new FormData();
+        form.set(
+          'file',
+          new File([new Uint8Array(buf)], filename, { type: mime }),
+        );
+        form.set('altEn', `Alt EN ${label}`);
+        form.set('altDa', `Alt DA ${label}`);
+        const res = await assetPost(
+          new Request('http://localhost/api/v1/assets', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${tokens.writeToken}` },
+            body: form,
+          }),
+        );
+        expect(res.status).toBe(201);
+        const created = await res.json();
+        expect(created.id).toBeGreaterThan(0);
+        expect(created.mime).toBe(mime);
+        expect(created.altEn).toBe(`Alt EN ${label}`);
+        expect(created.altDa).toBe(`Alt DA ${label}`);
+        expect(created).not.toHaveProperty('usage');
+      }
+
+      const readListRes = await assetListGet(
+        makeRequest('GET', '/api/v1/assets', { token: tokens.readToken }),
+      );
+      expect(readListRes.status).toBe(200);
+      const readList = await readListRes.json();
+      expect(readList).toHaveLength(3);
+      expect(readList[0]).not.toHaveProperty('usage');
+
+      const writeListRes = await assetListGet(
+        makeRequest('GET', '/api/v1/assets', { token: tokens.writeToken }),
+      );
+      expect(writeListRes.status).toBe(200);
+      const writeList = await writeListRes.json();
+      expect(writeList).toHaveLength(3);
+      expect(writeList[0].usage).toEqual({ projects: [], profileFields: [] });
+
+      const targetId = writeList[0].id as number;
+
+      const readOne = await assetGet(
+        makeRequest('GET', `/api/v1/assets/${targetId}`, {
+          token: tokens.readToken,
+        }),
+        context(targetId),
+      );
+      expect(readOne.status).toBe(200);
+      expect(await readOne.json()).not.toHaveProperty('usage');
+
+      const writeOne = await assetGet(
+        makeRequest('GET', `/api/v1/assets/${targetId}`, {
+          token: tokens.writeToken,
+        }),
+        context(targetId),
+      );
+      expect(writeOne.status).toBe(200);
+      expect((await writeOne.json()).usage).toEqual({
+        projects: [],
+        profileFields: [],
+      });
+
+      const missingGet = await assetGet(
+        makeRequest('GET', '/api/v1/assets/999999', {
+          token: tokens.readToken,
+        }),
+        context(999999),
+      );
+      expect(missingGet.status).toBe(404);
+
+      const readPostForm = new FormData();
+      readPostForm.set('file', new File([new Uint8Array(PNG)], 'r.png'));
+      const readPost = await assetPost(
+        new Request('http://localhost/api/v1/assets', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${tokens.readToken}` },
+          body: readPostForm,
+        }),
+      );
+      expect(readPost.status).toBe(403);
+
+      const readPatch = await assetPatch(
+        makeRequest('PATCH', `/api/v1/assets/${targetId}`, {
+          token: tokens.readToken,
+          body: { altEn: 'Nope' },
+        }),
+        context(targetId),
+      );
+      expect(readPatch.status).toBe(403);
+
+      const readDelete = await assetDelete(
+        makeRequest('DELETE', `/api/v1/assets/${targetId}`, {
+          token: tokens.readToken,
+        }),
+        context(targetId),
+      );
+      expect(readDelete.status).toBe(403);
+
+      const partialPatch = await assetPatch(
+        makeRequest('PATCH', `/api/v1/assets/${targetId}`, {
+          token: tokens.writeToken,
+          body: { altEn: 'Updated EN' },
+        }),
+        context(targetId),
+      );
+      expect(partialPatch.status).toBe(200);
+      const patched = await partialPatch.json();
+      expect(patched.altEn).toBe('Updated EN');
+      expect(patched.altDa).toBe('Alt DA webp');
+
+      const clearPatch = await assetPatch(
+        makeRequest('PATCH', `/api/v1/assets/${targetId}`, {
+          token: tokens.writeToken,
+          body: { altDa: null },
+        }),
+        context(targetId),
+      );
+      expect(clearPatch.status).toBe(200);
+      expect((await clearPatch.json()).altDa).toBeNull();
+
+      const tooLongPatch = await assetPatch(
+        makeRequest('PATCH', `/api/v1/assets/${targetId}`, {
+          token: tokens.writeToken,
+          body: { altEn: 'a'.repeat(501) },
+        }),
+        context(targetId),
+      );
+      expect(tooLongPatch.status).toBe(422);
+
+      // Attach asset to a project so delete returns 409
+      const projRes = await projectPost(
+        makeRequest('POST', '/api/v1/projects', {
+          token: tokens.writeToken,
+          body: {
+            slug: 'asset-in-use-proj',
+            name: 'Asset In Use',
+            coverAssetId: targetId,
+            translations: { en: { description: 'Uses asset' } },
+          },
+        }),
+      );
+      expect(projRes.status).toBe(201);
+
+      const deleteInUse = await assetDelete(
+        makeRequest('DELETE', `/api/v1/assets/${targetId}`, {
+          token: tokens.writeToken,
+        }),
+        context(targetId),
+      );
+      expect(deleteInUse.status).toBe(409);
+      expect((await deleteInUse.json()).error.code).toBe('asset_in_use');
+
+      // Delete an unused asset
+      const unusedId = writeList[1].id as number;
+      const deleteUnused = await assetDelete(
+        makeRequest('DELETE', `/api/v1/assets/${unusedId}`, {
+          token: tokens.writeToken,
+        }),
+        context(unusedId),
+      );
+      expect(deleteUnused.status).toBe(200);
+      expect(await deleteUnused.json()).toEqual({ ok: true });
+    });
+  });
+
+  it('rejects invalid, empty, oversized, and malformed multipart uploads', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+
+      const emptyForm = new FormData();
+      emptyForm.set('file', new File([], 'empty.png', { type: 'image/png' }));
+      const emptyRes = await assetPost(
+        new Request('http://localhost/api/v1/assets', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${tokens.writeToken}` },
+          body: emptyForm,
+        }),
+      );
+      expect(emptyRes.status).toBe(422);
+
+      const textForm = new FormData();
+      textForm.set(
+        'file',
+        new File([new TextEncoder().encode('not an image')], 'bad.png', {
+          type: 'image/png',
+        }),
+      );
+      const badImageRes = await assetPost(
+        new Request('http://localhost/api/v1/assets', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${tokens.writeToken}` },
+          body: textForm,
+        }),
+      );
+      expect(badImageRes.status).toBe(422);
+
+      const oversizeFileForm = new FormData();
+      oversizeFileForm.set(
+        'file',
+        new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.png', {
+          type: 'image/png',
+        }),
+      );
+      const oversizeFileRes = await assetPost(
+        new Request('http://localhost/api/v1/assets', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${tokens.writeToken}` },
+          body: oversizeFileForm,
+        }),
+      );
+      expect(oversizeFileRes.status).toBe(422);
+
+      const bigHeaderRes = await assetPost(
+        new Request('http://localhost/api/v1/assets', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokens.writeToken}`,
+            'Content-Type': 'multipart/form-data; boundary=abc',
+            'Content-Length': String(6 * 1024 * 1024 + 1),
+          },
+          body: 'small',
+        }),
+      );
+      expect(bigHeaderRes.status).toBe(413);
+
+      const streamRes = await assetPost(
+        new Request('http://localhost/api/v1/assets', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokens.writeToken}`,
+            'Content-Type': 'multipart/form-data; boundary=abc',
+          },
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(new Uint8Array(6 * 1024 * 1024 + 1));
+              controller.close();
+            },
+          }),
+          duplex: 'half',
+        } as RequestInit),
+      );
+      expect(streamRes.status).toBe(413);
+
+      const malformedRes = await assetPost(
+        new Request('http://localhost/api/v1/assets', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokens.writeToken}`,
+            'Content-Type': 'multipart/form-data; boundary=abc',
+          },
+          body: 'not-multipart',
+        }),
+      );
+      expect(malformedRes.status).toBe(422);
     });
   });
 });

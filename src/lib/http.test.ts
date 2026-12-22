@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from './errors';
-import { readJson, route } from './http';
+import { readFormData, readJson, route } from './http';
 
 const encoder = new TextEncoder();
 
@@ -111,6 +111,97 @@ describe('readJson', () => {
       duplex: 'half',
     } as RequestInit);
     await expect(readJson(request)).rejects.toMatchObject({
+      code: 'payload_too_large',
+      status: 413,
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('readFormData', () => {
+  it('parses a valid multipart/form-data request within maxBytes', async () => {
+    const form = new FormData();
+    form.set('altEn', 'Hello');
+    form.set(
+      'file',
+      new File([new Uint8Array([1, 2, 3])], 'test.png', {
+        type: 'image/png',
+      }),
+    );
+    const request = new Request('http://localhost/api/v1/assets', {
+      method: 'POST',
+      body: form,
+    });
+    const parsed = await readFormData(request, 1024 * 1024);
+    expect(parsed.get('altEn')).toBe('Hello');
+    const file = parsed.get('file');
+    expect(file).toBeInstanceOf(File);
+    expect((file as File).size).toBe(3);
+  });
+
+  it('rejects non-multipart requests with validation_error 422', async () => {
+    const request = new Request('http://localhost/api/v1/assets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    await expect(readFormData(request, 1024)).rejects.toMatchObject({
+      code: 'validation_error',
+      status: 422,
+      message: 'Invalid form body',
+    });
+  });
+
+  it('rejects malformed multipart bodies with validation_error 422', async () => {
+    const request = new Request('http://localhost/api/v1/assets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data; boundary=abc' },
+      body: 'not-valid-multipart',
+    });
+    await expect(readFormData(request, 1024)).rejects.toMatchObject({
+      code: 'validation_error',
+      status: 422,
+      message: 'Invalid form body',
+    });
+  });
+
+  it('rejects declared Content-Length over maxBytes with 413', async () => {
+    const request = new Request('http://localhost/api/v1/assets', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'multipart/form-data; boundary=abc',
+        'Content-Length': '2048',
+      },
+      body: 'small',
+    });
+    await expect(readFormData(request, 1024)).rejects.toMatchObject({
+      code: 'payload_too_large',
+      status: 413,
+      message: 'Request body is too large',
+    });
+  });
+
+  it('cancels chunked stream when body exceeds maxBytes with 413', async () => {
+    let pulls = 0;
+    const cancel = vi.fn(() => Promise.resolve());
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls === 1) {
+          controller.enqueue(new Uint8Array(1025));
+        } else {
+          return new Promise<never>(() => {});
+        }
+      },
+      cancel,
+    });
+    const request = new Request('http://localhost/api/v1/assets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data; boundary=abc' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit);
+    await expect(readFormData(request, 1024)).rejects.toMatchObject({
       code: 'payload_too_large',
       status: 413,
     });

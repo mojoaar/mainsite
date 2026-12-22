@@ -5,10 +5,13 @@ import {
   isRootRelativeAssetPath,
 } from '../lib/links';
 import {
+  MAX_ASSET_ALT_LENGTH,
+  MAX_ASSET_FILENAME_LENGTH,
   MAX_ASSET_PATH_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_LIST_LENGTH,
   MAX_LONG_TEXT_LENGTH,
+  MAX_MEDIA_BASE64_LENGTH,
   MAX_META_DESCRIPTION_LENGTH,
   MAX_NAME_LENGTH,
   MAX_SHORT_TEXT_LENGTH,
@@ -333,4 +336,23 @@ export const listInputSchema = z.strictObject({ locale: localeInputSchema });
 export const revisionFilterInputSchema = z.strictObject({
   entityType: z.enum(['profile', 'project', 'experience', 'skill']).optional(),
   entityId: positiveIdSchema.optional(),
+});
+
+export const assetPatchInputSchema = z.strictObject({
+  altEn: nullableText(MAX_ASSET_ALT_LENGTH).optional(),
+  altDa: nullableText(MAX_ASSET_ALT_LENGTH).optional(),
+});
+
+export const assetUploadInputSchema = z.strictObject({
+  filename: requiredText(MAX_ASSET_FILENAME_LENGTH),
+  dataBase64: z
+    .string()
+    .min(1)
+    .max(MAX_MEDIA_BASE64_LENGTH)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/, { message: 'Invalid base64 data' })
+    .refine((value) => value.length % 4 === 0, {
+      message: 'Invalid base64 padding',
+    }),
+  altEn: nullableText(MAX_ASSET_ALT_LENGTH).optional(),
+  altDa: nullableText(MAX_ASSET_ALT_LENGTH).optional(),
 });

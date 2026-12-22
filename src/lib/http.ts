@@ -103,17 +103,21 @@ export async function withApiAuth(
 
 export { parseId } from './ids';
 
-export async function readJson(request: Request): Promise<unknown> {
+async function readBoundedBytes(
+  request: Request,
+  maxBytes: number,
+  invalidMessage: string,
+): Promise<Uint8Array> {
   const declaredLength = request.headers.get('content-length');
   if (declaredLength !== null) {
     const length = Number(declaredLength);
-    if (Number.isFinite(length) && length > MAX_JSON_BODY_BYTES) {
+    if (Number.isFinite(length) && length > maxBytes) {
       throw new AppError('payload_too_large', 413, 'Request body is too large');
     }
   }
   const reader = request.body?.getReader();
   if (!reader) {
-    throw new AppError('validation_error', 422, 'Invalid JSON body');
+    throw new AppError('validation_error', 422, invalidMessage);
   }
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -122,7 +126,7 @@ export async function readJson(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_JSON_BODY_BYTES) {
+      if (total > maxBytes) {
         // Stop at the first excess chunk and cancel the stream instead of
         // draining the rest, so an oversized body is rejected without
         // buffering it all.
@@ -137,13 +141,20 @@ export async function readJson(request: Request): Promise<unknown> {
     }
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError('validation_error', 422, 'Invalid JSON body');
+    throw new AppError('validation_error', 422, invalidMessage);
   }
+  return concatBytes(chunks, total);
+}
+
+export async function readJson(request: Request): Promise<unknown> {
+  const bytes = await readBoundedBytes(
+    request,
+    MAX_JSON_BODY_BYTES,
+    'Invalid JSON body',
+  );
   let text: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(
-      concatBytes(chunks, total),
-    );
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
     throw new AppError('validation_error', 422, 'Invalid JSON body');
   }
@@ -151,6 +162,24 @@ export async function readJson(request: Request): Promise<unknown> {
     return JSON.parse(text);
   } catch {
     throw new AppError('validation_error', 422, 'Invalid JSON body');
+  }
+}
+
+export async function readFormData(
+  request: Request,
+  maxBytes: number,
+): Promise<FormData> {
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!/^multipart\/form-data(?:\s*;|$)/i.test(contentType.trim())) {
+    throw new AppError('validation_error', 422, 'Invalid form body');
+  }
+  const bytes = await readBoundedBytes(request, maxBytes, 'Invalid form body');
+  try {
+    return await new Response(bytes as BodyInit, {
+      headers: { 'content-type': contentType },
+    }).formData();
+  } catch {
+    throw new AppError('validation_error', 422, 'Invalid form body');
   }
 }
 

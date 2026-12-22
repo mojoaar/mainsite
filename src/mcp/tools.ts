@@ -18,6 +18,15 @@ import {
   updateProfile,
 } from '../services/profile';
 import {
+  createAsset,
+  deleteAsset,
+  getAssetAdmin,
+  getAssetWithUsage,
+  listAssetsAdmin,
+  listAssetsWithUsage,
+  updateAssetAlt,
+} from '../services/media';
+import {
   createProject,
   deleteProject,
   getProject,
@@ -30,6 +39,9 @@ import {
 import { listRevisions } from '../services/revision-log';
 import { restoreRevision } from '../services/revisions';
 import {
+  assetPatchInputSchema,
+  assetUploadInputSchema,
+  decodeMediaBase64,
   experienceCreateInputSchema,
   experiencePatchInputSchema,
   idInputSchema,
@@ -554,5 +566,84 @@ export function registerTools(
     runTool((args: { range?: StatsRange }) =>
       getUmamiPages(args.range ?? '24h'),
     ),
+  );
+
+  server.registerTool(
+    'list_assets',
+    {
+      description:
+        'List media assets newest first. Required: none. Read scope; read tokens receive asset metadata, while write tokens also receive usage references (projects and profileFields).',
+      inputSchema: emptyInput,
+    },
+    runTool(() => ({
+      assets:
+        principal.scope === 'write' ? listAssetsWithUsage() : listAssetsAdmin(),
+    })),
+  );
+
+  server.registerTool(
+    'get_asset',
+    {
+      description:
+        'Get one media asset by id (positive integer). Required: id. Read scope; read tokens receive asset metadata, while write tokens also receive usage references.',
+      inputSchema: idInputSchema,
+    },
+    runTool((args: { id: number }) => {
+      const asset =
+        principal.scope === 'write'
+          ? getAssetWithUsage(args.id)
+          : getAssetAdmin(args.id);
+      if (!asset) {
+        throw new AppError('not_found', 404, 'Asset not found');
+      }
+      return asset;
+    }),
+  );
+
+  server.registerTool(
+    'upload_asset',
+    {
+      description:
+        'Upload a PNG, JPEG, or WebP media asset (up to 5 MB decoded) using base64 input. Required: filename (max 200 chars), dataBase64 (valid padded base64). Optional: altEn, altDa (nullable strings up to 500 chars). Requires write scope.',
+      inputSchema: assetUploadInputSchema,
+    },
+    runTool(async (args: z.infer<typeof assetUploadInputSchema>) => {
+      requireWrite(principal, 'upload_asset');
+      const data = decodeMediaBase64(args.dataBase64);
+      return createAsset({
+        filename: args.filename,
+        data,
+        altEn: args.altEn,
+        altDa: args.altDa,
+      });
+    }),
+  );
+
+  server.registerTool(
+    'update_asset_alt',
+    {
+      description:
+        'Update alt text for a media asset with merge semantics. Required: id (positive integer). Optional: altEn, altDa (nullable strings up to 500 chars; null or blank clears). Requires write scope.',
+      inputSchema: assetPatchInputSchema.extend({ id: positiveIdSchema }),
+    },
+    runTool((args: z.infer<typeof assetPatchInputSchema> & { id: number }) => {
+      requireWrite(principal, 'update_asset_alt');
+      const { id, ...patch } = args;
+      return updateAssetAlt(id, patch);
+    }),
+  );
+
+  server.registerTool(
+    'delete_asset',
+    {
+      description:
+        'Delete an unused media asset by id (positive integer). Required: id. Requires write scope. Returns an error if the asset is referenced by a project cover or profile avatar/favicon.',
+      inputSchema: idInputSchema,
+    },
+    runTool((args: { id: number }) => {
+      requireWrite(principal, 'delete_asset');
+      deleteAsset(args.id);
+      return { ok: true };
+    }),
   );
 }

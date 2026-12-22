@@ -43,6 +43,11 @@ const CONTENT_TOOLS = [
   'get_storage_stats',
   'get_stats_overview',
   'get_stats_pages',
+  'list_assets',
+  'get_asset',
+  'upload_asset',
+  'update_asset_alt',
+  'delete_asset',
 ];
 
 interface Tokens {
@@ -307,6 +312,9 @@ describe('MCP /api/mcp', () => {
       expect(byName.get('reorder_projects')?.description).toMatch(/units/i);
       expect(byName.get('update_profile')?.description).toMatch(/null/i);
       expect(byName.get('list_revisions')?.description).toMatch(/write/i);
+      expect(byName.get('list_assets')?.description).toMatch(/read/i);
+      expect(byName.get('upload_asset')?.description).toMatch(/base64/i);
+      expect(byName.get('upload_asset')?.description).toMatch(/write/i);
     });
   });
 
@@ -1087,6 +1095,154 @@ describe('MCP /api/mcp', () => {
         expect(response.status).toBe(405);
         expect(response.headers.get('allow')).toBe('POST');
       }
+    });
+  });
+
+  it('supports media asset tools with scope checks, base64 validation, usage, and delete guards', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      const pngBuffer = await sharp({
+        create: {
+          width: 16,
+          height: 12,
+          channels: 4,
+          background: { r: 20, g: 120, b: 220, alpha: 1 },
+        },
+      })
+        .png()
+        .toBuffer();
+      const pngBase64 = pngBuffer.toString('base64');
+
+      const forbiddenUpload = await callTool(tokens.readToken, 'upload_asset', {
+        filename: 'nope.png',
+        dataBase64: pngBase64,
+      });
+      expect(forbiddenUpload.isError).toBe(true);
+      expect(forbiddenUpload.text).toMatch(/forbidden/i);
+
+      const uploaded = await callTool(tokens.writeToken, 'upload_asset', {
+        filename: 'mcp-photo.png',
+        dataBase64: pngBase64,
+        altEn: 'MCP Photo EN',
+        altDa: 'MCP Photo DA',
+      });
+      expect(uploaded.isError).toBe(false);
+      const assetId = uploaded.structuredContent.id as number;
+      expect(assetId).toBeGreaterThan(0);
+      expect(uploaded.structuredContent.mime).toBe('image/png');
+      expect(uploaded.structuredContent).not.toHaveProperty('usage');
+
+      const readList = await callTool(tokens.readToken, 'list_assets', {});
+      expect(readList.isError).toBe(false);
+      const readAssets = readList.structuredContent.assets as Record<
+        string,
+        unknown
+      >[];
+      expect(readAssets).toHaveLength(1);
+      expect(readAssets[0]).not.toHaveProperty('usage');
+
+      const writeList = await callTool(tokens.writeToken, 'list_assets', {});
+      expect(writeList.isError).toBe(false);
+      const writeAssets = writeList.structuredContent.assets as Record<
+        string,
+        unknown
+      >[];
+      expect(writeAssets).toHaveLength(1);
+      expect(writeAssets[0].usage).toEqual({ projects: [], profileFields: [] });
+
+      const readGet = await callTool(tokens.readToken, 'get_asset', {
+        id: assetId,
+      });
+      expect(readGet.isError).toBe(false);
+      expect(readGet.structuredContent).not.toHaveProperty('usage');
+
+      const writeGet = await callTool(tokens.writeToken, 'get_asset', {
+        id: assetId,
+      });
+      expect(writeGet.isError).toBe(false);
+      expect(writeGet.structuredContent.usage).toEqual({
+        projects: [],
+        profileFields: [],
+      });
+
+      const missingGet = await callTool(tokens.readToken, 'get_asset', {
+        id: 999999,
+      });
+      expect(missingGet.isError).toBe(true);
+      expect(missingGet.text).toMatch(/not found/i);
+
+      // Invalid base64 must fail without echoing raw base64
+      const badBase64Secret = 'SECRET_RAW_BASE64_!@#';
+      const badBase64 = await callTool(tokens.writeToken, 'upload_asset', {
+        filename: 'bad.png',
+        dataBase64: badBase64Secret,
+      });
+      expect(badBase64.isError).toBe(true);
+      expect(badBase64.text).not.toContain(badBase64Secret);
+
+      // Oversize base64 (valid base64 length === MAX_MEDIA_BASE64_LENGTH but > 5 MB decoded)
+      const oversizeBase64 = 'A'.repeat(Math.ceil((5 * 1024 * 1024) / 3) * 4);
+      const oversizeRes = await callTool(tokens.writeToken, 'upload_asset', {
+        filename: 'oversize.png',
+        dataBase64: oversizeBase64,
+      });
+      expect(oversizeRes.isError).toBe(true);
+      expect(oversizeRes.text).toMatch(/5 MB/i);
+      expect(oversizeRes.text).not.toContain('AAAA');
+
+      // Empty / invalid image bytes
+      const invalidImage = await callTool(tokens.writeToken, 'upload_asset', {
+        filename: 'text.png',
+        dataBase64: Buffer.from('plain text').toString('base64'),
+      });
+      expect(invalidImage.isError).toBe(true);
+      expect(invalidImage.text).toMatch(/PNG, JPEG, or WebP/i);
+
+      const readUpdate = await callTool(tokens.readToken, 'update_asset_alt', {
+        id: assetId,
+        altEn: 'Nope',
+      });
+      expect(readUpdate.isError).toBe(true);
+      expect(readUpdate.text).toMatch(/forbidden/i);
+
+      const updated = await callTool(tokens.writeToken, 'update_asset_alt', {
+        id: assetId,
+        altEn: 'MCP Updated EN',
+      });
+      expect(updated.isError).toBe(false);
+      expect(updated.structuredContent.altEn).toBe('MCP Updated EN');
+      expect(updated.structuredContent.altDa).toBe('MCP Photo DA');
+
+      // Attach to project to test in-use delete guard
+      await callTool(tokens.writeToken, 'create_project', {
+        slug: 'mcp-asset-used',
+        name: 'MCP Asset Used',
+        coverAssetId: assetId,
+        translations: { en: { description: 'Uses asset' } },
+      });
+      const deleteInUse = await callTool(tokens.writeToken, 'delete_asset', {
+        id: assetId,
+      });
+      expect(deleteInUse.isError).toBe(true);
+      expect(deleteInUse.text).toMatch(/in use/i);
+
+      const readDelete = await callTool(tokens.readToken, 'delete_asset', {
+        id: assetId,
+      });
+      expect(readDelete.isError).toBe(true);
+      expect(readDelete.text).toMatch(/forbidden/i);
+
+      // Upload a second asset and delete it
+      const uploaded2 = await callTool(tokens.writeToken, 'upload_asset', {
+        filename: 'mcp-unused.png',
+        dataBase64: pngBase64,
+      });
+      expect(uploaded2.isError).toBe(false);
+      const deleted = await callTool(tokens.writeToken, 'delete_asset', {
+        id: uploaded2.structuredContent.id,
+      });
+      expect(deleted.isError).toBe(false);
+      expect(deleted.structuredContent).toEqual({ ok: true });
     });
   });
 });

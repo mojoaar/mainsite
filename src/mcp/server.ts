@@ -5,6 +5,10 @@ import {
 } from '@modelcontextprotocol/server';
 import type { TokenPrincipal } from '../auth/bearer';
 import { apiVersion } from '../lib/version';
+import {
+  MAX_JSON_BODY_BYTES,
+  MAX_MEDIA_BASE64_LENGTH,
+} from '../services/limits';
 import { registerTools } from './tools';
 
 // SDK v2 (verified with Context7 and the pinned @modelcontextprotocol/server
@@ -31,5 +35,6 @@ export function createMcpRequestHandler(
 ): McpHttpHandler {
   return createMcpHandler(() => createMcpServer(principal), {
     legacy: 'stateless',
+    maxRequestBodySize: MAX_MEDIA_BASE64_LENGTH + MAX_JSON_BODY_BYTES,
   });
 }

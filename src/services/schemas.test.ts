@@ -6,6 +6,9 @@ import {
   MAX_JSON_BODY_BYTES,
   MAX_LIST_LENGTH,
   MAX_LONG_TEXT_LENGTH,
+  MAX_MEDIA_BASE64_LENGTH,
+  MAX_MEDIA_BYTES,
+  MAX_MEDIA_UPLOAD_BYTES,
   MAX_META_DESCRIPTION_LENGTH,
   MAX_NAME_LENGTH,
   MAX_SHORT_TEXT_LENGTH,
@@ -14,6 +17,9 @@ import {
   MAX_URL_LENGTH,
 } from './limits';
 import {
+  assetPatchSchema,
+  assetUploadInputSchema,
+  decodeMediaBase64,
   parseOrThrow,
   profilePatchSchema,
   profileSnapshotSchema,
@@ -341,5 +347,52 @@ describe('asset path schemas', () => {
         faviconPath: '/favicon.gif',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('media asset schemas', () => {
+  it('exports media base64 and upload limits', () => {
+    expect(MAX_MEDIA_BASE64_LENGTH).toBe(Math.ceil(MAX_MEDIA_BYTES / 3) * 4);
+    expect(MAX_MEDIA_UPLOAD_BYTES).toBe(MAX_MEDIA_BYTES + 1024 * 1024);
+  });
+
+  it('normalizes assetPatchSchema and rejects overlong alt text', () => {
+    expect(
+      parseOrThrow(assetPatchSchema, { altEn: '  Hero  ', altDa: '' }),
+    ).toEqual({ altEn: 'Hero', altDa: null });
+    expectValidationError(() =>
+      parseOrThrow(assetPatchSchema, { altEn: 'a'.repeat(501) }),
+    );
+    expectValidationError(() =>
+      parseOrThrow(assetPatchSchema, { unknown: true }),
+    );
+  });
+
+  it('validates assetUploadInputSchema and strict base64 decoding', () => {
+    const valid = parseOrThrow(assetUploadInputSchema, {
+      filename: 'pic.png',
+      dataBase64: Buffer.from([1, 2, 3]).toString('base64'),
+      altEn: 'Pic',
+    });
+    expect(decodeMediaBase64(valid.dataBase64)).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+
+    for (const bad of ['', 'abc', 'ab=d', 'a===', 'ab!d', 'ab cd']) {
+      expectValidationError(() =>
+        parseOrThrow(assetUploadInputSchema, {
+          filename: 'pic.png',
+          dataBase64: bad,
+        }),
+      );
+    }
+
+    // Valid base64 length === MAX_MEDIA_BASE64_LENGTH but decodes to MAX_MEDIA_BYTES + 1
+    const overLimitBase64 = 'A'.repeat(MAX_MEDIA_BASE64_LENGTH);
+    const parsedOver = parseOrThrow(assetUploadInputSchema, {
+      filename: 'big.png',
+      dataBase64: overLimitBase64,
+    });
+    expectValidationError(() => decodeMediaBase64(parsedOver.dataBase64));
   });
 });
