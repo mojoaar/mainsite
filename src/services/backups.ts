@@ -5,6 +5,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -12,6 +13,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { closeDb, getDb, runMigrations } from '../db/client';
 import { getEnv } from '../lib/env';
@@ -57,6 +59,8 @@ export interface BackupRun {
 }
 
 const REQUIRED_TABLES = ['profile', 'admin_users', 'sessions'] as const;
+const BACKUP_SIDECAR_TARGET_PATTERN =
+  /^mainsite-\d{8}-\d{6}\.sqlite(?:\.tmp)?$/;
 
 export interface BackupResult {
   filename: string;
@@ -154,11 +158,13 @@ export function validateBackupFile(
   filePath: string,
 ): { ok: true } | { ok: false; reason: string } {
   let db: Database.Database | null = null;
-  const sidecarsBefore = (['-wal', '-shm'] as const).filter(
-    (suffix) => !existsSync(/*turbopackIgnore: true*/ `${filePath}${suffix}`),
-  );
+  let tempDir: string | null = null;
   try {
-    db = new Database(filePath, { readonly: true, fileMustExist: true });
+    tempDir = mkdtempSync(path.join(tmpdir(), 'mainsite-validate-'));
+    const tempCopy = path.join(tempDir, 'snapshot.sqlite');
+    copyFileSync(filePath, tempCopy);
+    chmodSync(tempCopy, 0o600);
+    db = new Database(tempCopy, { readonly: true, fileMustExist: true });
     const integrity = db.pragma('integrity_check') as {
       integrity_check: string;
     }[];
@@ -180,16 +186,33 @@ export function validateBackupFile(
     return { ok: false, reason: 'not a valid SQLite database' };
   } finally {
     db?.close();
-    // Opening a snapshot read-only can create empty WAL/SHM sidecars; remove
-    // only the ones this validation created so live database files are safe.
-    for (const suffix of sidecarsBefore) {
-      rmSync(`${filePath}${suffix}`, { force: true });
+    if (tempDir) {
+      rmSync(tempDir, { recursive: true, force: true });
     }
+  }
+}
+
+export function removeBackupSidecars(dir: string): void {
+  let entries: string[];
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    return;
+  }
+  const configuredDbPath = getEnv().DATABASE_PATH;
+  const liveDbPath =
+    configuredDbPath === ':memory:' ? null : path.resolve(configuredDbPath);
+  for (const name of entries) {
+    if (!BACKUP_SIDECAR_TARGET_PATTERN.test(name)) continue;
+    const full = path.join(dir, name);
+    if (liveDbPath && path.resolve(full) === liveDbPath) continue;
+    removeDbSidecars(full);
   }
 }
 
 export function listLocalBackups(): LocalBackup[] {
   const dir = resolveBackupDir();
+  removeBackupSidecars(dir);
   let entries: string[];
   try {
     entries = readdirSync(dir);
@@ -230,6 +253,7 @@ export function pruneLocalBackups(now: Date = new Date()): string[] {
     }
     if (mtime < cutoff) {
       try {
+        removeDbSidecars(full);
         rmSync(full, { force: true });
         deleted.push(files[i].filename);
       } catch {
@@ -365,6 +389,7 @@ async function backupToFile(
     chmodSync(tmpPath, 0o600);
     removeDbSidecars(tmpPath);
     renameSync(tmpPath, finalPath);
+    removeBackupSidecars(dir);
     if (options.prune !== false) pruneLocalBackups();
     return { filename, path: finalPath, sizeBytes, sha256 };
   } catch (error) {

@@ -152,6 +152,83 @@ describe('backups service', () => {
     });
   });
 
+  it('validates a snapshot in an isolated temp copy without reading or altering stale sidecars', async () => {
+    await withBackupDir(async (dir) => {
+      const result = await createLocalBackup('manual');
+      const walPath = `${result.path}-wal`;
+      const shmPath = `${result.path}-shm`;
+      writeFileSync(walPath, 'stale-wal-bytes');
+      writeFileSync(shmPath, 'stale-shm-bytes');
+
+      expect(validateBackupFile(result.path)).toEqual({ ok: true });
+      expect(readFileSync(walPath, 'utf8')).toBe('stale-wal-bytes');
+      expect(readFileSync(shmPath, 'utf8')).toBe('stale-shm-bytes');
+
+      const cleanCopy = path.join(dir, 'clean-copy.sqlite');
+      copyFileSync(result.path, cleanCopy);
+      expect(validateBackupFile(cleanCopy)).toEqual({ ok: true });
+      expect(existsSync(`${cleanCopy}-wal`)).toBe(false);
+      expect(existsSync(`${cleanCopy}-shm`)).toBe(false);
+    });
+  });
+
+  it('removes stale sidecars for matching backup files on list and prune without touching unrelated or live DB sidecars', async () => {
+    await withBackupDir(async (dir) => {
+      const liveDbPath = path.resolve(process.env.DATABASE_PATH!);
+      getDb()
+        .prepare(
+          `INSERT INTO socials (platform, url, sort_order) VALUES (?, ?, ?)`,
+        )
+        .run('github', 'https://example.com', 1);
+      expect(existsSync(`${liveDbPath}-wal`)).toBe(true);
+      expect(existsSync(`${liveDbPath}-shm`)).toBe(true);
+
+      const backup = await createLocalBackup('manual');
+      writeFileSync(`${backup.path}-wal`, 'stale-wal');
+      writeFileSync(`${backup.path}-shm`, 'stale-shm');
+
+      const tmpName = 'mainsite-20261221-000000.sqlite.tmp';
+      const tmpPath = path.join(dir, tmpName);
+      writeFileSync(tmpPath, 'tmp');
+      writeFileSync(`${tmpPath}-wal`, 'stale-tmp-wal');
+      writeFileSync(`${tmpPath}-shm`, 'stale-tmp-shm');
+
+      const unrelatedWal = path.join(dir, 'notes.txt-wal');
+      const unrelatedShm = path.join(dir, 'notes.txt-shm');
+      writeFileSync(path.join(dir, 'notes.txt'), 'notes');
+      writeFileSync(unrelatedWal, 'keep-wal');
+      writeFileSync(unrelatedShm, 'keep-shm');
+
+      const listed = listLocalBackups();
+      expect(listed.map((item) => item.filename)).toEqual([backup.filename]);
+      expect(existsSync(`${backup.path}-wal`)).toBe(false);
+      expect(existsSync(`${backup.path}-shm`)).toBe(false);
+      expect(existsSync(`${tmpPath}-wal`)).toBe(false);
+      expect(existsSync(`${tmpPath}-shm`)).toBe(false);
+      expect(existsSync(unrelatedWal)).toBe(true);
+      expect(existsSync(unrelatedShm)).toBe(true);
+      expect(existsSync(`${liveDbPath}-wal`)).toBe(true);
+      expect(existsSync(`${liveDbPath}-shm`)).toBe(true);
+
+      process.env.BACKUP_LOCAL_RETENTION_DAYS = '1';
+      const oldBackup = path.join(dir, 'mainsite-20200101-000000.sqlite');
+      writeFileSync(oldBackup, 'old');
+      const oldTime = new Date('2020-01-01T00:00:00Z');
+      utimesSync(oldBackup, oldTime, oldTime);
+      writeFileSync(`${oldBackup}-wal`, 'old-wal');
+      writeFileSync(`${oldBackup}-shm`, 'old-shm');
+
+      const deleted = pruneLocalBackups(new Date('2026-12-22T00:00:00Z'));
+      expect(deleted).toEqual(['mainsite-20200101-000000.sqlite']);
+      expect(existsSync(`${oldBackup}-wal`)).toBe(false);
+      expect(existsSync(`${oldBackup}-shm`)).toBe(false);
+      expect(existsSync(unrelatedWal)).toBe(true);
+      expect(existsSync(unrelatedShm)).toBe(true);
+      expect(existsSync(`${liveDbPath}-wal`)).toBe(true);
+      expect(existsSync(`${liveDbPath}-shm`)).toBe(true);
+    });
+  });
+
   it('restores data, runs migrations, and keeps a pre-restore safety backup', async () => {
     await withBackupDir(async (dir) => {
       const before = await createLocalBackup('manual');
