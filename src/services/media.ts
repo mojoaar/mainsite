@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { isUniqueConstraintError } from '../db/errors';
 import { assetVariants, assets, profile, projects } from '../db/schema';
@@ -20,7 +20,12 @@ import {
   MAX_ASSET_SLUG_LENGTH,
   MAX_MEDIA_BYTES,
 } from './limits';
-import type { Locale, MediaAssetView } from './types';
+import type {
+  AssetUsage,
+  Locale,
+  MediaAssetAdminView,
+  MediaAssetView,
+} from './types';
 
 export const MEDIA_MAX_BYTES = MAX_MEDIA_BYTES;
 
@@ -78,9 +83,109 @@ export function listAssetsAdmin(): MediaAssetView[] {
   const rows = getDb()
     .select(ASSET_METADATA)
     .from(assets)
-    .orderBy(desc(assets.id))
+    .orderBy(desc(assets.createdAt), desc(assets.id))
     .all();
   return rows.map(toView);
+}
+
+function buildAssetUsage(
+  projectRefs: AssetUsage['projects'],
+  profileRow:
+    { avatarPath: string | null; faviconPath: string | null } | undefined,
+  url: string,
+): AssetUsage {
+  const profileFields: AssetUsage['profileFields'] = [];
+  if (profileRow?.avatarPath === url) profileFields.push('avatarPath');
+  if (profileRow?.faviconPath === url) profileFields.push('faviconPath');
+  return { projects: projectRefs, profileFields };
+}
+
+function isAssetInUse(usage: AssetUsage): boolean {
+  return usage.projects.length > 0 || usage.profileFields.length > 0;
+}
+
+function getAssetUsage(id: number, url: string): AssetUsage {
+  const db = getDb();
+  const projectRefs = db
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      name: projects.name,
+    })
+    .from(projects)
+    .where(eq(projects.coverAssetId, id))
+    .orderBy(projects.id)
+    .all();
+  const profileRow = db
+    .select({
+      avatarPath: profile.avatarPath,
+      faviconPath: profile.faviconPath,
+    })
+    .from(profile)
+    .where(eq(profile.id, 1))
+    .get();
+  return buildAssetUsage(projectRefs, profileRow, url);
+}
+
+export function listAssetsWithUsage(): MediaAssetAdminView[] {
+  const db = getDb();
+  const rows = db
+    .select(ASSET_METADATA)
+    .from(assets)
+    .orderBy(desc(assets.createdAt), desc(assets.id))
+    .all();
+  if (rows.length === 0) return [];
+
+  const projectRows = db
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      name: projects.name,
+      coverAssetId: projects.coverAssetId,
+    })
+    .from(projects)
+    .where(isNotNull(projects.coverAssetId))
+    .orderBy(projects.id)
+    .all();
+
+  const projectsByAsset = new Map<number, AssetUsage['projects']>();
+  for (const row of projectRows) {
+    if (row.coverAssetId == null) continue;
+    const list = projectsByAsset.get(row.coverAssetId);
+    const ref = { id: row.id, slug: row.slug, name: row.name };
+    if (list) list.push(ref);
+    else projectsByAsset.set(row.coverAssetId, [ref]);
+  }
+
+  const profileRow = db
+    .select({
+      avatarPath: profile.avatarPath,
+      faviconPath: profile.faviconPath,
+    })
+    .from(profile)
+    .where(eq(profile.id, 1))
+    .get();
+
+  return rows.map((row) => {
+    const view = toView(row);
+    return {
+      ...view,
+      usage: buildAssetUsage(
+        projectsByAsset.get(row.id) ?? [],
+        profileRow,
+        view.url,
+      ),
+    };
+  });
+}
+
+export function getAssetWithUsage(id: number): MediaAssetAdminView | null {
+  const asset = getAssetAdmin(id);
+  if (!asset) return null;
+  return {
+    ...asset,
+    usage: getAssetUsage(asset.id, asset.url),
+  };
 }
 
 export function getAssetAdmin(id: number): MediaAssetView | null {
@@ -234,34 +339,22 @@ export function updateAssetAlt(
 export function deleteAsset(id: number): void {
   const asset = getAssetAdmin(id);
   if (!asset) throw new AppError('not_found', 404, 'Asset not found');
-  const db = getDb();
-
-  const cover = db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(eq(projects.coverAssetId, id))
-    .get();
-  if (cover) {
+  if (isAssetInUse(getAssetUsage(asset.id, asset.url))) {
     throw new AppError('asset_in_use', 409, 'Asset is in use');
   }
+  getDb().delete(assets).where(eq(assets.id, id)).run();
+}
 
-  const url = asset.url;
-  const profileRow = db
-    .select({
-      avatarPath: profile.avatarPath,
-      faviconPath: profile.faviconPath,
-    })
-    .from(profile)
-    .where(eq(profile.id, 1))
-    .get();
-  if (
-    profileRow &&
-    (profileRow.avatarPath === url || profileRow.faviconPath === url)
-  ) {
-    throw new AppError('asset_in_use', 409, 'Asset is in use');
+export function deleteUnusedAssets(): number {
+  const unused = listAssetsWithUsage().filter(
+    (asset) => !isAssetInUse(asset.usage),
+  );
+  let deleted = 0;
+  for (const asset of unused) {
+    deleteAsset(asset.id);
+    deleted += 1;
   }
-
-  db.delete(assets).where(eq(assets.id, id)).run();
+  return deleted;
 }
 
 export function getAssetContentByFilename(

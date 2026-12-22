@@ -3,10 +3,12 @@ import { requireAdminOrRedirect } from '../../../../auth/require-admin';
 import { CopyButton } from '../../../../components/admin/CopyButton';
 import {
   MediaAltForm,
+  MediaCleanupButton,
   MediaDeleteButton,
   MediaUploadForm,
 } from '../../../../components/admin/MediaForms';
-import { listAssetsAdmin } from '../../../../services/media';
+import { listAssetsWithUsage } from '../../../../services/media';
+import type { AssetUsage } from '../../../../services/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,9 +20,28 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+function formatUsage(usage: AssetUsage): string {
+  const parts: string[] = [];
+  if (usage.projects.length > 0) {
+    parts.push(
+      `Used by projects: ${usage.projects.map((p) => p.slug).join(', ')}`,
+    );
+  }
+  if (usage.profileFields.includes('avatarPath')) {
+    parts.push('Profile avatar');
+  }
+  if (usage.profileFields.includes('faviconPath')) {
+    parts.push('Profile favicon');
+  }
+  return parts.length > 0 ? parts.join(' - ') : 'Unused';
+}
+
 export default async function AdminMediaPage() {
   await requireAdminOrRedirect();
-  const assets = listAssetsAdmin();
+  const assets = listAssetsWithUsage();
+  const unusedCount = assets.filter(
+    (a) => a.usage.projects.length === 0 && a.usage.profileFields.length === 0,
+  ).length;
 
   return (
     <div className="admin-page">
@@ -36,7 +57,10 @@ export default async function AdminMediaPage() {
       </section>
 
       <section className="admin-card" aria-labelledby="assets-heading">
-        <h2 id="assets-heading">Assets</h2>
+        <div className="admin-media-header">
+          <h2 id="assets-heading">Assets</h2>
+          {unusedCount > 0 && <MediaCleanupButton unusedCount={unusedCount} />}
+        </div>
         {assets.length === 0 ? (
           <p className="admin-muted">No media uploaded yet.</p>
         ) : (
@@ -61,6 +85,12 @@ export default async function AdminMediaPage() {
                 <div className="admin-media-card__body">
                   <p className="admin-media-card__title">{asset.filename}</p>
                   <p className="admin-muted">{formatBytes(asset.sizeBytes)}</p>
+                  <p
+                    className="admin-media-card__usage"
+                    data-testid="media-asset-usage"
+                  >
+                    {formatUsage(asset.usage)}
+                  </p>
                   <div className="admin-media-card__url">
                     <code>{asset.url}</code>
                     <CopyButton value={asset.url} label="Copy URL" />

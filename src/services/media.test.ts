@@ -11,10 +11,13 @@ import {
   assetVariantUrl,
   createAsset,
   deleteAsset,
+  deleteUnusedAssets,
   getAssetAdmin,
   getAssetContentByFilename,
   getAssetVariantContent,
+  getAssetWithUsage,
   listAssetsAdmin,
+  listAssetsWithUsage,
   resolveAssetViews,
   updateAssetAlt,
 } from './media';
@@ -365,6 +368,148 @@ describe('media service', () => {
       expect(assetAltForLocale({ altEn: 'En', altDa: 'Da' }, 'da')).toBe('Da');
       expect(assetAltForLocale({ altEn: 'En', altDa: null }, 'da')).toBe('En');
       expect(assetAltForLocale({ altEn: null, altDa: null }, 'en')).toBe('');
+    });
+  });
+
+  it('reports usage for project covers, profile avatar/favicon, and unused assets', async () => {
+    await withTestDb(async () => {
+      const now = new Date().toISOString();
+      const db = getDb();
+
+      const coverAsset = await createAsset({
+        filename: 'cover.png',
+        data: PNG,
+      });
+      const avatarAsset = await createAsset({
+        filename: 'avatar.png',
+        data: PNG,
+      });
+      const faviconAsset = await createAsset({
+        filename: 'favicon.png',
+        data: PNG,
+      });
+      const unusedAsset = await createAsset({
+        filename: 'unused.png',
+        data: PNG,
+      });
+
+      const p1 = db
+        .insert(projects)
+        .values({
+          slug: 'alpha',
+          name: 'Alpha',
+          sortOrder: 0,
+          coverAssetId: coverAsset.id,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: projects.id })
+        .get();
+      const p2 = db
+        .insert(projects)
+        .values({
+          slug: 'beta',
+          name: 'Beta',
+          sortOrder: 1,
+          coverAssetId: coverAsset.id,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: projects.id })
+        .get();
+
+      db.insert(profile)
+        .values({
+          id: 1,
+          siteName: 'Mainsite',
+          handle: 'admin',
+          name: 'Owner',
+          avatarPath: avatarAsset.url,
+          faviconPath: faviconAsset.url,
+        })
+        .run();
+
+      const list = listAssetsWithUsage();
+      expect(list.map((a) => a.id)).toEqual([
+        unusedAsset.id,
+        faviconAsset.id,
+        avatarAsset.id,
+        coverAsset.id,
+      ]);
+
+      const byId = new Map(list.map((a) => [a.id, a]));
+      expect(byId.get(coverAsset.id)?.usage).toEqual({
+        projects: [
+          { id: p1.id, slug: 'alpha', name: 'Alpha' },
+          { id: p2.id, slug: 'beta', name: 'Beta' },
+        ],
+        profileFields: [],
+      });
+      expect(byId.get(avatarAsset.id)?.usage).toEqual({
+        projects: [],
+        profileFields: ['avatarPath'],
+      });
+      expect(byId.get(faviconAsset.id)?.usage).toEqual({
+        projects: [],
+        profileFields: ['faviconPath'],
+      });
+      expect(byId.get(unusedAsset.id)?.usage).toEqual({
+        projects: [],
+        profileFields: [],
+      });
+
+      expect(getAssetWithUsage(coverAsset.id)).toEqual(byId.get(coverAsset.id));
+      expect(getAssetWithUsage(9999)).toBeNull();
+    });
+  });
+
+  it('deleteUnusedAssets deletes only unused assets and returns the count', async () => {
+    await withTestDb(async () => {
+      const now = new Date().toISOString();
+      const db = getDb();
+
+      const usedCover = await createAsset({ filename: 'cover.png', data: PNG });
+      const usedAvatar = await createAsset({
+        filename: 'avatar.png',
+        data: PNG,
+      });
+      const unusedOne = await createAsset({
+        filename: 'unused-1.png',
+        data: PNG,
+      });
+      const unusedTwo = await createAsset({
+        filename: 'unused-2.png',
+        data: PNG,
+      });
+
+      db.insert(projects)
+        .values({
+          slug: 'proj',
+          name: 'Proj',
+          sortOrder: 0,
+          coverAssetId: usedCover.id,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      db.insert(profile)
+        .values({
+          id: 1,
+          siteName: 'Mainsite',
+          handle: 'admin',
+          name: 'Owner',
+          avatarPath: usedAvatar.url,
+        })
+        .run();
+
+      const deleted = deleteUnusedAssets();
+      expect(deleted).toBe(2);
+      expect(getAssetAdmin(unusedOne.id)).toBeNull();
+      expect(getAssetAdmin(unusedTwo.id)).toBeNull();
+      expect(getAssetAdmin(usedCover.id)).not.toBeNull();
+      expect(getAssetAdmin(usedAvatar.id)).not.toBeNull();
+
+      expect(deleteUnusedAssets()).toBe(0);
     });
   });
 });

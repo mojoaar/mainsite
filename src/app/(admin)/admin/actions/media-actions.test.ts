@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => {
     createAsset: vi.fn(),
     updateAssetAlt: vi.fn(),
     deleteAsset: vi.fn(),
+    deleteUnusedAssets: vi.fn(),
     RedirectSignal,
   };
 });
@@ -61,6 +62,7 @@ vi.mock('../../../../services/media', async (importOriginal) => {
     createAsset: mocks.createAsset,
     updateAssetAlt: mocks.updateAssetAlt,
     deleteAsset: mocks.deleteAsset,
+    deleteUnusedAssets: mocks.deleteUnusedAssets,
   };
 });
 
@@ -118,6 +120,7 @@ async function withActionTest<T>(fn: () => Promise<T> | T): Promise<T> {
     mocks.createAsset.mockReset();
     mocks.updateAssetAlt.mockReset();
     mocks.deleteAsset.mockReset();
+    mocks.deleteUnusedAssets.mockReset();
     return fn();
   });
 }
@@ -380,6 +383,67 @@ describe('admin media server actions', () => {
       );
       expect(generic.ok).toBe(false);
       expect(generic.error).toBeTruthy();
+    });
+  });
+
+  it('deleteUnusedMediaAction enforces CSRF origin and admin auth', async () => {
+    await withActionTest(async () => {
+      const admin = await seedAdmin();
+      await setFullSession(admin);
+      mocks.headers.mockResolvedValue(
+        new Headers({ origin: 'https://evil.example' }),
+      );
+      await expect(
+        mediaActions.deleteUnusedMediaAction({}, new FormData()),
+      ).rejects.toMatchObject({ code: 'csrf_failed' });
+      expect(mocks.deleteUnusedAssets).not.toHaveBeenCalled();
+
+      mocks.cookieMap.clear();
+      mocks.headers.mockResolvedValue(
+        new Headers({ origin: 'http://localhost:3000' }),
+      );
+      let redirectUrl: string | null = null;
+      try {
+        await mediaActions.deleteUnusedMediaAction({}, new FormData());
+      } catch (error) {
+        if (error instanceof mocks.RedirectSignal) redirectUrl = error.url;
+        else throw error;
+      }
+      expect(redirectUrl).toBe('/admin/login');
+      expect(mocks.deleteUnusedAssets).not.toHaveBeenCalled();
+    });
+  });
+
+  it('deleteUnusedMediaAction deletes unused assets, revalidates, and maps errors safely', async () => {
+    await withActionTest(async () => {
+      const admin = await seedAdmin();
+      await setFullSession(admin);
+
+      mocks.deleteUnusedAssets.mockReturnValue(1);
+      const one = await mediaActions.deleteUnusedMediaAction(
+        {},
+        new FormData(),
+      );
+      expect(one).toEqual({ ok: true, message: 'Deleted 1 unused asset.' });
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/media');
+
+      mocks.deleteUnusedAssets.mockReturnValue(3);
+      const many = await mediaActions.deleteUnusedMediaAction(
+        {},
+        new FormData(),
+      );
+      expect(many).toEqual({ ok: true, message: 'Deleted 3 unused assets.' });
+
+      mocks.deleteUnusedAssets.mockImplementation(() => {
+        throw new Error('boom');
+      });
+      const generic = await mediaActions.deleteUnusedMediaAction(
+        {},
+        new FormData(),
+      );
+      expect(generic.ok).toBe(false);
+      expect(generic.error).toBeTruthy();
+      expect(generic.error).not.toContain('boom');
     });
   });
 });

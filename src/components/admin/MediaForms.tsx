@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import {
   deleteMediaAction,
+  deleteUnusedMediaAction,
   updateMediaAltAction,
   uploadMediaAction,
 } from '../../app/(admin)/admin/actions/media';
@@ -182,6 +183,64 @@ export function MediaDeleteButton({
         aria-label={`Confirm delete ${asset.filename}`}
       >
         {pending ? 'Deleting...' : 'Confirm delete'}
+      </button>
+      <button
+        type="button"
+        className="admin-btn"
+        disabled={pending}
+        onClick={() => setConfirming(false)}
+      >
+        Cancel
+      </button>
+      {state.error && <FormError message={state.error} />}
+    </form>
+  );
+}
+
+export function MediaCleanupButton({ unusedCount }: { unusedCount: number }) {
+  const [confirming, setConfirming] = useState(false);
+  const [state, formAction, pending] = useActionState<MediaFormState, FormData>(
+    deleteUnusedMediaAction,
+    INITIAL_STATE,
+  );
+
+  if (!confirming) {
+    return (
+      <div className="admin-media-cleanup">
+        <button
+          type="button"
+          className="admin-btn admin-btn--danger"
+          disabled={unusedCount === 0}
+          data-testid="media-cleanup-button"
+          onClick={() => setConfirming(true)}
+        >
+          Delete unused ({unusedCount})
+        </button>
+        {state.ok && state.message && (
+          <p
+            className="admin-success"
+            role="status"
+            data-testid="media-cleanup-message"
+          >
+            {state.message}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form action={formAction} className="admin-confirm">
+      <span className="admin-confirm__label">
+        Delete {unusedCount} unused asset{unusedCount === 1 ? '' : 's'}?
+      </span>
+      <button
+        type="submit"
+        className="admin-btn admin-btn--danger"
+        disabled={pending}
+        data-testid="media-cleanup-confirm"
+      >
+        {pending ? 'Deleting...' : 'Confirm delete unused'}
       </button>
       <button
         type="button"

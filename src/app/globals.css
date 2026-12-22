@@ -2630,6 +2630,26 @@ button {
   }
 }
 
+.admin-media-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.admin-media-header h2 {
+  margin: 0;
+}
+
+.admin-media-cleanup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .admin-media-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2673,6 +2693,12 @@ button {
 .admin-media-card__title {
   margin: 0;
   font-weight: 600;
+}
+
+.admin-media-card__usage {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
 .admin-media-card__url {

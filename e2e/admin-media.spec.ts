@@ -143,3 +143,92 @@ test('upload, copy, update alt text, serve, and delete an asset', async ({
   const gone = await request.get(url);
   expect(gone.status()).toBe(404);
 });
+
+test('shows asset usage, guards in-use delete, and cleans up unused assets', async ({
+  browser,
+}) => {
+  const page = await enrolledContext!.newPage();
+  const slug = `e2e-usage-${Date.now()}`;
+
+  // Upload an asset that will remain unused.
+  await page.goto('/admin/media');
+  await page
+    .getByTestId('media-file-input')
+    .setInputFiles('public/avatar-2024.png');
+  await page.getByTestId('media-upload-button').click();
+  await expect(page.getByTestId('media-message')).toContainText(
+    'Uploaded /media/',
+  );
+
+  // Upload a second asset to use as a project cover.
+  await page
+    .getByTestId('media-file-input')
+    .setInputFiles('public/apple-touch-icon.png');
+  await page.getByTestId('media-upload-button').click();
+  await expect(page.getByTestId('media-message')).toContainText(
+    'Uploaded /media/',
+  );
+
+  const unusedCard = page.getByTestId('media-asset-card').filter({
+    hasText: 'avatar-2024.png',
+  });
+  const coverCard = page.getByTestId('media-asset-card').filter({
+    hasText: 'apple-touch-icon.png',
+  });
+  await expect(unusedCard.getByTestId('media-asset-usage')).toHaveText(
+    'Unused',
+  );
+  await expect(coverCard.getByTestId('media-asset-usage')).toHaveText('Unused');
+
+  // Assign the second asset as a project cover (newest asset is index 1).
+  await page.goto('/admin/projects/new');
+  await page.getByLabel('Slug').fill(slug);
+  await page.getByLabel('Name').fill('Usage Test Project');
+  await page.getByLabel('Description (EN)').fill('Project using cover asset.');
+  await page.getByLabel('Cover image').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page).toHaveURL(/\/admin\/projects$/);
+
+  // Verify usage label on /admin/media and that delete is guarded.
+  await page.goto('/admin/media');
+  await expect(coverCard.getByTestId('media-asset-usage')).toContainText(
+    `Used by projects: ${slug}`,
+  );
+  await expect(unusedCard.getByTestId('media-asset-usage')).toHaveText(
+    'Unused',
+  );
+
+  await coverCard
+    .getByRole('button', { name: 'Delete apple-touch-icon.png' })
+    .click();
+  await coverCard
+    .getByRole('button', { name: 'Confirm delete apple-touch-icon.png' })
+    .click();
+  await expect(coverCard.getByRole('alert')).toContainText('Asset is in use');
+
+  // Verify 390px mobile viewport has no horizontal overflow with cards and cleanup button.
+  const narrowContext = await browser.newContext({
+    baseURL: test.info().project.use.baseURL as string,
+    storageState: await enrolledContext!.storageState(),
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const narrowPage = await narrowContext.newPage();
+    await narrowPage.goto('/admin/media');
+    await expect(narrowPage.getByTestId('media-cleanup-button')).toBeVisible();
+    const { scrollWidth, innerWidth } = await narrowPage.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+  } finally {
+    await narrowContext.close();
+  }
+
+  // Click Delete unused and confirm only the unused asset disappears.
+  await page.getByTestId('media-cleanup-button').click();
+  await page.getByTestId('media-cleanup-confirm').click();
+  await expect(unusedCard).toHaveCount(0);
+  await expect(coverCard).toHaveCount(1);
+  await expect(page.getByTestId('media-cleanup-button')).toHaveCount(0);
+});

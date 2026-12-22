@@ -10,6 +10,7 @@ import { MAX_MEDIA_BYTES } from '../../../../services/limits';
 import {
   createAsset,
   deleteAsset,
+  deleteUnusedAssets,
   updateAssetAlt,
 } from '../../../../services/media';
 import { assertServerActionOrigin } from './guard';
@@ -84,6 +85,27 @@ export async function deleteMediaAction(
     deleteAsset(id);
     revalidatePath('/admin/media');
     return { ok: true, message: 'Asset deleted.' };
+  } catch (error) {
+    return safeError(error);
+  }
+}
+
+export async function deleteUnusedMediaAction(
+  _prev: MediaFormState,
+  _formData: FormData,
+): Promise<MediaFormState> {
+  void _prev;
+  void _formData;
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  try {
+    const count = deleteUnusedAssets();
+    revalidatePath('/admin/media');
+    return {
+      ok: true,
+      message: `Deleted ${count} unused asset${count === 1 ? '' : 's'}.`,
+    };
   } catch (error) {
     return safeError(error);
   }

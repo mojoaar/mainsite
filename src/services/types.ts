@@ -101,6 +101,15 @@ export interface MediaAssetView {
   updatedAt: string;
 }
 
+export interface AssetUsage {
+  projects: { id: number; slug: string; name: string }[];
+  profileFields: Array<'avatarPath' | 'faviconPath'>;
+}
+
+export interface MediaAssetAdminView extends MediaAssetView {
+  usage: AssetUsage;
+}
+
 export interface ProjectCoverImage {
   url: string;
   alt: string;
