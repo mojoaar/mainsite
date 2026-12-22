@@ -122,4 +122,18 @@ describe('getEnv', () => {
     expect(env.BACKUP_S3_BUCKET).toBe('my-bucket');
     expect(env.BACKUP_S3_FORCE_PATH_STYLE).toBe(true);
   });
+  it('validates BACKUP_ENCRYPTION_KEY: empty/whitespace is unset, <32 rejected, 32+ accepted', () => {
+    Object.assign(process.env, { ...base, BACKUP_ENCRYPTION_KEY: '' });
+    expect(getEnv().BACKUP_ENCRYPTION_KEY).toBeUndefined();
+
+    process.env.BACKUP_ENCRYPTION_KEY = '   ';
+    expect(getEnv().BACKUP_ENCRYPTION_KEY).toBeUndefined();
+
+    process.env.BACKUP_ENCRYPTION_KEY = 'too-short';
+    expect(() => getEnv()).toThrow(/BACKUP_ENCRYPTION_KEY/);
+
+    const validKey = '  ' + 'a'.repeat(30);
+    process.env.BACKUP_ENCRYPTION_KEY = validKey;
+    expect(getEnv().BACKUP_ENCRYPTION_KEY).toBe(validKey);
+  });
 });

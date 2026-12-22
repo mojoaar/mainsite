@@ -185,6 +185,47 @@ describe('createS3Target', () => {
     expect(deleteCommand.input.Key).toBe(`mainsite-backups/${oldFile}`);
   });
 
+  it('lists and prunes .sqlite.gz.enc objects while ignoring temp/traversal keys', async () => {
+    const client = makeClient();
+    const send = client.send as ReturnType<typeof vi.fn>;
+    const oldEnc = 'mainsite-20261101-000000.sqlite.gz.enc';
+    const newEnc = 'mainsite-20261220-000000.sqlite.gz.enc';
+    send
+      .mockResolvedValueOnce({
+        Contents: [
+          {
+            Key: `mainsite-backups/${oldEnc}`,
+            Size: 10,
+            LastModified: new Date('2026-11-01T00:00:00Z'),
+          },
+          {
+            Key: `mainsite-backups/${newEnc}`,
+            Size: 10,
+            LastModified: new Date('2026-12-20T00:00:00Z'),
+          },
+          {
+            Key: `mainsite-backups/${FILENAME}.tmp`,
+            Size: 10,
+            LastModified: new Date('2026-11-01T00:00:00Z'),
+          },
+          {
+            Key: 'mainsite-backups/../evil.sqlite.gz.enc',
+            Size: 10,
+            LastModified: new Date('2026-11-01T00:00:00Z'),
+          },
+        ],
+        IsTruncated: false,
+      })
+      .mockResolvedValueOnce({});
+
+    const target = createS3Target(s3Env(), client)!;
+    const deleted = await target.prune(new Date('2026-12-01T00:00:00Z'));
+
+    expect(deleted).toEqual([oldEnc]);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1][0].input.Key).toBe(`mainsite-backups/${oldEnc}`);
+  });
+
   it('sanitizes failures into a safe code without leaking upstream details', async () => {
     const client = makeClient();
     (client.send as ReturnType<typeof vi.fn>).mockRejectedValueOnce(

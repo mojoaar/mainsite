@@ -8,8 +8,8 @@ import {
 import type { Env } from '../lib/env';
 import { AppError } from '../lib/errors';
 import {
-  BACKUP_FILENAME_PATTERN,
   BackupTargetError,
+  REMOTE_BACKUP_FILENAME_PATTERN,
   type BackupTarget,
   type RemoteBackupEntry,
 } from './backup-targets';
@@ -80,7 +80,7 @@ export function createS3Target(
           const filename = key.startsWith(prefix)
             ? key.slice(prefix.length)
             : key;
-          if (!BACKUP_FILENAME_PATTERN.test(filename)) continue;
+          if (!REMOTE_BACKUP_FILENAME_PATTERN.test(filename)) continue;
           entries.push({
             source: 's3',
             filename,

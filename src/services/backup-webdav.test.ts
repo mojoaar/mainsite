@@ -269,6 +269,35 @@ describe('createWebdavTarget', () => {
     );
   });
 
+  it('lists and prunes both .sqlite and .sqlite.gz.enc files while ignoring temp/traversal names', async () => {
+    const oldDate = new Date('2026-11-01T00:00:00Z').toUTCString();
+    const newDate = new Date('2026-12-20T00:00:00Z').toUTCString();
+    const oldEnc = 'mainsite-20261101-000000.sqlite.gz.enc';
+    const newEnc = 'mainsite-20261220-000000.sqlite.gz.enc';
+    const multistatus = `<d:multistatus xmlns:d="DAV:">
+  <d:response><d:href>/mainsite-backups/${oldEnc}</d:href><d:propstat><d:prop><d:getcontentlength>10</d:getcontentlength><d:getlastmodified>${oldDate}</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+  <d:response><d:href>/mainsite-backups/${newEnc}</d:href><d:propstat><d:prop><d:getcontentlength>10</d:getcontentlength><d:getlastmodified>${newDate}</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+  <d:response><d:href>/mainsite-backups/${FILENAME}.tmp</d:href><d:propstat><d:prop><d:getcontentlength>10</d:getcontentlength><d:getlastmodified>${oldDate}</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+  <d:response><d:href>/mainsite-backups/../evil.sqlite</d:href><d:propstat><d:prop><d:getcontentlength>10</d:getcontentlength><d:getlastmodified>${oldDate}</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+</d:multistatus>`;
+
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PROPFIND')
+          return new Response(multistatus, { status: 207 });
+        return new Response(null, { status: 204 });
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const target = createWebdavTarget(webdavEnv())!;
+    const listed = await target.list();
+    expect(listed.map((e) => e.filename)).toEqual([oldEnc, newEnc]);
+
+    const deleted = await target.prune(new Date('2026-12-01T00:00:00Z'));
+    expect(deleted).toEqual([oldEnc]);
+  });
+
   it('downloads a file into a buffer', async () => {
     const fetchMock = vi.fn<FetchMock>();
     fetchMock.mockResolvedValue(

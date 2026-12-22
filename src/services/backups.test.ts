@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../db/client';
 import * as schema from '../db/schema';
 import { resetTestDb, withTestDb } from '../db/test-db';
+import { decryptBackup, encryptBackup } from './backup-crypto';
 import {
   BackupTargetError,
   getBackupTargets,
@@ -662,6 +663,169 @@ describe('backup orchestration and remote restore', () => {
         restoreFromRemote('webdav', 'mainsite-20261221-000000.sqlite'),
       ).rejects.toThrow('Backup not found');
       expect(webdav.download).not.toHaveBeenCalled();
+    });
+  });
+
+  it('encrypts offsite uploads as .sqlite.gz.enc when BACKUP_ENCRYPTION_KEY is set', async () => {
+    await withBackupDir(async (dir) => {
+      const passphrase = 'encryption-key-at-least-32-chars!!';
+      vi.stubEnv('BACKUP_ENCRYPTION_KEY', passphrase);
+      const webdav = makeTarget('webdav');
+      const s3 = makeTarget('s3');
+      vi.mocked(getBackupTargets).mockReturnValue([webdav, s3]);
+
+      const run = await runBackup('manual');
+
+      expect(run.filename).toMatch(BACKUP_FILENAME_PATTERN);
+      const expectedRemoteName = `${run.filename}.gz.enc`;
+      expect(webdav.upload).toHaveBeenCalledWith(
+        expectedRemoteName,
+        expect.any(Buffer),
+      );
+      expect(s3.upload).toHaveBeenCalledWith(
+        expectedRemoteName,
+        expect.any(Buffer),
+      );
+      const uploadedBytes = vi.mocked(webdav.upload).mock.calls[0][1];
+      const localBytes = readFileSync(path.join(dir, run.filename));
+      expect(decryptBackup(uploadedBytes, passphrase).equals(localBytes)).toBe(
+        true,
+      );
+    });
+  });
+
+  it('restores an encrypted remote backup when key matches and saves local .sqlite base name', async () => {
+    await withBackupDir(async (dir) => {
+      const passphrase = 'encryption-key-at-least-32-chars!!';
+      const before = await createLocalBackup('manual');
+      const rawBytes = readFileSync(before.path);
+      const encryptedBytes = encryptBackup(rawBytes, passphrase);
+      const remoteName = `${before.filename}.gz.enc`;
+      rmSync(before.path);
+
+      const db = getDb();
+      db.prepare(
+        `INSERT INTO socials (platform, url, sort_order) VALUES (?, ?, ?)`,
+      ).run('github', 'https://example.com', 1);
+
+      vi.stubEnv('BACKUP_ENCRYPTION_KEY', passphrase);
+      const s3 = makeTarget('s3');
+      vi.mocked(s3.list).mockResolvedValue([
+        {
+          source: 's3',
+          filename: remoteName,
+          sizeBytes: encryptedBytes.length,
+          modifiedAt: new Date().toISOString(),
+        },
+      ]);
+      vi.mocked(s3.download).mockResolvedValue(encryptedBytes);
+      vi.mocked(getBackupTargets).mockReturnValue([s3]);
+
+      await restoreFromRemote('s3', remoteName);
+
+      expect(s3.download).toHaveBeenCalledWith(remoteName);
+      expect(existsSync(path.join(dir, before.filename))).toBe(true);
+      expect(existsSync(path.join(dir, remoteName))).toBe(false);
+      expect(
+        (
+          getDb().prepare(`SELECT COUNT(*) AS c FROM socials`).get() as {
+            c: number;
+          }
+        ).c,
+      ).toBe(0);
+    });
+  });
+
+  it('rejects encrypted remote restore on missing key, wrong key, or tampering without touching live data', async () => {
+    await withBackupDir(async () => {
+      const passphrase = 'encryption-key-at-least-32-chars!!';
+      const before = await createLocalBackup('manual');
+      const encryptedBytes = encryptBackup(
+        readFileSync(before.path),
+        passphrase,
+      );
+      const remoteName = `${before.filename}.gz.enc`;
+
+      const db = getDb();
+      db.prepare(
+        `INSERT INTO socials (platform, url, sort_order) VALUES (?, ?, ?)`,
+      ).run('github', 'https://example.com', 1);
+
+      const webdav = makeTarget('webdav');
+      vi.mocked(webdav.list).mockResolvedValue([
+        {
+          source: 'webdav',
+          filename: remoteName,
+          sizeBytes: encryptedBytes.length,
+          modifiedAt: new Date().toISOString(),
+        },
+      ]);
+      vi.mocked(webdav.download).mockResolvedValue(encryptedBytes);
+      vi.mocked(getBackupTargets).mockReturnValue([webdav]);
+
+      // Missing key
+      vi.stubEnv('BACKUP_ENCRYPTION_KEY', '');
+      await expect(restoreFromRemote('webdav', remoteName)).rejects.toThrow(
+        'Encrypted backup requires BACKUP_ENCRYPTION_KEY',
+      );
+
+      // Wrong key
+      vi.stubEnv('BACKUP_ENCRYPTION_KEY', 'wrong-key-at-least-32-characters!');
+      await expect(restoreFromRemote('webdav', remoteName)).rejects.toThrow(
+        'Invalid backup file',
+      );
+
+      // Tampered ciphertext with matching key
+      const tampered = Buffer.from(encryptedBytes);
+      tampered[tampered.length - 1] ^= 0xff;
+      vi.mocked(webdav.download).mockResolvedValue(tampered);
+      vi.stubEnv('BACKUP_ENCRYPTION_KEY', passphrase);
+      await expect(restoreFromRemote('webdav', remoteName)).rejects.toThrow(
+        'Invalid backup file',
+      );
+
+      expect(
+        (
+          getDb().prepare(`SELECT COUNT(*) AS c FROM socials`).get() as {
+            c: number;
+          }
+        ).c,
+      ).toBe(1);
+    });
+  });
+
+  it('still restores legacy raw .sqlite remote backup when BACKUP_ENCRYPTION_KEY is set', async () => {
+    await withBackupDir(async () => {
+      const before = await createLocalBackup('manual');
+      const rawBytes = readFileSync(before.path);
+
+      const db = getDb();
+      db.prepare(
+        `INSERT INTO socials (platform, url, sort_order) VALUES (?, ?, ?)`,
+      ).run('github', 'https://example.com', 1);
+
+      vi.stubEnv('BACKUP_ENCRYPTION_KEY', 'encryption-key-at-least-32-chars!!');
+      const webdav = makeTarget('webdav');
+      vi.mocked(webdav.list).mockResolvedValue([
+        {
+          source: 'webdav',
+          filename: before.filename,
+          sizeBytes: rawBytes.length,
+          modifiedAt: new Date().toISOString(),
+        },
+      ]);
+      vi.mocked(webdav.download).mockResolvedValue(rawBytes);
+      vi.mocked(getBackupTargets).mockReturnValue([webdav]);
+
+      await restoreFromRemote('webdav', before.filename);
+
+      expect(
+        (
+          getDb().prepare(`SELECT COUNT(*) AS c FROM socials`).get() as {
+            c: number;
+          }
+        ).c,
+      ).toBe(0);
     });
   });
 });

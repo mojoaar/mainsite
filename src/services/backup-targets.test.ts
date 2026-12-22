@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BACKUP_FILENAME_PATTERN,
+  ENCRYPTED_BACKUP_SUFFIX,
+  REMOTE_BACKUP_FILENAME_PATTERN,
   backupTargetSummaries,
   getBackupTargets,
 } from './backup-targets';
@@ -192,11 +194,38 @@ describe('BACKUP_FILENAME_PATTERN', () => {
       BACKUP_FILENAME_PATTERN.test('mainsite-20261221-000000.sqlite'),
     ).toBe(true);
     expect(
+      BACKUP_FILENAME_PATTERN.test('mainsite-20261221-000000.sqlite.gz.enc'),
+    ).toBe(false);
+    expect(
       BACKUP_FILENAME_PATTERN.test('mainsite-20261221-000000.sqlite.tmp'),
     ).toBe(false);
     expect(BACKUP_FILENAME_PATTERN.test('notes.txt')).toBe(false);
     expect(
       BACKUP_FILENAME_PATTERN.test('../mainsite-20261221-000000.sqlite'),
+    ).toBe(false);
+  });
+});
+
+describe('REMOTE_BACKUP_FILENAME_PATTERN', () => {
+  it('matches both legacy .sqlite and encrypted .sqlite.gz.enc filenames', () => {
+    expect(ENCRYPTED_BACKUP_SUFFIX).toBe('.gz.enc');
+    expect(
+      REMOTE_BACKUP_FILENAME_PATTERN.test('mainsite-20261221-000000.sqlite'),
+    ).toBe(true);
+    expect(
+      REMOTE_BACKUP_FILENAME_PATTERN.test(
+        'mainsite-20261221-000000.sqlite.gz.enc',
+      ),
+    ).toBe(true);
+    expect(
+      REMOTE_BACKUP_FILENAME_PATTERN.test(
+        'mainsite-20261221-000000.sqlite.tmp',
+      ),
+    ).toBe(false);
+    expect(
+      REMOTE_BACKUP_FILENAME_PATTERN.test(
+        '../mainsite-20261221-000000.sqlite.gz.enc',
+      ),
     ).toBe(false);
   });
 });

@@ -65,6 +65,11 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((value) => value?.trim().toLowerCase() === 'true'),
+  BACKUP_ENCRYPTION_KEY: z
+    .string()
+    .optional()
+    .transform((value) => (value?.trim() === '' ? undefined : value))
+    .pipe(z.string().min(32).optional()),
 });
 
 export type Env = z.infer<typeof envSchema>;

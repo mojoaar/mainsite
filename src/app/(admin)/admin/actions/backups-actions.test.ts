@@ -330,4 +330,54 @@ describe('admin backups server actions', () => {
       expect(mocks.cookieStore.delete).not.toHaveBeenCalled();
     });
   });
+
+  it('accepts encrypted remote filenames and rejects encrypted local or traversal filenames', async () => {
+    await withActionTest(async () => {
+      const admin = await seedAdmin();
+      await setFullSession(admin);
+      mocks.restoreFromRemote.mockResolvedValue(undefined);
+
+      const encFilename = `${FILENAME}.gz.enc`;
+      const localRes = await backupsActions.restoreBackupAction(
+        {},
+        formData({
+          source: 'local',
+          filename: encFilename,
+          confirmation: 'RESTORE',
+        }),
+      );
+      expect(localRes.ok).toBe(false);
+      expect(localRes.error).toMatch(/filename/i);
+      expect(mocks.restoreLocalBackup).not.toHaveBeenCalled();
+
+      const traversalRes = await backupsActions.restoreBackupAction(
+        {},
+        formData({
+          source: 's3',
+          filename: `../${encFilename}`,
+          confirmation: 'RESTORE',
+        }),
+      );
+      expect(traversalRes.ok).toBe(false);
+      expect(traversalRes.error).toMatch(/filename/i);
+      expect(mocks.restoreFromRemote).not.toHaveBeenCalled();
+
+      let redirectUrl: string | null = null;
+      try {
+        await backupsActions.restoreBackupAction(
+          {},
+          formData({
+            source: 's3',
+            filename: encFilename,
+            confirmation: 'RESTORE',
+          }),
+        );
+      } catch (error) {
+        if (error instanceof mocks.RedirectSignal) redirectUrl = error.url;
+        else throw error;
+      }
+      expect(mocks.restoreFromRemote).toHaveBeenCalledWith('s3', encFilename);
+      expect(redirectUrl).toBe('/admin/login');
+    });
+  });
 });

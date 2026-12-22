@@ -10,6 +10,7 @@ import {
   listLocalBackups,
   type BackupRun,
 } from '../../../../services/backups';
+import { getBackupEncryptionPassphrase } from '../../../../services/backup-crypto';
 import {
   backupTargetSummaries,
   getBackupTargets,
@@ -61,6 +62,14 @@ export default async function AdminBackupsPage({
   const localBackups = listLocalBackups();
   const runs = listBackupRuns();
   const summaries = safeSummaries();
+  const hasConfiguredOffsite = summaries.some((summary) => summary.configured);
+  const hasEncryptionKey = (() => {
+    try {
+      return getBackupEncryptionPassphrase() !== null;
+    } catch {
+      return false;
+    }
+  })();
 
   let remoteEntries: RemoteBackupEntry[] = [];
   let remoteError: string | null = null;
@@ -107,6 +116,12 @@ export default async function AdminBackupsPage({
 
       <section className="admin-card" aria-labelledby="offsite-heading">
         <h2 id="offsite-heading">Offsite targets</h2>
+        {hasConfiguredOffsite && !hasEncryptionKey && (
+          <p className="admin-error" role="status">
+            <code>BACKUP_ENCRYPTION_KEY</code> is not set. Offsite copies are
+            currently uncompressed and unencrypted.
+          </p>
+        )}
         {summaries.length === 0 ? (
           <p className="admin-muted">No offsite targets available.</p>
         ) : (

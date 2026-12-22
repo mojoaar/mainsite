@@ -1,8 +1,8 @@
 import type { Env } from '../lib/env';
 import { AppError } from '../lib/errors';
 import {
-  BACKUP_FILENAME_PATTERN,
   BackupTargetError,
+  REMOTE_BACKUP_FILENAME_PATTERN,
   type BackupTarget,
   type RemoteBackupEntry,
 } from './backup-targets';
@@ -92,7 +92,7 @@ function parseMultistatus(xml: string): RemoteBackupEntry[] {
       continue;
     }
     const filename = decoded.replace(/\/+$/, '').split('/').pop();
-    if (!filename || !BACKUP_FILENAME_PATTERN.test(filename)) continue;
+    if (!filename || !REMOTE_BACKUP_FILENAME_PATTERN.test(filename)) continue;
 
     const size = firstText(body, 'getcontentlength');
     const modified = firstText(body, 'getlastmodified');

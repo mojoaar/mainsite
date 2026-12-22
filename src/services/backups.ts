@@ -17,14 +17,22 @@ import { closeDb, getDb, runMigrations } from '../db/client';
 import { getEnv } from '../lib/env';
 import { AppError } from '../lib/errors';
 import {
+  BackupCryptoError,
+  decryptBackup,
+  encryptBackup,
+  getBackupEncryptionPassphrase,
+} from './backup-crypto';
+import {
   BACKUP_FILENAME_PATTERN,
   BackupTargetError,
+  ENCRYPTED_BACKUP_SUFFIX,
   getBackupTargets,
+  REMOTE_BACKUP_FILENAME_PATTERN,
   type BackupTarget,
   type RemoteBackupEntry,
 } from './backup-targets';
 
-export { BACKUP_FILENAME_PATTERN };
+export { BACKUP_FILENAME_PATTERN, REMOTE_BACKUP_FILENAME_PATTERN };
 
 export type BackupTrigger = 'scheduled' | 'manual' | 'pre_restore';
 
@@ -568,15 +576,22 @@ async function performRunBackup(
     ? ['backup_targets_unavailable']
     : [];
 
+  const passphrase = getBackupEncryptionPassphrase();
+  const remoteFilename = passphrase
+    ? `${result.filename}${ENCRYPTED_BACKUP_SUFFIX}`
+    : result.filename;
   let data: Buffer | null = null;
   const loadData = (): Buffer => {
-    if (!data) data = readFileSync(result.path);
+    if (!data) {
+      const raw = readFileSync(result.path);
+      data = passphrase ? encryptBackup(raw, passphrase) : raw;
+    }
     return data;
   };
 
   if (webdav) {
     try {
-      await webdav.upload(result.filename, loadData());
+      await webdav.upload(remoteFilename, loadData());
       webdavStatus = 'ok';
     } catch (error) {
       webdavStatus = 'failed';
@@ -585,7 +600,7 @@ async function performRunBackup(
   }
   if (s3) {
     try {
-      await s3.upload(result.filename, loadData());
+      await s3.upload(remoteFilename, loadData());
       s3Status = 'ok';
     } catch (error) {
       s3Status = 'failed';
@@ -632,7 +647,7 @@ export async function restoreFromRemote(
   source: 'webdav' | 's3',
   filename: string,
 ): Promise<void> {
-  if (!BACKUP_FILENAME_PATTERN.test(filename)) {
+  if (!REMOTE_BACKUP_FILENAME_PATTERN.test(filename)) {
     throw new AppError('invalid_backup', 400, 'Invalid backup filename');
   }
   return withBackupLock(async () => {
@@ -657,15 +672,42 @@ export async function restoreFromRemote(
       throw new AppError('backup_not_found', 404, 'Backup not found');
     }
 
-    let data: Buffer;
+    const isEncrypted = filename.endsWith(ENCRYPTED_BACKUP_SUFFIX);
+    const passphrase = isEncrypted ? getBackupEncryptionPassphrase() : null;
+    if (isEncrypted && !passphrase) {
+      throw new AppError(
+        'encryption_key_missing',
+        400,
+        'Encrypted backup requires BACKUP_ENCRYPTION_KEY',
+      );
+    }
+
+    let downloaded: Buffer;
     try {
-      data = await target.download(filename);
+      downloaded = await target.download(filename);
     } catch {
       throw new AppError('restore_failed', 500, 'Restore failed');
     }
 
+    let data: Buffer;
+    if (isEncrypted) {
+      try {
+        data = decryptBackup(downloaded, passphrase!);
+      } catch (error) {
+        if (error instanceof BackupCryptoError) {
+          throw new AppError('invalid_backup', 400, 'Invalid backup file');
+        }
+        throw new AppError('restore_failed', 500, 'Restore failed');
+      }
+    } else {
+      data = downloaded;
+    }
+
+    const localFilename = isEncrypted
+      ? filename.slice(0, -ENCRYPTED_BACKUP_SUFFIX.length)
+      : filename;
     const dir = resolveBackupDir();
-    const finalPath = path.join(dir, filename);
+    const finalPath = path.join(dir, localFilename);
     const tempPath = `${finalPath}.restore-tmp`;
     try {
       writeFileSync(tempPath, data, { mode: 0o600 });

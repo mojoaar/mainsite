@@ -3,6 +3,9 @@ import { createS3Target, normalizeS3Prefix } from './backup-s3';
 import { createWebdavTarget, normalizeWebdavPath } from './backup-webdav';
 
 export const BACKUP_FILENAME_PATTERN = /^mainsite-\d{8}-\d{6}\.sqlite$/;
+export const ENCRYPTED_BACKUP_SUFFIX = '.gz.enc';
+export const REMOTE_BACKUP_FILENAME_PATTERN =
+  /^mainsite-\d{8}-\d{6}\.sqlite(?:\.gz\.enc)?$/;
 
 export interface RemoteBackupEntry {
   source: 'webdav' | 's3';

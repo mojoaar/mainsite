@@ -8,6 +8,7 @@ import { ADMIN_SESSION_COOKIE } from '../../../../auth/sessions';
 import { AppError } from '../../../../lib/errors';
 import {
   BACKUP_FILENAME_PATTERN,
+  REMOTE_BACKUP_FILENAME_PATTERN,
   restoreFromRemote,
   restoreLocalBackup,
   runBackup,
@@ -55,11 +56,15 @@ export async function restoreBackupAction(
   if (confirmation !== 'RESTORE') {
     return { ok: false, error: 'Type RESTORE to confirm.' };
   }
-  if (!BACKUP_FILENAME_PATTERN.test(filename)) {
-    return { ok: false, error: 'Invalid backup filename.' };
-  }
   if (source !== 'local' && source !== 'webdav' && source !== 's3') {
     return { ok: false, error: 'Invalid backup source.' };
+  }
+  const filenamePattern =
+    source === 'local'
+      ? BACKUP_FILENAME_PATTERN
+      : REMOTE_BACKUP_FILENAME_PATTERN;
+  if (!filenamePattern.test(filename)) {
+    return { ok: false, error: 'Invalid backup filename.' };
   }
   try {
     if (source === 'local') {
