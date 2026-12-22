@@ -13,3 +13,5 @@ export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 export const MAX_ASSET_ALT_LENGTH = 500;
 export const MAX_ASSET_FILENAME_LENGTH = 200;
 export const MAX_ASSET_SLUG_LENGTH = 100;
+export const MAX_IMAGE_DIMENSION = 12000;
+export const MAX_IMAGE_PIXELS = 50_000_000;

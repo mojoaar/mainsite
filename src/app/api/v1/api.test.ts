@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import packageJson from '../../../../package.json';
 import { ADMIN_SESSION_COOKIE, createSession } from '../../../auth/sessions';
@@ -43,9 +44,16 @@ import { POST as skillReorderPost } from './skills/reorder/route';
 
 const adminActor: Actor = { type: 'session', id: '1' };
 
-const PNG = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
-]);
+const PNG = await sharp({
+  create: {
+    width: 16,
+    height: 12,
+    channels: 4,
+    background: { r: 20, g: 120, b: 220, alpha: 1 },
+  },
+})
+  .png()
+  .toBuffer();
 
 interface Tokens {
   readToken: string;
@@ -533,7 +541,7 @@ describe('API v1 projects', () => {
   it('accepts coverAssetId on create and update and returns coverImage with locale alt fallback', async () => {
     await withTestDb(async () => {
       const tokens = await seedTokens();
-      const asset = createAsset({
+      const asset = await createAsset({
         filename: 'cover.png',
         data: PNG,
         altEn: 'Cover EN',
@@ -567,7 +575,10 @@ describe('API v1 projects', () => {
       expect(createdRes.status).toBe(201);
       const created = await createdRes.json();
       expect(created.coverAssetId).toBe(asset.id);
-      expect(created.coverImage).toEqual({ url: asset.url, alt: 'Cover EN' });
+      expect(created.coverImage).toEqual({
+        url: asset.coverUrl,
+        alt: 'Cover EN',
+      });
 
       const readGet = await (
         await projectGet(
@@ -577,7 +588,10 @@ describe('API v1 projects', () => {
           context(created.id),
         )
       ).json();
-      expect(readGet.coverImage).toEqual({ url: asset.url, alt: 'Cover EN' });
+      expect(readGet.coverImage).toEqual({
+        url: asset.coverUrl,
+        alt: 'Cover EN',
+      });
       expect(readGet).not.toHaveProperty('coverAssetId');
 
       updateAssetAlt(asset.id, { altDa: 'Cover DA' });
@@ -589,7 +603,10 @@ describe('API v1 projects', () => {
           context(created.id),
         )
       ).json();
-      expect(daGet.coverImage).toEqual({ url: asset.url, alt: 'Cover DA' });
+      expect(daGet.coverImage).toEqual({
+        url: asset.coverUrl,
+        alt: 'Cover DA',
+      });
 
       // Private projects keep the cover while urls stay masked for read tokens.
       await projectPatch(
@@ -608,7 +625,10 @@ describe('API v1 projects', () => {
         )
       ).json();
       expect(privGet.url).toBeNull();
-      expect(privGet.coverImage).toEqual({ url: asset.url, alt: 'Cover EN' });
+      expect(privGet.coverImage).toEqual({
+        url: asset.coverUrl,
+        alt: 'Cover EN',
+      });
 
       const clearedRes = await projectPatch(
         makeRequest('PATCH', `/api/v1/projects/${created.id}`, {

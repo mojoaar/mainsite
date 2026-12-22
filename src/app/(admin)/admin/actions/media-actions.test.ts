@@ -90,6 +90,8 @@ function assetView(overrides: Partial<MediaAssetView> = {}): MediaAssetView {
     filename: 'team.png',
     slug: 'team-a1b2c3',
     url: '/media/team-a1b2c3.png',
+    thumbUrl: '/media/team-a1b2c3.png?v=thumb',
+    coverUrl: '/media/team-a1b2c3.png?v=cover',
     mime: 'image/png',
     sizeBytes: PNG_BYTES.length,
     sha256: 'abc123',
@@ -222,7 +224,7 @@ describe('admin media server actions', () => {
       const admin = await seedAdmin();
       await setFullSession(admin);
       const asset = assetView();
-      mocks.createAsset.mockReturnValue(asset);
+      mocks.createAsset.mockResolvedValue(asset);
       const result = await mediaActions.uploadMediaAction(
         {},
         mediaForm({

@@ -51,7 +51,7 @@ export default async function AdminMediaPage() {
                   {/* Media is served from a public dynamic route with unknown dimensions. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={asset.url}
+                    src={asset.thumbUrl}
                     alt={asset.altEn ?? asset.filename}
                     loading="lazy"
                     width={96}

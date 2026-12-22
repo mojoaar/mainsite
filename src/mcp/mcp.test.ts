@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST, GET, DELETE } from '../app/api/mcp/route';
 import { POST as restCreateProject } from '../app/api/v1/projects/route';
@@ -542,12 +543,18 @@ describe('MCP /api/mcp', () => {
   it('round-trips project covers through create, update, and clear', async () => {
     await withTestDb(async () => {
       const tokens = await seedTokens();
-      const asset = createAsset({
+      const asset = await createAsset({
         filename: 'cover.png',
-        data: new Uint8Array([
-          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03,
-          0x04,
-        ]),
+        data: await sharp({
+          create: {
+            width: 16,
+            height: 12,
+            channels: 4,
+            background: { r: 20, g: 120, b: 220, alpha: 1 },
+          },
+        })
+          .png()
+          .toBuffer(),
         altEn: 'Cover EN',
       });
 
@@ -570,7 +577,7 @@ describe('MCP /api/mcp', () => {
       const projectId = created.structuredContent.id as number;
       expect(created.structuredContent.coverAssetId).toBe(asset.id);
       expect(created.structuredContent.coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Cover EN',
       });
 
@@ -580,7 +587,7 @@ describe('MCP /api/mcp', () => {
         locale: 'da',
       });
       expect(daRead.structuredContent.coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Cover DA',
       });
       expect(daRead.structuredContent.coverAssetId).toBeUndefined();

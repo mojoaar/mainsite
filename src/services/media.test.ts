@@ -1,27 +1,59 @@
+import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getDb } from '../db/client';
-import { assets, profile, projects } from '../db/schema';
+import { assetVariants, assets, profile, projects } from '../db/schema';
 import { resetTestDb, withTestDb } from '../db/test-db';
 import { AppError } from '../lib/errors';
 import {
   MEDIA_MAX_BYTES,
   assetAltForLocale,
   assetUrl,
+  assetVariantUrl,
   createAsset,
   deleteAsset,
   getAssetAdmin,
   getAssetContentByFilename,
+  getAssetVariantContent,
   listAssetsAdmin,
   resolveAssetViews,
   updateAssetAlt,
 } from './media';
 
-const PNG = new Uint8Array([
+const PNG = await sharp({
+  create: {
+    width: 16,
+    height: 12,
+    channels: 4,
+    background: { r: 20, g: 120, b: 220, alpha: 1 },
+  },
+})
+  .png()
+  .toBuffer();
+
+const JPEG = await sharp({
+  create: {
+    width: 16,
+    height: 12,
+    channels: 3,
+    background: { r: 220, g: 80, b: 40 },
+  },
+})
+  .jpeg()
+  .toBuffer();
+
+const WEBP = await sharp({
+  create: {
+    width: 16,
+    height: 12,
+    channels: 4,
+    background: { r: 40, g: 180, b: 90, alpha: 1 },
+  },
+})
+  .webp()
+  .toBuffer();
+
+const CORRUPT_PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
-]);
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
-const WEBP = new Uint8Array([
-  0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
 ]);
 const SVG = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
@@ -32,9 +64,13 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 afterEach(() => resetTestDb());
 
-function expectCode(fn: () => unknown, code: string, status: number): void {
+async function expectCode(
+  fn: () => unknown | Promise<unknown>,
+  code: string,
+  status: number,
+): Promise<void> {
   try {
-    fn();
+    await fn();
   } catch (error) {
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).code).toBe(code);
@@ -45,55 +81,74 @@ function expectCode(fn: () => unknown, code: string, status: number): void {
 }
 
 describe('media service', () => {
-  it('creates assets and maps canonical extensions via assetUrl', async () => {
-    await withTestDb(() => {
-      const png = createAsset({ filename: 'cover.png', data: PNG });
+  it('creates assets with thumb and cover variants and maps canonical URLs', async () => {
+    await withTestDb(async () => {
+      const png = await createAsset({ filename: 'cover.png', data: PNG });
       expect(png.mime).toBe('image/png');
       expect(png.url).toBe(`/media/${png.slug}.png`);
+      expect(png.thumbUrl).toBe(`${png.url}?v=thumb`);
+      expect(png.coverUrl).toBe(`${png.url}?v=cover`);
+      expect(assetVariantUrl(png, 'thumb')).toBe(png.thumbUrl);
+      expect(assetVariantUrl(png, 'cover')).toBe(png.coverUrl);
       expect(png.sizeBytes).toBe(PNG.length);
       expect(png.sha256).toMatch(/^[0-9a-f]{64}$/);
 
-      const jpeg = createAsset({ filename: 'photo.jpeg', data: JPEG });
+      const variantRows = getDb().select().from(assetVariants).all();
+      expect(variantRows).toHaveLength(2);
+      expect(variantRows.map((v) => v.variant).sort()).toEqual([
+        'cover',
+        'thumb',
+      ]);
+
+      const jpeg = await createAsset({ filename: 'photo.jpeg', data: JPEG });
       expect(jpeg.mime).toBe('image/jpeg');
       expect(jpeg.url.endsWith('.jpg')).toBe(true);
       expect(assetUrl({ slug: jpeg.slug, mime: jpeg.mime })).toBe(jpeg.url);
 
-      const webp = createAsset({ filename: 'hero.webp', data: WEBP });
+      const webp = await createAsset({ filename: 'hero.webp', data: WEBP });
       expect(webp.mime).toBe('image/webp');
       expect(webp.url.endsWith('.webp')).toBe(true);
     });
   });
 
-  it('rejects SVG, text, empty, and oversized data', async () => {
-    await withTestDb(() => {
-      expectCode(
+  it('rejects SVG, text, empty, oversized, and corrupt magic-valid data without leaving partial rows', async () => {
+    await withTestDb(async () => {
+      await expectCode(
         () => createAsset({ filename: 'x.svg', data: SVG }),
         'validation_error',
         422,
       );
-      expectCode(
+      await expectCode(
         () => createAsset({ filename: 'x.txt', data: TEXT }),
         'validation_error',
         422,
       );
-      expectCode(
+      await expectCode(
         () => createAsset({ filename: 'x.png', data: new Uint8Array() }),
         'validation_error',
         422,
       );
       const big = new Uint8Array(MEDIA_MAX_BYTES + 1);
       big.set(PNG);
-      expectCode(
+      await expectCode(
         () => createAsset({ filename: 'big.png', data: big }),
         'validation_error',
         422,
       );
+      await expectCode(
+        () => createAsset({ filename: 'corrupt.png', data: CORRUPT_PNG }),
+        'validation_error',
+        422,
+      );
+
+      expect(getDb().select().from(assets).all()).toHaveLength(0);
+      expect(getDb().select().from(assetVariants).all()).toHaveLength(0);
     });
   });
 
   it('normalizes alt text (trim, blank -> null) and enforces the limit', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({
+    await withTestDb(async () => {
+      const asset = await createAsset({
         filename: 'x.png',
         data: PNG,
         altEn: '  Hello  ',
@@ -102,7 +157,7 @@ describe('media service', () => {
       expect(asset.altEn).toBe('Hello');
       expect(asset.altDa).toBeNull();
 
-      expectCode(
+      await expectCode(
         () =>
           createAsset({ filename: 'y.png', data: PNG, altEn: 'a'.repeat(501) }),
         'validation_error',
@@ -112,8 +167,8 @@ describe('media service', () => {
   });
 
   it('sanitizes filenames to a safe basename and valid slug', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({
+    await withTestDb(async () => {
+      const asset = await createAsset({
         filename: '../../etc/passwd.png',
         data: PNG,
       });
@@ -121,15 +176,18 @@ describe('media service', () => {
       expect(asset.slug).toMatch(SLUG_PATTERN);
       expect(asset.slug.startsWith('passwd-')).toBe(true);
 
-      const two = createAsset({ filename: '../../etc/passwd.png', data: PNG });
+      const two = await createAsset({
+        filename: '../../etc/passwd.png',
+        data: PNG,
+      });
       expect(two.slug).not.toBe(asset.slug);
     });
   });
 
   it('trims a trailing hyphen at the slug truncation boundary', async () => {
-    await withTestDb(() => {
+    await withTestDb(async () => {
       // 92 'a's place the hyphen exactly at the 93-char slice boundary.
-      const asset = createAsset({
+      const asset = await createAsset({
         filename: `${'a'.repeat(92)}-cover.png`,
         data: PNG,
       });
@@ -139,14 +197,14 @@ describe('media service', () => {
         asset.url.slice('/media/'.length),
       );
       expect(content).not.toBeNull();
-      expect(new Uint8Array(content!.data)).toEqual(PNG);
+      expect(Buffer.from(content!.data)).toEqual(PNG);
     });
   });
 
   it('lists metadata newest first and never selects blob data', async () => {
-    await withTestDb(() => {
-      createAsset({ filename: 'a.png', data: PNG });
-      createAsset({ filename: 'b.png', data: PNG });
+    await withTestDb(async () => {
+      await createAsset({ filename: 'a.png', data: PNG });
+      await createAsset({ filename: 'b.png', data: PNG });
       const list = listAssetsAdmin();
       expect(list).toHaveLength(2);
       expect(list[0].filename).toBe('b.png');
@@ -163,8 +221,12 @@ describe('media service', () => {
   });
 
   it('updates alt text partially and clears with null', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({ filename: 'x.png', data: PNG, altEn: 'En' });
+    await withTestDb(async () => {
+      const asset = await createAsset({
+        filename: 'x.png',
+        data: PNG,
+        altEn: 'En',
+      });
       const updated = updateAssetAlt(asset.id, { altEn: 'New en' });
       expect(updated.altEn).toBe('New en');
       expect(updated.altDa).toBeNull();
@@ -173,14 +235,18 @@ describe('media service', () => {
       expect(cleared.altEn).toBeNull();
       expect(cleared.altDa).toBeNull();
 
-      expectCode(() => updateAssetAlt(9999, { altEn: 'x' }), 'not_found', 404);
+      await expectCode(
+        () => updateAssetAlt(9999, { altEn: 'x' }),
+        'not_found',
+        404,
+      );
     });
   });
 
   it('blocks delete for a project cover and profile avatar/favicon', async () => {
-    await withTestDb(() => {
+    await withTestDb(async () => {
       const now = new Date().toISOString();
-      const asset = createAsset({ filename: 'x.png', data: PNG });
+      const asset = await createAsset({ filename: 'x.png', data: PNG });
 
       getDb()
         .insert(projects)
@@ -193,7 +259,7 @@ describe('media service', () => {
           updatedAt: now,
         })
         .run();
-      expectCode(() => deleteAsset(asset.id), 'asset_in_use', 409);
+      await expectCode(() => deleteAsset(asset.id), 'asset_in_use', 409);
       getDb().delete(projects).run();
 
       getDb()
@@ -206,31 +272,33 @@ describe('media service', () => {
           avatarPath: asset.url,
         })
         .run();
-      expectCode(() => deleteAsset(asset.id), 'asset_in_use', 409);
+      await expectCode(() => deleteAsset(asset.id), 'asset_in_use', 409);
       getDb()
         .update(profile)
         .set({ avatarPath: null, faviconPath: asset.url })
         .run();
-      expectCode(() => deleteAsset(asset.id), 'asset_in_use', 409);
+      await expectCode(() => deleteAsset(asset.id), 'asset_in_use', 409);
     });
   });
 
-  it('deletes an unused asset', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({ filename: 'x.png', data: PNG });
+  it('deletes an unused asset and cascades its variants', async () => {
+    await withTestDb(async () => {
+      const asset = await createAsset({ filename: 'x.png', data: PNG });
+      expect(getDb().select().from(assetVariants).all()).toHaveLength(2);
       deleteAsset(asset.id);
       expect(getAssetAdmin(asset.id)).toBeNull();
+      expect(getDb().select().from(assetVariants).all()).toHaveLength(0);
     });
   });
 
   it('resolves content by filename and rejects wrong extension/traversal', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({ filename: 'x.png', data: PNG });
+    await withTestDb(async () => {
+      const asset = await createAsset({ filename: 'x.png', data: PNG });
       const filename = asset.url.slice('/media/'.length);
 
       const hit = getAssetContentByFilename(filename);
       expect(hit).not.toBeNull();
-      expect(new Uint8Array(hit!.data)).toEqual(PNG);
+      expect(Buffer.from(hit!.data)).toEqual(PNG);
       expect(hit!.mime).toBe('image/png');
 
       expect(getAssetContentByFilename(`${asset.slug}.jpg`)).toBeNull();
@@ -240,15 +308,54 @@ describe('media service', () => {
     });
   });
 
+  it('lazily generates and stores a missing variant for a legacy asset once', async () => {
+    await withTestDb(async () => {
+      const now = new Date().toISOString();
+      getDb()
+        .insert(assets)
+        .values({
+          slug: 'legacy-one',
+          filename: 'legacy.png',
+          mime: 'image/png',
+          sizeBytes: PNG.length,
+          sha256: 'a'.repeat(64),
+          data: PNG,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+
+      expect(getDb().select().from(assetVariants).all()).toHaveLength(0);
+
+      const first = await getAssetVariantContent('legacy-one.png', 'thumb');
+      expect(first).not.toBeNull();
+      expect(first!.mime).toBe('image/webp');
+      expect(getDb().select().from(assetVariants).all()).toHaveLength(1);
+
+      const second = await getAssetVariantContent('legacy-one.png', 'thumb');
+      expect(second).toEqual(first);
+      expect(getDb().select().from(assetVariants).all()).toHaveLength(1);
+
+      expect(
+        await getAssetVariantContent('legacy-one.jpg', 'thumb'),
+      ).toBeNull();
+      expect(await getAssetVariantContent('missing.png', 'thumb')).toBeNull();
+    });
+  });
+
   it('resolves asset views and localized alt text', async () => {
-    await withTestDb(() => {
-      const a = createAsset({
+    await withTestDb(async () => {
+      const a = await createAsset({
         filename: 'a.png',
         data: PNG,
         altEn: 'En',
         altDa: 'Da',
       });
-      const b = createAsset({ filename: 'b.png', data: PNG, altEn: 'Only en' });
+      const b = await createAsset({
+        filename: 'b.png',
+        data: PNG,
+        altEn: 'Only en',
+      });
       const map = resolveAssetViews([a.id, b.id, 9999]);
       expect(map.get(a.id)).toEqual({ en: 'En', da: 'Da', url: a.url });
       expect(map.get(b.id)).toEqual({ en: 'Only en', da: null, url: b.url });

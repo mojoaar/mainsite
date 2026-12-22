@@ -11,7 +11,7 @@ import {
   type LocalizedTranslationMap,
 } from './localized-content';
 import { recordRevision } from './revision-log';
-import { assetAltForLocale, getAssetAdmin } from './media';
+import { assetAltForLocale, assetVariantUrl, getAssetAdmin } from './media';
 import {
   localeSchema,
   parseOrThrow,
@@ -48,7 +48,10 @@ function resolveCoverImage(
   if (coverAssetId == null) return null;
   const asset = getAssetAdmin(coverAssetId);
   if (!asset) return null;
-  return { url: asset.url, alt: assetAltForLocale(asset, locale) };
+  return {
+    url: assetVariantUrl(asset, 'cover'),
+    alt: assetAltForLocale(asset, locale),
+  };
 }
 
 function toAdminProject(

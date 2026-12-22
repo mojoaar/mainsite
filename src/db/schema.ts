@@ -7,6 +7,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
 export const profile = sqliteTable('profile', {
@@ -262,3 +263,27 @@ export const backupRuns = sqliteTable('backup_runs', {
   }),
   error: text('error'),
 });
+
+export const assetVariants = sqliteTable(
+  'asset_variants',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    assetId: integer('asset_id')
+      .notNull()
+      .references(() => assets.id, { onDelete: 'cascade' }),
+    variant: text('variant', { enum: ['thumb', 'cover'] }).notNull(),
+    mime: text('mime').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    sha256: text('sha256').notNull(),
+    data: blob('data', { mode: 'buffer' }).notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_asset_variants_asset_variant').on(
+      table.assetId,
+      table.variant,
+    ),
+  ],
+);

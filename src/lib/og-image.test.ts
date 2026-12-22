@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getDb } from '../db/client';
 import { profile } from '../db/schema';
@@ -5,16 +6,23 @@ import { resetTestDb, withTestDb } from '../db/test-db';
 import { createAsset } from '../services/media';
 import { readAvatar, renderOgImage } from './og-image';
 
-const PNG = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
-]);
+const PNG = await sharp({
+  create: {
+    width: 16,
+    height: 12,
+    channels: 4,
+    background: { r: 20, g: 120, b: 220, alpha: 1 },
+  },
+})
+  .png()
+  .toBuffer();
 
 afterEach(() => resetTestDb());
 
 describe('readAvatar', () => {
   it('reads a profile avatar from the media library as a data URI', async () => {
     await withTestDb(async () => {
-      const asset = createAsset({ filename: 'avatar.png', data: PNG });
+      const asset = await createAsset({ filename: 'avatar.png', data: PNG });
       expect(asset.url).toMatch(/^\/media\/.+\.png$/);
       getDb()
         .insert(profile)

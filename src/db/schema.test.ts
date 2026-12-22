@@ -19,6 +19,7 @@ describe('database', () => {
         'socials',
         'projects',
         'assets',
+        'asset_variants',
         'project_translations',
         'experience',
         'experience_translations',
@@ -41,6 +42,7 @@ describe('database', () => {
           .all() as { name: string }[]
       ).map((r) => r.name);
       expect(indexes).toContain('idx_resource_samples_ts');
+      expect(indexes).toContain('idx_asset_variants_asset_variant');
     });
   });
   it('enforces unique project slug and foreign keys', async () => {

@@ -50,6 +50,13 @@
       "when": 1797880559130,
       "tag": "0006_media_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797951417881,
+      "tag": "0007_asset_variants",
+      "breakpoints": true
     }
   ]
 }

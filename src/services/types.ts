@@ -90,6 +90,8 @@ export interface MediaAssetView {
   filename: string;
   slug: string;
   url: string;
+  thumbUrl: string;
+  coverUrl: string;
   mime: string;
   sizeBytes: number;
   sha256: string;

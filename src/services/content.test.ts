@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getDb } from '../db/client';
 import {
@@ -47,9 +48,16 @@ import type { Actor } from './types';
 
 const actor: Actor = { type: 'token', id: 'tok_1' };
 
-const PNG = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
-]);
+const PNG = await sharp({
+  create: {
+    width: 16,
+    height: 12,
+    channels: 4,
+    background: { r: 20, g: 120, b: 220, alpha: 1 },
+  },
+})
+  .png()
+  .toBuffer();
 
 const baseProject: ProjectInput = {
   slug: 'alpha',
@@ -304,8 +312,8 @@ describe('content services', () => {
   });
 
   it('creates, updates, and clears project covers with locale alt fallback', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({
+    await withTestDb(async () => {
+      const asset = await createAsset({
         filename: 'cover.png',
         data: PNG,
         altEn: 'Cover EN',
@@ -316,33 +324,33 @@ describe('content services', () => {
       );
       expect(created.coverAssetId).toBe(asset.id);
       expect(getProject(created.id, { locale: 'en' })?.coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Cover EN',
       });
       // DA falls back to EN when the DA alt is missing.
       expect(getProject(created.id, { locale: 'da' })?.coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Cover EN',
       });
       expect(listProjects({ locale: 'en' })[0].coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Cover EN',
       });
 
       updateAssetAlt(asset.id, { altDa: 'Cover DA' });
       expect(getProject(created.id, { locale: 'da' })?.coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Cover DA',
       });
 
       // A cover with no alt text resolves to an empty alt string.
-      const bare = createAsset({ filename: 'bare.png', data: PNG });
+      const bare = await createAsset({ filename: 'bare.png', data: PNG });
       const two = createProject(
         { ...baseProject, slug: 'two', name: 'Two', coverAssetId: bare.id },
         actor,
       );
       expect(getProject(two.id, { locale: 'da' })?.coverImage).toEqual({
-        url: bare.url,
+        url: bare.coverUrl,
         alt: '',
       });
 
@@ -383,8 +391,8 @@ describe('content services', () => {
   });
 
   it('keeps the cover image for private projects while masking urls', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({
+    await withTestDb(async () => {
+      const asset = await createAsset({
         filename: 'private.png',
         data: PNG,
         altEn: 'Private cover',
@@ -404,15 +412,15 @@ describe('content services', () => {
       expect(view?.url).toBeNull();
       expect(view?.repoUrl).toBeNull();
       expect(view?.coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Private cover',
       });
     });
   });
 
   it('restores a project cover from a snapshot and rejects a missing cover asset', async () => {
-    await withTestDb(() => {
-      const asset = createAsset({
+    await withTestDb(async () => {
+      const asset = await createAsset({
         filename: 'restore.png',
         data: PNG,
         altEn: 'Restore cover',
@@ -430,7 +438,7 @@ describe('content services', () => {
       restoreRevision(del.id, actor);
       expect(getProjectAdmin(created.id)?.coverAssetId).toBe(asset.id);
       expect(getProject(created.id, { locale: 'en' })?.coverImage).toEqual({
-        url: asset.url,
+        url: asset.coverUrl,
         alt: 'Restore cover',
       });
 

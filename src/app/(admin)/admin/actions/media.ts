@@ -39,7 +39,7 @@ export async function uploadMediaAction(
     return { ok: false, error: 'Media must be 5 MB or smaller.' };
   }
   try {
-    const asset = createAsset({
+    const asset = await createAsset({
       filename: file.name,
       data: new Uint8Array(await file.arrayBuffer()),
       altEn: fieldString(formData, 'altEn'),

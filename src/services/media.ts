@@ -1,14 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { isUniqueConstraintError } from '../db/errors';
-import { assets, profile, projects } from '../db/schema';
+import { assetVariants, assets, profile, projects } from '../db/schema';
 import { AppError } from '../lib/errors';
 import {
   detectImageType,
   imageExtensionForMime,
   imageMimeFor,
 } from '../lib/image-types';
+import {
+  buildAssetVariants,
+  buildSingleAssetVariant,
+  type AssetVariantName,
+} from '../lib/image-variants';
 import {
   MAX_ASSET_ALT_LENGTH,
   MAX_ASSET_FILENAME_LENGTH,
@@ -43,12 +48,22 @@ export function assetUrl(asset: Pick<MediaAssetView, 'slug' | 'mime'>): string {
   return `/media/${asset.slug}${ext}`;
 }
 
+export function assetVariantUrl(
+  asset: Pick<MediaAssetView, 'slug' | 'mime'>,
+  variant: AssetVariantName,
+): string {
+  return `${assetUrl(asset)}?v=${variant}`;
+}
+
 function toView(row: AssetMetadata): MediaAssetView {
+  const url = assetUrl(row);
   return {
     id: row.id,
     filename: row.filename,
     slug: row.slug,
-    url: assetUrl(row),
+    url,
+    thumbUrl: `${url}?v=thumb`,
+    coverUrl: `${url}?v=cover`,
     mime: row.mime,
     sizeBytes: row.sizeBytes,
     sha256: row.sha256,
@@ -116,12 +131,12 @@ function makeSlug(filename: string): string {
   return `${base}-${suffix}`;
 }
 
-export function createAsset(input: {
+export async function createAsset(input: {
   filename: string;
   data: Uint8Array;
   altEn?: string | null;
   altDa?: string | null;
-}): MediaAssetView {
+}): Promise<MediaAssetView> {
   if (input.data.length === 0) {
     throw new AppError('validation_error', 422, 'Media must not be empty');
   }
@@ -144,32 +159,50 @@ export function createAsset(input: {
   const altEn = normalizeAlt(input.altEn);
   const altDa = normalizeAlt(input.altDa);
   const filename = sanitizeFilename(input.filename);
-  const sha256 = createHash('sha256')
-    .update(Buffer.from(input.data))
-    .digest('hex');
+  const rawBuffer = Buffer.from(input.data);
+  const processed = await buildAssetVariants(rawBuffer);
+  const sha256 = createHash('sha256').update(rawBuffer).digest('hex');
   const now = new Date().toISOString();
   const db = getDb();
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const slug = makeSlug(filename);
     try {
-      const inserted = db
-        .insert(assets)
-        .values({
-          slug,
-          filename,
-          mime,
-          sizeBytes: input.data.length,
-          sha256,
-          altEn,
-          altDa,
-          data: Buffer.from(input.data),
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning({ id: assets.id })
-        .get();
-      return getAssetAdmin(inserted.id) as MediaAssetView;
+      const insertedId = db.transaction((tx) => {
+        const inserted = tx
+          .insert(assets)
+          .values({
+            slug,
+            filename,
+            mime,
+            sizeBytes: input.data.length,
+            sha256,
+            altEn,
+            altDa,
+            data: rawBuffer,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({ id: assets.id })
+          .get();
+        tx.insert(assetVariants)
+          .values(
+            processed.variants.map((variant) => ({
+              assetId: inserted.id,
+              variant: variant.variant,
+              mime: variant.mime,
+              width: variant.width,
+              height: variant.height,
+              sizeBytes: variant.sizeBytes,
+              sha256: variant.sha256,
+              data: variant.data,
+              createdAt: now,
+            })),
+          )
+          .run();
+        return inserted.id;
+      });
+      return getAssetAdmin(insertedId) as MediaAssetView;
     } catch (error) {
       if (isUniqueConstraintError(error)) continue;
       throw error;
@@ -245,6 +278,79 @@ export function getAssetContentByFilename(
   if (!row) return null;
   if (imageExtensionForMime(row.mime) !== `.${ext}`) return null;
   return { data: row.data, mime: row.mime, sha256: row.sha256 };
+}
+
+export async function getAssetVariantContent(
+  filename: string,
+  variant: AssetVariantName,
+): Promise<{ data: Buffer; mime: string; sha256: string } | null> {
+  const match = MEDIA_FILENAME_PATTERN.exec(filename);
+  if (!match) return null;
+  const [, slug, ext] = match;
+  const db = getDb();
+  const asset = db
+    .select({ id: assets.id, mime: assets.mime })
+    .from(assets)
+    .where(eq(assets.slug, slug))
+    .get();
+  if (!asset) return null;
+  if (imageExtensionForMime(asset.mime) !== `.${ext}`) return null;
+
+  const existing = db
+    .select({
+      data: assetVariants.data,
+      mime: assetVariants.mime,
+      sha256: assetVariants.sha256,
+    })
+    .from(assetVariants)
+    .where(
+      and(
+        eq(assetVariants.assetId, asset.id),
+        eq(assetVariants.variant, variant),
+      ),
+    )
+    .get();
+  if (existing) return existing;
+
+  const raw = db
+    .select({ data: assets.data })
+    .from(assets)
+    .where(eq(assets.id, asset.id))
+    .get();
+  if (!raw) return null;
+
+  const generated = await buildSingleAssetVariant(raw.data, variant);
+  const now = new Date().toISOString();
+  db.insert(assetVariants)
+    .values({
+      assetId: asset.id,
+      variant: generated.variant,
+      mime: generated.mime,
+      width: generated.width,
+      height: generated.height,
+      sizeBytes: generated.sizeBytes,
+      sha256: generated.sha256,
+      data: generated.data,
+      createdAt: now,
+    })
+    .onConflictDoNothing()
+    .run();
+
+  const stored = db
+    .select({
+      data: assetVariants.data,
+      mime: assetVariants.mime,
+      sha256: assetVariants.sha256,
+    })
+    .from(assetVariants)
+    .where(
+      and(
+        eq(assetVariants.assetId, asset.id),
+        eq(assetVariants.variant, variant),
+      ),
+    )
+    .get();
+  return stored ?? null;
 }
 
 export function resolveAssetViews(

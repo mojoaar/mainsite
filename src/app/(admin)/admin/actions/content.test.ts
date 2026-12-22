@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_SESSION_COOKIE, createSession } from '../../../../auth/sessions';
 import { getDb } from '../../../../db/client';
@@ -64,9 +65,16 @@ vi.mock('next/cache', () => ({
 import * as actions from './content';
 import * as revisionActions from './revisions';
 
-const PNG = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
-]);
+const PNG = await sharp({
+  create: {
+    width: 16,
+    height: 12,
+    channels: 4,
+    background: { r: 20, g: 120, b: 220, alpha: 1 },
+  },
+})
+  .png()
+  .toBuffer();
 
 function formData(entries: Record<string, string>): FormData {
   const data = new FormData();
@@ -445,7 +453,7 @@ describe('admin content server actions', () => {
   it('parses coverAssetId from the project form and rejects a missing asset', async () => {
     await withActionTest(async () => {
       await signIn();
-      const asset = createAsset({
+      const asset = await createAsset({
         filename: 'cover.png',
         data: PNG,
         altEn: 'Cover',
