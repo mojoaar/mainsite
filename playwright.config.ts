@@ -38,6 +38,7 @@ export default defineConfig({
       TRUSTED_PROXY_HOPS: '1',
       BACKUP_ENABLED: 'false',
       BACKUP_DIR: 'e2e/.data/backups',
+      BACKUP_ENCRYPTION_KEY: '',
       BACKUP_WEBDAV_URL: '',
       BACKUP_WEBDAV_USERNAME: '',
       BACKUP_WEBDAV_PASSWORD: '',

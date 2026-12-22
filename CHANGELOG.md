@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional offsite backup compression and encryption (`BACKUP_ENCRYPTION_KEY`, >= 32 chars) using gzip + AES-256-GCM in a versioned envelope, uploading `.sqlite.gz.enc` to WebDAV/S3 while keeping local snapshots as raw `.sqlite` and warning in `/admin/backups` when offsite targets lack a key.
+- WebP image variants (`thumb` at max 320x320 and `cover` at max 1280x720, auto-rotated, no upscaling) generated via `sharp` at upload and lazily for pre-existing assets, served at `/media/<slug>.<ext>?v=thumb|cover` and used for project `coverImage.url`.
+- Media usage labels on `/admin/media` (project covers and profile avatar/favicon references) and a **Delete unused assets** bulk cleanup action with confirmation.
+- REST media endpoints (`GET/POST /api/v1/assets`, `GET/PATCH/DELETE /api/v1/assets/{id}`) and MCP media tools (`list_assets`, `get_asset`, `upload_asset`, `update_asset_alt`, `delete_asset`).
+- SQLite-backed rate limiting (`rate_limits` table) so auth and API counters survive restarts and are shared across processes using the same database.
+- Backup health status (`BACKUP_HEALTH_STALE_AFTER_HOURS`, default 36) surfaced on the admin dashboard, `/admin/backups`, `GET /api/v1/stats/backups`, and MCP `get_backup_status`.
+
+### Changed
+
+- Document backup encryption, live smoke runbook, media variants, usage cleanup, REST/MCP media endpoints, SQLite rate limiting, and backup health in `.env.example`, `docker-compose.yml`, `README.md`, and `/docs`, and set blank `BACKUP_ENCRYPTION_KEY` in `playwright.config.ts`.
+
+### Fixed
+
+- Isolate backup validation so `-wal` and `-shm` sidecar files are not left beside local backup snapshots.
+
 ## [1.2.1] - 2026-12-21
 
 ### Fixed

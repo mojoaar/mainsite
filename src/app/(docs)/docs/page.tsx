@@ -136,8 +136,9 @@ export default function DocsPage() {
                   </td>
                   <td>Public</td>
                   <td>
-                    Uploaded media assets from the admin library, served with
-                    immutable caching.
+                    Uploaded media assets from the admin library (and WebP{' '}
+                    <code>?v=thumb|cover</code> variants), served with immutable
+                    caching.
                   </td>
                 </tr>
                 <tr>
@@ -352,13 +353,14 @@ export default function DocsPage() {
                 <tr>
                   <td>Media</td>
                   <td>
-                    <code>assets</code>
+                    <code>assets</code>, <code>asset_variants</code>
                   </td>
                   <td>
                     PNG, JPEG, and WebP bytes stored as BLOBs with generated
                     slug, filename, MIME type, size, SHA-256, EN/DA alt text,
-                    and timestamps. Included automatically in backups, so media
-                    grows database and backup size.
+                    and timestamps, plus generated WebP <code>thumb</code> and{' '}
+                    <code>cover</code> variants. Included automatically in
+                    backups, so media grows database and backup size.
                   </td>
                 </tr>
                 <tr>
@@ -387,13 +389,13 @@ export default function DocsPage() {
                   <td>Operations</td>
                   <td>
                     <code>resource_samples</code>, <code>github_cache</code>,{' '}
-                    <code>backup_runs</code>
+                    <code>backup_runs</code>, <code>rate_limits</code>
                   </td>
                   <td>
                     Five-minute resource samples with 30-day retention, six-hour
-                    GitHub activity and star caches, and backup run history with
+                    GitHub activity and star caches, backup run history with
                     trigger, filename, checksum, per-target status, and safe
-                    error code.
+                    error code, and persistent SQLite rate-limit counters.
                   </td>
                 </tr>
               </tbody>
@@ -460,9 +462,9 @@ export default function DocsPage() {
             <li>
               <strong>Dashboard:</strong> built-in Resources cards, Storage
               breakdown, Resource trends charts for 24 hours, 7 days, or 30
-              days, an optional Umami panel, and recent changes. Trend charts
-              scale each series from its minimum to maximum with matching axis
-              labels.
+              days, backup health status, an optional Umami panel, and recent
+              changes. Trend charts scale each series from its minimum to
+              maximum with matching axis labels.
             </li>
             <li>
               <strong>Projects, Experience, Skills:</strong> list, create, edit,
@@ -483,15 +485,18 @@ export default function DocsPage() {
             <li>
               <strong>Media:</strong> upload PNG, JPEG, or WebP images up to 5
               MB at <code>/admin/media</code>, edit EN and DA alt text, copy the
-              generated immutable URL, and delete assets. Assets in use as a
-              project cover or profile avatar/favicon cannot be deleted.
+              generated immutable URL, see where each asset is used, bulk-delete
+              unreferenced assets with <strong>Delete unused assets</strong>,
+              and delete individual unused assets. Assets in use as a project
+              cover or profile avatar/favicon cannot be deleted.
             </li>
             <li>
-              <strong>Backups:</strong> at <code>/admin/backups</code>, create a
-              backup now, download local backups, browse configured WebDAV or S3
-              targets with their resolved paths, restore local or remote backups
-              after typing RESTORE, and review recent runs with per-target
-              status.
+              <strong>Backups:</strong> at <code>/admin/backups</code>, view
+              backup health status (and any unencrypted offsite warning), create
+              a backup now, download local backups, browse configured WebDAV or
+              S3 targets with their resolved paths, restore local or remote
+              backups after typing RESTORE, and review recent runs with
+              per-target status.
             </li>
             <li>
               <strong>Revisions:</strong> filter snapshots by entity type or ID
@@ -541,12 +546,13 @@ export default function DocsPage() {
               be 12 to 256 characters; spaces count. Passwords are hashed with
               Argon2id, existing shorter passwords keep working until changed,
               and admin login errors are generic. Repeated failures are rate
-              limited in process memory by client IP, username, and pending
-              session. Username and pending-session keys are hashed with
-              HMAC-SHA256 keyed by <code>SESSION_SECRET</code> through{' '}
-              <code>rateKey</code>, so those keys never store a plaintext value;
-              IP-address and numeric admin-id keys stay plaintext in memory. All
-              rate-limit counters reset on restart.
+              limited in SQLite (<code>rate_limits</code>) by client IP,
+              username, and pending session, so counters survive restarts and
+              are shared across processes using the same database. Username and
+              pending-session keys are hashed with HMAC-SHA256 keyed by{' '}
+              <code>SESSION_SECRET</code> through <code>rateKey</code>, so those
+              keys never store a plaintext value; IP-address and numeric
+              admin-id keys stay plaintext in the table.
             </li>
             <li>
               <strong>Usernames:</strong> admin usernames are capped at 256
@@ -721,6 +727,27 @@ export default function DocsPage() {
                 </tr>
                 <tr>
                   <td>
+                    <code>GET, POST /assets</code>
+                  </td>
+                  <td>read / write</td>
+                  <td>
+                    List media assets (write tokens include usage references) or
+                    upload multipart <code>file</code> (PNG, JPEG, WebP up to 5
+                    MB).
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>GET, PATCH, DELETE /assets/{'{id}'}</code>
+                  </td>
+                  <td>read / write</td>
+                  <td>
+                    Read asset metadata (write tokens include usage), update
+                    EN/DA alt text, or delete an unused asset.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
                     <code>GET /revisions</code>
                   </td>
                   <td>write</td>
@@ -735,6 +762,15 @@ export default function DocsPage() {
                   </td>
                   <td>write</td>
                   <td>Restore a snapshot and record a new revision.</td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>GET /stats/backups</code>
+                  </td>
+                  <td>read</td>
+                  <td>
+                    Backup health status and the 20 most recent backup runs.
+                  </td>
                 </tr>
                 <tr>
                   <td>
@@ -797,15 +833,17 @@ curl -s -H "Authorization: Bearer mst_..." \\
             Projects accept <code>coverAssetId</code> (a positive media asset
             ID, or <code>null</code> to clear the cover) on create and update.
             Public and read-token project responses include{' '}
-            <code>coverImage</code> as <code>{'{ url, alt }'}</code> or{' '}
-            <code>null</code>, with alt text in the requested locale and English
-            fallback, and omit <code>coverAssetId</code>. Write-token and admin
-            project reads include both <code>coverAssetId</code> and{' '}
-            <code>coverImage</code>. A missing cover asset ID is rejected with{' '}
-            <code>validation_error</code>. There are no media upload REST
-            endpoints in this version. <code>GET /me</code> is unchanged: its
-            project objects still contain only <code>name</code>,{' '}
+            <code>coverImage</code> as <code>{'{ url, alt }'}</code> (using the{' '}
+            <code>cover</code> WebP variant{' '}
+            <code>{'/media/<slug>.<ext>?v=cover'}</code>) or <code>null</code>,
+            with alt text in the requested locale and English fallback, and omit{' '}
+            <code>coverAssetId</code>. Write-token and admin project reads
+            include both <code>coverAssetId</code> and <code>coverImage</code>.
+            A missing cover asset ID is rejected with{' '}
+            <code>validation_error</code>. <code>GET /me</code> is unchanged:
+            its project objects still contain only <code>name</code>,{' '}
             <code>url</code>, and <code>description</code>, with no cover image.
+            <code>GET /api/v1/health</code> stays minimal and unauthenticated.
           </p>
           <p>
             Patching <code>searchConsoleVerification</code> replaces the entire
@@ -833,8 +871,10 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <code>list_projects</code>, <code>get_project</code>,{' '}
             <code>list_experience</code>, <code>get_experience</code>,{' '}
             <code>list_skills</code>, <code>get_skill</code>,{' '}
-            <code>get_resource_stats</code>, <code>get_storage_stats</code>,{' '}
-            <code>get_stats_overview</code>, and <code>get_stats_pages</code>.
+            <code>list_assets</code>, <code>get_asset</code>,{' '}
+            <code>get_backup_status</code>, <code>get_resource_stats</code>,{' '}
+            <code>get_storage_stats</code>, <code>get_stats_overview</code>, and{' '}
+            <code>get_stats_pages</code>.
           </p>
           <p>
             Write tools require write scope: <code>update_profile</code>,{' '}
@@ -844,19 +884,21 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <code>delete_experience</code>, <code>reorder_experience</code>,{' '}
             <code>create_skill</code>, <code>update_skill</code>,{' '}
             <code>delete_skill</code>, <code>reorder_skills</code>,{' '}
+            <code>upload_asset</code> (base64 <code>dataBase64</code> up to 5 MB
+            decoded), <code>update_asset_alt</code>, <code>delete_asset</code>,{' '}
             <code>list_revisions</code>, and <code>restore_revision</code>.{' '}
             <code>get_profile</code> with <code>locale: all</code> also requires
-            write scope.
+            write scope, and <code>list_assets</code>/<code>get_asset</code>{' '}
+            include usage references for write tokens.
           </p>
           <p>
             <code>create_project</code> and <code>update_project</code> accept{' '}
             <code>coverAssetId</code> (positive media asset ID, or{' '}
             <code>null</code> to clear the cover). Project tool results include{' '}
-            <code>coverImage</code> as <code>{'{ url, alt }'}</code> or{' '}
-            <code>null</code> with locale alt fallback; write-token and admin
-            results also include <code>coverAssetId</code>. There are no media
-            upload or media management MCP tools in this version; uploads use
-            the admin media library.
+            <code>coverImage</code> as <code>{'{ url, alt }'}</code> (using the{' '}
+            <code>cover</code> variant) or <code>null</code> with locale alt
+            fallback; write-token and admin results also include{' '}
+            <code>coverAssetId</code>. Assets have no revision history.
           </p>
           <p>
             Tools return structured JSON content and set <code>isError</code>{' '}
@@ -1172,6 +1214,29 @@ curl -s -H "Authorization: Bearer mst_..." \\
                 </tr>
                 <tr>
                   <td>
+                    <code>BACKUP_HEALTH_STALE_AFTER_HOURS</code>
+                  </td>
+                  <td>No, default 36</td>
+                  <td>
+                    Hours (1-8760) after the latest successful backup before
+                    backup health is marked stale.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>BACKUP_ENCRYPTION_KEY</code>
+                  </td>
+                  <td>No, optional</td>
+                  <td>
+                    Passphrase (at least 32 characters) for offsite gzip +
+                    AES-256-GCM encryption. Sensitive; never logged. When set,
+                    offsite copies are uploaded as <code>.sqlite.gz.enc</code>.
+                    Losing or changing this key makes existing encrypted offsite
+                    copies unrecoverable.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
                     <code>BACKUP_WEBDAV_URL</code>,{' '}
                     <code>BACKUP_WEBDAV_USERNAME</code>,{' '}
                     <code>BACKUP_WEBDAV_PASSWORD</code>,{' '}
@@ -1355,11 +1420,12 @@ gh workflow list`}</code>
             Each run uses the better-sqlite3 online backup API to write a
             consistent raw SQLite snapshot named{' '}
             <code>mainsite-YYYYMMDD-HHMMSS.sqlite</code>, then validates it with
-            SQLite <code>integrity_check</code> and a required-table check
-            before publishing it. Snapshots are stored in{' '}
-            <code>BACKUP_DIR</code>, defaulting to a <code>backups</code> folder
-            next to <code>DATABASE_PATH</code>; Docker Compose sets{' '}
-            <code>/data/backups</code> inside the persistent{' '}
+            SQLite <code>integrity_check</code> and a required-table check in an
+            isolated validation step so no stale <code>-wal</code> or{' '}
+            <code>-shm</code> sidecar files remain beside snapshots. Snapshots
+            are stored in <code>BACKUP_DIR</code>, defaulting to a{' '}
+            <code>backups</code> folder next to <code>DATABASE_PATH</code>;
+            Docker Compose sets <code>/data/backups</code> inside the persistent{' '}
             <code>site-data</code> volume. Local snapshots older than{' '}
             <code>BACKUP_LOCAL_RETENTION_DAYS</code> (default 14) are pruned
             after each run, always keeping the newest local backup. Optional
@@ -1370,7 +1436,12 @@ gh workflow list`}</code>
             safe error code. Failures on one target, including invalid target
             configuration, are recorded per target and never fail, roll back, or
             remove the local backup, skip healthy targets, or leave the run row
-            unfinished.
+            unfinished. Backup health is computed from <code>backup_runs</code>{' '}
+            and <code>BACKUP_HEALTH_STALE_AFTER_HOURS</code> (default 36) and
+            surfaced on <code>/admin</code>, <code>/admin/backups</code>,{' '}
+            <code>GET /api/v1/stats/backups</code> (read scope), and MCP{' '}
+            <code>get_backup_status</code>; <code>/api/v1/health</code> stays
+            minimal.
           </p>
           <p>
             The admin page <code>/admin/backups</code> lists local backups and
@@ -1378,9 +1449,15 @@ gh workflow list`}</code>
             snapshots, shows each target&apos;s resolved path, and lets an admin
             browse remote backups from configured targets. Restoring from a
             remote target downloads the selected object to a temporary file in
-            the local backup directory, validates it before replacing any local
-            copy with the same filename, then runs the same validated restore as
-            a local snapshot.
+            the local backup directory, decrypts and decompresses{' '}
+            <code>.sqlite.gz.enc</code> if encrypted (using the local{' '}
+            <code>mainsite-YYYYMMDD-HHMMSS.sqlite</code> base name), validates
+            it before replacing any local copy with the same filename, then runs
+            the same validated restore as a local snapshot. Legacy raw remote{' '}
+            <code>.sqlite</code> backups still restore when{' '}
+            <code>BACKUP_ENCRYPTION_KEY</code> is set or unset, while encrypted{' '}
+            <code>.sqlite.gz.enc</code> restores are rejected safely when{' '}
+            <code>BACKUP_ENCRYPTION_KEY</code> is missing or wrong.
           </p>
           <h3>Restore behavior and risks</h3>
           <ul>
@@ -1450,14 +1527,46 @@ BACKUP_WEBDAV_PATH=/mainsite-backups/`}</code>
             safe status codes.
           </p>
           <p>
-            <strong>Sensitive contents:</strong> backups are complete database
-            snapshots and include password hashes, TOTP secrets and
-            recovery-code hashes, API token hashes, sessions, all content, and
-            uploaded media. Keep the local volume and every offsite target
-            private and encrypted at rest, and use HTTPS endpoints with TLS.
-            Snapshots are uncompressed and unencrypted by the app; at-rest and
-            transport protection rely on the volume and destination.
+            <strong>Sensitive contents and encryption:</strong> backups are
+            complete database snapshots and include password hashes, TOTP
+            secrets and recovery-code hashes, API token hashes, sessions, all
+            content, and uploaded media. Keep the local volume and every offsite
+            target private and encrypted at rest, and use HTTPS endpoints with
+            TLS. Local snapshots remain raw <code>.sqlite</code> files. When{' '}
+            <code>BACKUP_ENCRYPTION_KEY</code> (at least 32 characters) is set,
+            offsite copies are gzipped and encrypted with AES-256-GCM in a
+            versioned envelope and uploaded as{' '}
+            <code>mainsite-YYYYMMDD-HHMMSS.sqlite.gz.enc</code>.{' '}
+            <code>/admin/backups</code> warns when an offsite target is
+            configured without <code>BACKUP_ENCRYPTION_KEY</code>. Keep the key
+            backed up securely: losing it makes encrypted offsite copies
+            unrecoverable, and changing it strands older encrypted copies unless
+            you keep the previous key to restore them.
           </p>
+          <h3>Live smoke checklist</h3>
+          <p>
+            Run manual offsite smoke tests only with throwaway staging data and
+            a disposable <code>BACKUP_WEBDAV_PATH</code> or{' '}
+            <code>BACKUP_S3_PREFIX</code> (for example{' '}
+            <code>/mainsite-smoke/</code>); never use production backup paths or
+            commit real credentials:
+          </p>
+          <ol>
+            <li>
+              Set a test <code>BACKUP_ENCRYPTION_KEY</code> (at least 32
+              characters) and a disposable remote path/prefix.
+            </li>
+            <li>
+              Trigger <strong>Create backup</strong> on{' '}
+              <code>/admin/backups</code> and verify a{' '}
+              <code>.sqlite.gz.enc</code> object appears under Browse.
+            </li>
+            <li>
+              Restore from that remote <code>.sqlite.gz.enc</code> backup in
+              staging and verify content and admin login work.
+            </li>
+            <li>Delete the smoke objects and folder from the remote target.</li>
+          </ol>
           <h3>Manual CLI backups</h3>
           <p>
             SQLite runs in WAL mode, so do not copy only <code>site.db</code>{' '}
@@ -1490,19 +1599,26 @@ docker compose start app`}</code>
         <section id="media">
           <h2>Media library</h2>
           <p>
-            The admin media library at <code>/admin/media</code> is the upload
-            surface for public images. Uploads accept PNG, JPEG, and WebP only
-            (detected from file bytes) up to 5 MB and reject empty files or
-            other formats. The admin server action body limit is{' '}
-            <code>6mb</code> in <code>next.config.ts</code> to cover 5 MB plus
+            The admin media library at <code>/admin/media</code>, along with
+            REST and MCP media endpoints, manages public images. Uploads accept
+            PNG, JPEG, and WebP only (detected from file bytes) up to 5 MB and
+            reject empty files or other formats. The admin server action and
+            REST multipart body limit is <code>6mb</code> to cover 5 MB plus
             multipart overhead.
           </p>
           <ul>
             <li>
-              <strong>Assets and URLs:</strong> each upload gets a generated
-              unique slug and a public URL <code>{'/media/<slug>.<ext>'}</code>{' '}
-              that can be copied from the media page. The public route serves
-              the stored bytes with <code>ETag</code> and{' '}
+              <strong>Assets, variants, and URLs:</strong> each upload gets a
+              generated unique slug and a public URL{' '}
+              <code>{'/media/<slug>.<ext>'}</code> that can be copied from the
+              media page. At upload, <code>sharp</code> generates auto-rotated
+              WebP variants without upscaling: <code>thumb</code> (max 320x320,
+              served at <code>{'/media/<slug>.<ext>?v=thumb'}</code>) and{' '}
+              <code>cover</code> (max 1280x720, served at{' '}
+              <code>{'/media/<slug>.<ext>?v=cover'}</code>), while the base URL
+              preserves the original bytes. Pre-existing assets generate their
+              requested variant lazily and persist it in SQLite. The public
+              route serves originals and variants with <code>ETag</code> and{' '}
               <code>Cache-Control: public, max-age=31536000, immutable</code>,
               so assets are immutable at their URL. Updating alt text does not
               change the URL.
@@ -1513,21 +1629,28 @@ docker compose start app`}</code>
               <code>null</code>.
             </li>
             <li>
-              <strong>Storage and backups:</strong> assets are stored as BLOBs
-              in the SQLite <code>assets</code> table, so they are included in
-              database backups automatically and grow the database, WAL, and
-              backup sizes. There is no resizing, thumbnail generation, GIF/SVG
-              support, or external image storage in this version.
+              <strong>Storage and backups:</strong> assets and variants are
+              stored as BLOBs in SQLite (<code>assets</code> and{' '}
+              <code>asset_variants</code>), so they are included in database
+              backups automatically and grow the database, WAL, and backup
+              sizes. There is no revision history for assets, and no GIF, SVG,
+              external storage, or image transforms beyond <code>thumb</code>{' '}
+              and <code>cover</code>.
             </li>
             <li>
-              <strong>Delete guard:</strong> assets in use as a project cover or
-              as the profile avatar or favicon URL cannot be deleted; the
-              service rejects the delete with an in-use error. Clear the
-              reference first, then delete.
+              <strong>Usage and delete guard:</strong> <code>/admin/media</code>{' '}
+              displays where each asset is referenced and offers{' '}
+              <strong>Delete unused assets</strong> with confirmation to
+              bulk-delete unreferenced assets. Individual assets in use as a
+              project cover or as the profile avatar or favicon URL cannot be
+              deleted; the service rejects the delete with{' '}
+              <code>409 asset_in_use</code>. Clear the reference first, then
+              delete.
             </li>
             <li>
               <strong>Project covers:</strong> project forms include a Cover
-              image selector. Public project cards render the cover using the
+              image selector. Public project cards render the <code>cover</code>{' '}
+              variant (<code>{'/media/<slug>.<ext>?v=cover'}</code>) using the
               asset alt text for the current locale with English fallback. REST
               and MCP project inputs accept <code>coverAssetId</code> (positive
               asset ID, or <code>null</code> to clear) and responses include{' '}
@@ -1545,9 +1668,14 @@ docker compose start app`}</code>
               settings form.
             </li>
             <li>
-              <strong>Limits:</strong> the admin UI is the only upload surface
-              in this version; there are no media upload or management REST/MCP
-              endpoints.
+              <strong>REST and MCP:</strong> REST exposes{' '}
+              <code>GET/POST /api/v1/assets</code> and{' '}
+              <code>GET/PATCH/DELETE /api/v1/assets/{'{id}'}</code>, and MCP
+              exposes <code>list_assets</code>, <code>get_asset</code>,{' '}
+              <code>upload_asset</code> (base64 up to 5 MB decoded),{' '}
+              <code>update_asset_alt</code>, and <code>delete_asset</code>. Read
+              tokens see asset metadata; write tokens see usage references and
+              can upload, edit alt text, or delete unused assets.
             </li>
           </ul>
         </section>
@@ -1586,16 +1714,17 @@ npm run e2e`}</code>
             seeded GitHub cache fixture, and requires <code>npm run build</code>{' '}
             first (CI builds before e2e; a local full e2e run also needs a
             build, or the spec skips with a message). The Playwright config sets{' '}
-            <code>BACKUP_ENABLED=false</code> and pins{' '}
-            <code>BACKUP_DIR=e2e/.data/backups</code> so the scheduler stays off
-            and cleanup is deterministic, while the admin backups spec still
-            exercises manual backup and restore against the seeded e2e database
-            (local backups live in <code>e2e/.data/backups</code> and are
-            cleaned on each prepare). axe WCAG 2 A/AA scans run inside e2e
-            against the 404 (EN/DA), segment error, global error, and GitHub
-            calendar screens. Dead legacy CSS was removed from{' '}
-            <code>src/app/globals.css</code> while keeping the shared primitives
-            and admin, docs, status, and seasonal styles.
+            <code>BACKUP_ENABLED=false</code>,{' '}
+            <code>BACKUP_ENCRYPTION_KEY=&apos;&apos;</code>, and pins{' '}
+            <code>BACKUP_DIR=e2e/.data/backups</code> so the scheduler stays
+            off, ambient keys are ignored, and cleanup is deterministic, while
+            the admin backups spec still exercises manual backup and restore
+            against the seeded e2e database (local backups live in{' '}
+            <code>e2e/.data/backups</code> and are cleaned on each prepare). axe
+            WCAG 2 A/AA scans run inside e2e against the 404 (EN/DA), segment
+            error, global error, and GitHub calendar screens. Dead legacy CSS
+            was removed from <code>src/app/globals.css</code> while keeping the
+            shared primitives and admin, docs, status, and seasonal styles.
           </p>
           <p>
             The version in <code>package.json</code> is shown in the health

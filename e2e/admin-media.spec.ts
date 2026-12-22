@@ -231,4 +231,26 @@ test('shows asset usage, guards in-use delete, and cleans up unused assets', asy
   await expect(unusedCard).toHaveCount(0);
   await expect(coverCard).toHaveCount(1);
   await expect(page.getByTestId('media-cleanup-button')).toHaveCount(0);
+
+  // Clean up: delete the project, then the remaining asset.
+  await page.goto('/admin/projects');
+  const projectRow = page.locator('[data-testid="project-row"]', {
+    hasText: 'Usage Test Project',
+  });
+  await projectRow
+    .getByRole('button', { name: 'Delete Usage Test Project' })
+    .click();
+  await projectRow
+    .getByRole('button', { name: 'Confirm delete Usage Test Project' })
+    .click();
+  await expect(projectRow).toHaveCount(0);
+
+  await page.goto('/admin/media');
+  await coverCard
+    .getByRole('button', { name: 'Delete apple-touch-icon.png' })
+    .click();
+  await coverCard
+    .getByRole('button', { name: 'Confirm delete apple-touch-icon.png' })
+    .click();
+  await expect(page.getByTestId('media-asset-card')).toHaveCount(0);
 });
