@@ -1,4 +1,7 @@
+import { asc, count, eq, lte } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
+import { getDb, hasOpenDb } from '../db/client';
+import { rateLimits } from '../db/schema';
 import { getEnv } from '../lib/env';
 
 export const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
@@ -14,15 +17,6 @@ export const REENROLL_CONFIRM_IP_LIMIT = SECOND_FACTOR_IP_LIMIT;
 export const REAUTH_USER_LIMIT = PASSWORD_USER_LIMIT;
 export const REAUTH_IP_LIMIT = PASSWORD_IP_LIMIT;
 
-interface RateLimitWindow {
-  count: number;
-  resetAt: number;
-}
-
-// shortcut: in-process fixed window, resets on restart; move to SQLite if multi-instance
-const windows = new Map<string, RateLimitWindow>();
-const PRUNE_THRESHOLD = 2_048;
-
 export function rateKey(scope: string, value: string): string {
   const digest = createHmac('sha256', getEnv().SESSION_SECRET)
     .update(value)
@@ -31,26 +25,9 @@ export function rateKey(scope: string, value: string): string {
 }
 
 export function rateLimitKeyCount(): number {
-  return windows.size;
-}
-
-function pruneExpired(now: number): void {
-  if (windows.size <= PRUNE_THRESHOLD) return;
-  for (const [key, window] of windows) {
-    if (window.resetAt <= now) windows.delete(key);
-  }
-}
-
-function evictEarliest(): void {
-  let earliestKey: string | null = null;
-  let earliestResetAt = Infinity;
-  for (const [key, window] of windows) {
-    if (window.resetAt < earliestResetAt) {
-      earliestResetAt = window.resetAt;
-      earliestKey = key;
-    }
-  }
-  if (earliestKey !== null) windows.delete(earliestKey);
+  if (!hasOpenDb()) return 0;
+  const row = getDb().select({ count: count() }).from(rateLimits).get();
+  return row?.count ?? 0;
 }
 
 export function isRateLimited(
@@ -58,13 +35,16 @@ export function isRateLimited(
   limit: number,
   now = Date.now(),
 ): boolean {
-  pruneExpired(now);
-  const window = windows.get(key);
-  if (!window || window.resetAt <= now) {
-    if (window) windows.delete(key);
-    return false;
-  }
-  return window.count >= limit;
+  const db = getDb();
+  return db.transaction((tx) => {
+    tx.delete(rateLimits).where(lte(rateLimits.resetAt, now)).run();
+    const row = tx
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(eq(rateLimits.key, key))
+      .get();
+    return row ? row.count >= limit : false;
+  });
 }
 
 export function recordRateLimitFailure(
@@ -72,18 +52,43 @@ export function recordRateLimitFailure(
   now = Date.now(),
   windowMs = RATE_LIMIT_WINDOW_MS,
 ): void {
-  pruneExpired(now);
-  const window = windows.get(key);
-  if (!window || window.resetAt <= now) {
-    if (!window && windows.size >= MAX_RATE_LIMIT_KEYS) evictEarliest();
-    windows.set(key, { count: 1, resetAt: now + windowMs });
-    return;
-  }
-  window.count += 1;
+  const db = getDb();
+  db.transaction((tx) => {
+    tx.delete(rateLimits).where(lte(rateLimits.resetAt, now)).run();
+    const existing = tx
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(eq(rateLimits.key, key))
+      .get();
+    if (!existing) {
+      const total =
+        tx.select({ count: count() }).from(rateLimits).get()?.count ?? 0;
+      if (total >= MAX_RATE_LIMIT_KEYS) {
+        const earliest = tx
+          .select({ key: rateLimits.key })
+          .from(rateLimits)
+          .orderBy(asc(rateLimits.resetAt), asc(rateLimits.key))
+          .limit(1)
+          .get();
+        if (earliest) {
+          tx.delete(rateLimits).where(eq(rateLimits.key, earliest.key)).run();
+        }
+      }
+      tx.insert(rateLimits)
+        .values({ key, count: 1, resetAt: now + windowMs })
+        .run();
+      return;
+    }
+    tx.update(rateLimits)
+      .set({ count: existing.count + 1 })
+      .where(eq(rateLimits.key, key))
+      .run();
+  });
 }
 
 export function resetRateLimits(): void {
-  windows.clear();
+  if (!hasOpenDb()) return;
+  getDb().delete(rateLimits).run();
 }
 
 export function clientIpFromHeaders(headers: Headers, hops: number): string {

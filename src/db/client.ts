@@ -38,6 +38,10 @@ function createDb(): Db {
   }) as unknown as Db;
 }
 
+export function hasOpenDb(): boolean {
+  return Boolean(globalDb.__mainsiteDb?.$client.open);
+}
+
 export function getDb(): Db {
   if (!globalDb.__mainsiteDb) globalDb.__mainsiteDb = createDb();
   return globalDb.__mainsiteDb;

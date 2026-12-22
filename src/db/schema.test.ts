@@ -33,6 +33,7 @@ describe('database', () => {
         'github_cache',
         'resource_samples',
         'backup_runs',
+        'rate_limits',
       ]) {
         expect(names).toContain(table);
       }
@@ -43,6 +44,7 @@ describe('database', () => {
       ).map((r) => r.name);
       expect(indexes).toContain('idx_resource_samples_ts');
       expect(indexes).toContain('idx_asset_variants_asset_variant');
+      expect(indexes).toContain('idx_rate_limits_reset_at');
     });
   });
   it('enforces unique project slug and foreign keys', async () => {

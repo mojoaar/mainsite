@@ -287,3 +287,13 @@ export const assetVariants = sqliteTable(
     ),
   ],
 );
+
+export const rateLimits = sqliteTable(
+  'rate_limits',
+  {
+    key: text('key').primaryKey(),
+    count: integer('count').notNull(),
+    resetAt: integer('reset_at').notNull(),
+  },
+  (table) => [index('idx_rate_limits_reset_at').on(table.resetAt)],
+);

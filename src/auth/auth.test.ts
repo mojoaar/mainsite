@@ -1,6 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { generate } from 'otplib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -898,16 +896,6 @@ describe('client IP and rate limits', () => {
         2,
       ),
     ).toBe('198.51.100.7');
-  });
-
-  it('documents the in-process fixed-window limitation', () => {
-    const source = readFileSync(
-      path.join(process.cwd(), 'src/auth/rate-limit.ts'),
-      'utf8',
-    );
-    expect(source).toContain(
-      'shortcut: in-process fixed window, resets on restart; move to SQLite if multi-instance',
-    );
   });
 
   it('rate limits failed password logins per username', async () => {
