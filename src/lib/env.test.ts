@@ -81,6 +81,20 @@ describe('getEnv', () => {
     expect(env.BACKUP_DIR).toBeUndefined();
     expect(env.BACKUP_WEBDAV_URL).toBeUndefined();
     expect(env.BACKUP_S3_BUCKET).toBeUndefined();
+    expect(env.BACKUP_HEALTH_STALE_AFTER_HOURS).toBe(36);
+  });
+  it('validates BACKUP_HEALTH_STALE_AFTER_HOURS bounds and integer coercion', () => {
+    Object.assign(process.env, {
+      ...base,
+      BACKUP_HEALTH_STALE_AFTER_HOURS: '48',
+    });
+    expect(getEnv().BACKUP_HEALTH_STALE_AFTER_HOURS).toBe(48);
+    process.env.BACKUP_HEALTH_STALE_AFTER_HOURS = '0';
+    expect(() => getEnv()).toThrow(/BACKUP_HEALTH_STALE_AFTER_HOURS/);
+    process.env.BACKUP_HEALTH_STALE_AFTER_HOURS = '8761';
+    expect(() => getEnv()).toThrow(/BACKUP_HEALTH_STALE_AFTER_HOURS/);
+    process.env.BACKUP_HEALTH_STALE_AFTER_HOURS = '12.5';
+    expect(() => getEnv()).toThrow(/BACKUP_HEALTH_STALE_AFTER_HOURS/);
   });
   it('disables backups when BACKUP_ENABLED=false', () => {
     Object.assign(process.env, { ...base, BACKUP_ENABLED: 'false' });

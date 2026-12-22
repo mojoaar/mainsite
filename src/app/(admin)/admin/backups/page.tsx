@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireAdminOrRedirect } from '../../../../auth/require-admin';
+import BackupHealthCard from '../../../../components/admin/BackupHealthCard';
 import {
   CreateBackupButton,
   RestoreBackupForm,
 } from '../../../../components/admin/BackupControls';
+import { getBackupHealth } from '../../../../services/backup-health';
 import {
   listBackupRuns,
   listLocalBackups,
@@ -61,6 +63,7 @@ export default async function AdminBackupsPage({
   const { target } = await searchParams;
   const localBackups = listLocalBackups();
   const runs = listBackupRuns();
+  const backupHealth = getBackupHealth();
   const summaries = safeSummaries();
   const hasConfiguredOffsite = summaries.some((summary) => summary.configured);
   const hasEncryptionKey = (() => {
@@ -102,6 +105,8 @@ export default async function AdminBackupsPage({
         Create and restore database backups. A local copy is kept on disk, and
         optional WebDAV or S3 targets store copies offsite.
       </p>
+
+      <BackupHealthCard health={backupHealth} />
 
       <section className="admin-card" aria-labelledby="create-backup-heading">
         <h2 id="create-backup-heading">Create backup</h2>

@@ -4,6 +4,7 @@ import { POST, GET, DELETE } from '../app/api/mcp/route';
 import { POST as restCreateProject } from '../app/api/v1/projects/route';
 import { PATCH as restUpdateProject } from '../app/api/v1/projects/[id]/route';
 import { resetTestDb, withTestDb } from '../db/test-db';
+import { recordBackupRun } from '../services/backups';
 import { createAsset, updateAssetAlt } from '../services/media';
 import { insertResourceSample } from '../lib/resources';
 import content from '../seed/content.json';
@@ -41,6 +42,7 @@ const CONTENT_TOOLS = [
   'restore_revision',
   'get_resource_stats',
   'get_storage_stats',
+  'get_backup_status',
   'get_stats_overview',
   'get_stats_pages',
   'list_assets',
@@ -1243,6 +1245,38 @@ describe('MCP /api/mcp', () => {
       });
       expect(deleted.isError).toBe(false);
       expect(deleted.structuredContent).toEqual({ ok: true });
+    });
+  });
+
+  it('reads backup health and recent runs via get_backup_status', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      process.env.BACKUP_DIR = '/tmp/nonexistent-backup-dir-mcp-test';
+      try {
+        recordBackupRun({
+          trigger: 'manual',
+          filename: 'mainsite-20261222-100000.sqlite',
+          sizeBytes: 456,
+          sha256: 'def',
+          localStatus: 'ok',
+          startedAt: new Date().toISOString(),
+          finishedAt: new Date().toISOString(),
+        });
+
+        const res = await callTool(tokens.readToken, 'get_backup_status', {});
+        expect(res.isError).toBe(false);
+        expect(res.structuredContent.health).toMatchObject({
+          status: 'ok',
+          enabled: true,
+          localBackupCount: 0,
+          staleAfterHours: 36,
+        });
+        expect(res.structuredContent.runs).toHaveLength(1);
+        const runs = res.structuredContent.runs as Array<{ filename: string }>;
+        expect(runs[0].filename).toBe('mainsite-20261222-100000.sqlite');
+      } finally {
+        delete process.env.BACKUP_DIR;
+      }
     });
   });
 });

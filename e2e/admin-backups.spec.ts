@@ -77,6 +77,7 @@ test('backups page fits a 390px viewport without horizontal scroll', async ({
     await expect(
       page.getByRole('heading', { name: 'Backups', level: 1 }),
     ).toBeVisible();
+    await expect(page.getByTestId('backup-health-card')).toBeVisible();
     // Unconfigured targets have no Browse link and show a clear message.
     await expect(page.getByRole('link', { name: 'Browse' })).toHaveCount(0);
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({

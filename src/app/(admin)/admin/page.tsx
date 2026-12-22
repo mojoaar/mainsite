@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { requireAdminOrRedirect } from '../../../auth/require-admin';
+import BackupHealthCard from '../../../components/admin/BackupHealthCard';
 import ResourceCards from '../../../components/admin/stats/ResourceCards';
 import ResourceCharts from '../../../components/admin/stats/ResourceCharts';
 import StoragePanel from '../../../components/admin/stats/StoragePanel';
 import UmamiPanel from '../../../components/admin/stats/UmamiPanel';
+import { getBackupHealth } from '../../../services/backup-health';
 import { listRevisions } from '../../../services/revision-log';
 import {
   containerTimezone,
@@ -38,6 +40,7 @@ export default async function AdminDashboardPage({
   const range: StatsRange = parsedRange.success ? parsedRange.data : '24h';
   const timezone = containerTimezone();
   const resources = getResourceStats(range);
+  const backupHealth = getBackupHealth();
   const revisions = listRevisions(undefined, 10);
 
   return (
@@ -45,6 +48,7 @@ export default async function AdminDashboardPage({
       <h1>Dashboard</h1>
       <p className="admin-muted">Signed in as {admin.username}.</p>
 
+      <BackupHealthCard health={backupHealth} />
       <ResourceCards resources={resources} timezone={timezone} />
       <StoragePanel storage={resources.storage} />
       <ResourceCharts

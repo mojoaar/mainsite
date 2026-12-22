@@ -2,6 +2,8 @@ import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import { z, ZodError } from 'zod';
 import { scopeAllows, tokenActor, type TokenPrincipal } from '../auth/bearer';
 import { AppError } from '../lib/errors';
+import { getBackupHealth } from '../services/backup-health';
+import { listBackupRuns } from '../services/backups';
 import {
   createExperience,
   deleteExperience,
@@ -542,6 +544,16 @@ export function registerTools(
       inputSchema: emptyInput,
     },
     runTool(() => getStorageStats()),
+  );
+
+  server.registerTool(
+    'get_backup_status',
+    {
+      description:
+        'Read backup health status and the 20 most recent backup runs. Required: none. Returns { health, runs } with safe status data only (no target URLs, credentials, or raw error messages). Read scope.',
+      inputSchema: emptyInput,
+    },
+    runTool(() => ({ health: getBackupHealth(), runs: listBackupRuns(20) })),
   );
 
   server.registerTool(

@@ -23,6 +23,8 @@ import {
   PATCH as experiencePatch,
 } from './experience/[id]/route';
 import { POST as experienceReorderPost } from './experience/reorder/route';
+import { recordBackupRun } from '../../../services/backups';
+import { GET as backupStatsGet } from './stats/backups/route';
 import { GET as healthGet } from './health/route';
 import { GET as assetListGet, POST as assetPost } from './assets/route';
 import {
@@ -1829,6 +1831,47 @@ describe('API v1 assets', () => {
         }),
       );
       expect(malformedRes.status).toBe(422);
+    });
+  });
+
+  it('requires read auth and returns backup health and recent runs from GET /api/v1/stats/backups', async () => {
+    await withTestDb(async () => {
+      const tokens = await seedTokens();
+      process.env.BACKUP_DIR = '/tmp/nonexistent-backup-dir-api-test';
+      try {
+        const unauth = await backupStatsGet(
+          makeRequest('GET', '/api/v1/stats/backups'),
+        );
+        expect(unauth.status).toBe(401);
+
+        recordBackupRun({
+          trigger: 'scheduled',
+          filename: 'mainsite-20261222-100000.sqlite',
+          sizeBytes: 123,
+          sha256: 'abc',
+          localStatus: 'ok',
+          startedAt: new Date().toISOString(),
+          finishedAt: new Date().toISOString(),
+        });
+
+        const res = await backupStatsGet(
+          makeRequest('GET', '/api/v1/stats/backups', {
+            token: tokens.readToken,
+          }),
+        );
+        expect(res.status).toBe(200);
+        const body = await res.json();
+        expect(body.health).toMatchObject({
+          status: 'ok',
+          enabled: true,
+          localBackupCount: 0,
+          staleAfterHours: 36,
+        });
+        expect(body.runs).toHaveLength(1);
+        expect(body.runs[0].filename).toBe('mainsite-20261222-100000.sqlite');
+      } finally {
+        delete process.env.BACKUP_DIR;
+      }
     });
   });
 });

@@ -51,6 +51,12 @@ const envSchema = z.object({
     .min(1)
     .max(3650)
     .default(30),
+  BACKUP_HEALTH_STALE_AFTER_HOURS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(8760)
+    .default(36),
   BACKUP_WEBDAV_URL: z.string().optional(),
   BACKUP_WEBDAV_USERNAME: z.string().optional(),
   BACKUP_WEBDAV_PASSWORD: z.string().optional(),
