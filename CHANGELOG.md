@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
 ### Added
 
 - Optional offsite backup compression and encryption (`BACKUP_ENCRYPTION_KEY`, >= 32 chars) using gzip + AES-256-GCM in a versioned envelope, uploading `.sqlite.gz.enc` to WebDAV/S3 while keeping local snapshots as raw `.sqlite` and warning in `/admin/backups` when offsite targets lack a key.
