@@ -109,6 +109,28 @@
       }
     },
     {
+      "slug": "kilder",
+      "name": "kilder",
+      "url": "https://kilder.johansen.foo",
+      "repoUrl": "https://github.com/mojoaar/kilder",
+      "visibility": "public",
+      "description": {
+        "en": "Self-hosted news aggregator with scraping, personal RSS/Atom feeds, REST API, MCP server, admin dashboard, and PWA UI.",
+        "da": "Selvhostet nyhedsaggregator med scraping, personlige RSS/Atom-feeds, REST-API, MCP-server, admin-dashboard og PWA-brugerflade."
+      }
+    },
+    {
+      "slug": "mainsite",
+      "name": "mainsite",
+      "url": "https://johansen.foo",
+      "repoUrl": "https://github.com/mojoaar/mainsite",
+      "visibility": "public",
+      "description": {
+        "en": "Personal site and admin CMS built with Next.js, SQLite, REST API, and MCP server.",
+        "da": "Personlig side og admin-CMS bygget med Next.js, SQLite, REST-API og MCP-server."
+      }
+    },
+    {
       "slug": "mindmatrix",
       "name": "mindmatrix",
       "url": "https://mindmatrix.johansen.foo",
@@ -128,6 +150,17 @@
       "description": {
         "en": "Self-hosted web remote-access gateway with browser-based SSH terminal and VNC desktop sessions, Proxmox VE integration, MFA, API keys, and themes. Built with Next.js.",
         "da": "Selvhostet web-baseret remote-access-gateway med SSH-terminal og VNC-desktop i browseren, Proxmox VE-integration, MFA, API-nøgler og temaer. Bygget med Next.js."
+      }
+    },
+    {
+      "slug": "rimfrost",
+      "name": "rimfrost",
+      "url": "https://github.com/mojoaar/rimfrost",
+      "repoUrl": null,
+      "visibility": "public",
+      "description": {
+        "en": "Cold, not grey. Four Nordic themes for OpenCode, Ghostty, and the web, in dark and light.",
+        "da": "Kold, ikke grå. Fire nordiske temaer til OpenCode, Ghostty og nettet i mørk og lys udgave."
       }
     },
     {

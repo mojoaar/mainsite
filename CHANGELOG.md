@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - REST media endpoints (`GET/POST /api/v1/assets`, `GET/PATCH/DELETE /api/v1/assets/{id}`) and MCP media tools (`list_assets`, `get_asset`, `upload_asset`, `update_asset_alt`, `delete_asset`).
 - SQLite-backed rate limiting (`rate_limits` table) so auth and API counters survive restarts and are shared across processes using the same database.
 - Backup health status (`BACKUP_HEALTH_STALE_AFTER_HOURS`, default 36) surfaced on the admin dashboard, `/admin/backups`, `GET /api/v1/stats/backups`, and MCP `get_backup_status`.
+- Three additional seeded projects in `src/seed/content.json` (`kilder`, `mainsite`, and `rimfrost`).
 
 ### Changed
 

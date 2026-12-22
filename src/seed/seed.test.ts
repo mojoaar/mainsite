@@ -24,18 +24,18 @@ function count(
 }
 
 describe('seed', () => {
-  it('seeds profile, 4 socials, 9 projects, 8 roles, 36 skills with EN+DA', async () => {
+  it('seeds profile, 4 socials, 12 projects, 8 roles, 36 skills with EN+DA', async () => {
     await withTestDb((db) => {
       const output = runSeed(process.env.DATABASE_PATH!);
       expect(output).toContain(
-        'seed: inserted profile, 9 projects, 8 experience, 36 skills',
+        'seed: inserted profile, 12 projects, 8 experience, 36 skills',
       );
 
       expect(count(db, 'profile')).toBe(1);
       expect(count(db, 'profile_translations')).toBe(2);
       expect(count(db, 'socials')).toBe(4);
-      expect(count(db, 'projects')).toBe(9);
-      expect(count(db, 'project_translations')).toBe(18);
+      expect(count(db, 'projects')).toBe(12);
+      expect(count(db, 'project_translations')).toBe(24);
       // Live /me and home currently list 36 skills and 8 roles.
       expect(count(db, 'experience')).toBe(8);
       expect(count(db, 'experience_translations')).toBe(16);
@@ -62,8 +62,11 @@ describe('seed', () => {
         'https://echo.johansen.foo',
         'https://github.com/mojoaar/hucore',
         'https://github.com/mojoaar/icloud-mailflow',
+        'https://kilder.johansen.foo',
+        'https://johansen.foo',
         'https://mindmatrix.johansen.foo',
         'https://github.com/mojoaar/pillar',
+        'https://github.com/mojoaar/rimfrost',
         'https://github.com/mojoaar/rtop',
         'https://github.com/mojoaar/sigrun',
       ]);
@@ -103,7 +106,7 @@ describe('seed', () => {
       const second = runSeed(dbPath);
       expect(second).toContain('seed skipped: profile exists');
       expect(count(db, 'profile')).toBe(1);
-      expect(count(db, 'projects')).toBe(9);
+      expect(count(db, 'projects')).toBe(12);
       expect(count(db, 'experience')).toBe(8);
       expect(count(db, 'skills')).toBe(36);
       const profile = db.prepare('SELECT name FROM profile').get() as {
@@ -134,7 +137,7 @@ describe('seed', () => {
            FROM projects p`,
         )
         .all() as { id: number; en: string | null; da: string | null }[];
-      expect(projects).toHaveLength(9);
+      expect(projects).toHaveLength(12);
       for (const project of projects) {
         expect(project.en).toBeTruthy();
         expect(project.da).toBeTruthy();

@@ -337,7 +337,7 @@ describe('MCP /api/mcp', () => {
         slug: string;
         translations?: unknown;
       }[];
-      expect(readProjects).toHaveLength(8);
+      expect(readProjects).toHaveLength(11);
       expect(readProjects.some((project) => project.slug === 'pillar')).toBe(
         false,
       );
@@ -359,7 +359,7 @@ describe('MCP /api/mcp', () => {
         published: boolean;
         translations: unknown;
       }[];
-      expect(writeProjects).toHaveLength(9);
+      expect(writeProjects).toHaveLength(12);
       const pillarAdmin = writeProjects.find(
         (project) => project.slug === 'pillar',
       );

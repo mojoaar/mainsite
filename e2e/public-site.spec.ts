@@ -26,8 +26,8 @@ for (const { path, lang, otherPath, otherLang } of locales) {
       await expect(page.locator('#skills')).toBeInViewport();
 
       const projects = page.locator('#projects article');
-      await expect(projects).toHaveCount(9);
-      await expect(page.locator('#projects a[href]')).toHaveCount(11);
+      await expect(projects).toHaveCount(12);
+      await expect(page.locator('#projects a[href]')).toHaveCount(16);
       const echoProject = projects.filter({ hasText: 'echo' });
       await expect(echoProject).toHaveCount(1);
       await expect(
@@ -163,7 +163,7 @@ test('/me returns the JSON contract with headers', async ({ request }) => {
     'mastodon',
     'github',
   ]);
-  expect(body.projects).toHaveLength(9);
+  expect(body.projects).toHaveLength(12);
   expect(Object.keys(body.projects[0])).toEqual(['name', 'url', 'description']);
   expect(
     body.projects.find((p: { name: string }) => p.name === 'rtop').url,

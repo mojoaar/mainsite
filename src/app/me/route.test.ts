@@ -45,7 +45,7 @@ describe('GET /me', () => {
         'mastodon',
         'github',
       ]);
-      expect(body.projects).toHaveLength(9);
+      expect(body.projects).toHaveLength(12);
       expect(
         body.projects.find((p: { name: string }) => p.name === 'rtop').url,
       ).toBe('https://github.com/mojoaar/rtop');
@@ -101,7 +101,7 @@ describe('GET /me', () => {
       ).run();
       const res = await GET(new Request('http://localhost/me'));
       const body = await res.json();
-      expect(body.projects).toHaveLength(8);
+      expect(body.projects).toHaveLength(11);
       expect(
         body.projects.some((p: { name: string }) => p.name === 'pillar'),
       ).toBe(false);

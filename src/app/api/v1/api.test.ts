@@ -715,7 +715,7 @@ describe('API v1 projects', () => {
       );
       expect(readListRes.status).toBe(200);
       const readList = await readListRes.json();
-      expect(readList).toHaveLength(8);
+      expect(readList).toHaveLength(11);
       expect(
         readList.some((project: { slug: string }) => project.slug === 'pillar'),
       ).toBe(false);
@@ -736,7 +736,7 @@ describe('API v1 projects', () => {
       );
       expect(writeListRes.status).toBe(200);
       const writeList = await writeListRes.json();
-      expect(writeList).toHaveLength(9);
+      expect(writeList).toHaveLength(12);
       const pillarAdmin = writeList.find(
         (project: { slug: string }) => project.slug === 'pillar',
       );
@@ -942,7 +942,7 @@ describe('API v1 projects', () => {
       const allIds = (await allRes.json()).map(
         (project: { id: number }) => project.id,
       );
-      expect(allIds).toHaveLength(10);
+      expect(allIds).toHaveLength(13);
       const reversed = [...allIds].reverse();
       const reorderRes = await projectReorderPost(
         makeRequest('POST', '/api/v1/projects/reorder', {
