@@ -166,3 +166,33 @@ export interface AdminSkill extends SkillView {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface ServiceTranslation {
+  title: string | null;
+  description: string | null;
+}
+
+export interface ServiceView {
+  id: number;
+  name: string;
+  sortOrder: number;
+  published: boolean;
+  title: string | null;
+  description: string | null;
+}
+
+export interface AdminService extends ServiceView {
+  translations: Record<Locale, ServiceTranslation>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContactMessage {
+  id: number;
+  name: string;
+  email: string;
+  message: string;
+  locale: Locale;
+  createdAt: string;
+  readAt: string | null;
+}

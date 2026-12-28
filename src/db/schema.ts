@@ -21,7 +21,15 @@ export const profile = sqliteTable('profile', {
   sourceRepoUrl: text('source_repo_url'),
   enabledSections: text('enabled_sections', { mode: 'json' })
     .$type<string[]>()
-    .default(['home', 'projects', 'about', 'experience', 'skills']),
+    .default([
+      'home',
+      'services',
+      'projects',
+      'about',
+      'experience',
+      'skills',
+      'contact',
+    ]),
   designDirection: text('design_direction').default('original'),
   searchConsoleVerification: text('search_console_verification', {
     mode: 'json',
@@ -144,6 +152,38 @@ export const skillTranslations = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.skillId, table.locale] })],
 );
+
+export const services = sqliteTable('services', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull(),
+  published: integer('published', { mode: 'boolean' }).default(sql`1`),
+  createdAt: text('created_at'),
+  updatedAt: text('updated_at'),
+});
+
+export const serviceTranslations = sqliteTable(
+  'service_translations',
+  {
+    serviceId: integer('service_id')
+      .notNull()
+      .references(() => services.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    title: text('title'),
+    description: text('description'),
+  },
+  (table) => [primaryKey({ columns: [table.serviceId, table.locale] })],
+);
+
+export const contactMessages = sqliteTable('contact_messages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  message: text('message').notNull(),
+  locale: text('locale').notNull(),
+  createdAt: text('created_at').notNull(),
+  readAt: text('read_at'),
+});
 
 export const revisions = sqliteTable(
   'revisions',

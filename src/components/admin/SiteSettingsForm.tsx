@@ -10,10 +10,12 @@ import { LocaleTabs } from './LocaleTabs';
 
 const SECTIONS = [
   { id: 'home', label: 'Home' },
+  { id: 'services', label: 'Services' },
   { id: 'projects', label: 'Projects' },
   { id: 'about', label: 'About' },
   { id: 'experience', label: 'Experience' },
   { id: 'skills', label: 'Skills' },
+  { id: 'contact', label: 'Contact' },
 ] as const;
 
 export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {

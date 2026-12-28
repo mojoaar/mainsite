@@ -80,6 +80,12 @@ try {
     const insertSkillTranslation = sqlite.prepare(
       'INSERT INTO skill_translations (skill_id, locale, label) VALUES (@skillId, @locale, @label)',
     );
+    const insertService = sqlite.prepare(
+      'INSERT INTO services (name, sort_order, published, created_at, updated_at) VALUES (@name, @sortOrder, 1, @now, @now)',
+    );
+    const insertServiceTranslation = sqlite.prepare(
+      'INSERT INTO service_translations (service_id, locale, title, description) VALUES (@serviceId, @locale, @title, @description)',
+    );
 
     sqlite.transaction(() => {
       const { profile, profileTranslations, socials, projects } = content;
@@ -146,9 +152,24 @@ try {
           });
         }
       });
+      content.services.forEach((service, sortOrder) => {
+        const info = insertService.run({
+          name: service.name,
+          sortOrder,
+          now,
+        });
+        for (const locale of ['en', 'da']) {
+          insertServiceTranslation.run({
+            serviceId: info.lastInsertRowid,
+            locale,
+            title: service.title?.[locale] ?? null,
+            description: service.description?.[locale] ?? null,
+          });
+        }
+      });
     })();
     console.log(
-      `seed: inserted profile, ${content.projects.length} projects, ${content.experience.length} experience, ${content.skills.length} skills`,
+      `seed: inserted profile, ${content.projects.length} projects, ${content.experience.length} experience, ${content.skills.length} skills, ${content.services.length} services`,
     );
   }
 } finally {

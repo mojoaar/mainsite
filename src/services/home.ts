@@ -1,11 +1,16 @@
 import { listExperience } from './experience';
 import { listProjects } from './projects';
-import { getRequestProfile, getRequestSkills } from './public-reads';
+import {
+  getRequestProfile,
+  getRequestServices,
+  getRequestSkills,
+} from './public-reads';
 import type {
   ExperienceView,
   Locale,
   ProjectView,
   PublicProfile,
+  ServiceView,
   SkillView,
 } from './types';
 
@@ -14,6 +19,7 @@ export interface HomeContent {
   projects: ProjectView[];
   experience: ExperienceView[];
   skills: SkillView[];
+  services: ServiceView[];
 }
 
 export function getHomeContent(locale: Locale): HomeContent {
@@ -22,5 +28,6 @@ export function getHomeContent(locale: Locale): HomeContent {
     projects: listProjects({ locale }),
     experience: listExperience({ locale }),
     skills: getRequestSkills(locale),
+    services: getRequestServices(locale),
   };
 }

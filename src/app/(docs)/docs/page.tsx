@@ -62,9 +62,9 @@ export default function DocsPage() {
               <h3>Public site</h3>
               <p>
                 English at <code>/</code>, Danish at <code>/da</code>. One-page
-                profile with projects, about, experience, and skills, plus
-                optional GitHub activity with a GitHub link in the top
-                navigation.
+                profile with services, projects, about, experience, skills, and
+                a contact form, plus optional GitHub activity with a GitHub link
+                in the top navigation.
               </p>
             </div>
             <div className="docs-card">
@@ -191,17 +191,18 @@ export default function DocsPage() {
           <p>
             The public page is rendered dynamically from SQLite and localized
             with next-intl. Content sections are controlled by the{' '}
-            <code>enabledSections</code> setting: Home, Projects, About,
-            Experience, and Skills. When Home is disabled the page still keeps a
-            single accessible <code>h1</code>. When <code>GITHUB_TOKEN</code> is
-            configured, the top navigation also links to the GitHub section.
+            <code>enabledSections</code> setting: Home, Services, Projects,
+            About, Experience, Skills, and Contact. When Home is disabled the
+            page still keeps a single accessible <code>h1</code>. When{' '}
+            <code>GITHUB_TOKEN</code> is configured, the top navigation also
+            links to the GitHub section.
           </p>
           <p>
             Public pages stay dynamic and are not cached across requests. Within
-            one request, metadata, layout, and home rendering share profile and
-            skills reads through request-scoped React <code>cache</code>, while
-            mutations, REST, and MCP continue calling the uncached services
-            directly.
+            one request, metadata, layout, and home rendering share profile,
+            skills, and services reads through request-scoped React{' '}
+            <code>cache</code>, while mutations, REST, and MCP continue calling
+            the uncached services directly.
           </p>
           <ul>
             <li>
@@ -241,6 +242,16 @@ export default function DocsPage() {
             <li>
               <strong>Skills:</strong> an ordered list of skill names with an
               optional localized label override.
+            </li>
+            <li>
+              <strong>Services:</strong> an ordered list of offering cards with
+              an optional localized title and description.
+            </li>
+            <li>
+              <strong>Contact:</strong> a public contact form that stores
+              submissions in SQLite with a honeypot and per-IP rate limiting.
+              Messages appear only in the admin inbox and are not exposed
+              through REST or MCP.
             </li>
             <li>
               <strong>Seasonal effects:</strong> in December the page shows
@@ -342,7 +353,9 @@ export default function DocsPage() {
                     <code>projects</code>, <code>project_translations</code>,{' '}
                     <code>experience</code>,{' '}
                     <code>experience_translations</code>, <code>skills</code>,{' '}
-                    <code>skill_translations</code>
+                    <code>skill_translations</code>, <code>services</code>,{' '}
+                    <code>service_translations</code>,{' '}
+                    <code>contact_messages</code>
                   </td>
                   <td>
                     Slugs, ordering, visibility or publication state, dates,
@@ -431,9 +444,9 @@ export default function DocsPage() {
           <h3>Visibility rules</h3>
           <ul>
             <li>
-              <code>published: false</code> projects, experience, and skills are
-              hidden from public pages, <code>/me</code>, and read tokens. Write
-              tokens and admin views see drafts.
+              <code>published: false</code> projects, services, experience, and
+              skills are hidden from public pages, <code>/me</code>, and read
+              tokens. Write tokens and admin views see drafts.
             </li>
             <li>
               Private projects are published but appear publicly as Private with
@@ -467,10 +480,16 @@ export default function DocsPage() {
               maximum with matching axis labels.
             </li>
             <li>
-              <strong>Projects, Experience, Skills:</strong> list, create, edit,
-              delete, reorder, publish or unpublish, and edit EN and DA content.
-              Project forms include a Cover image selector fed by the media
-              library. Validation errors preserve unsaved form values.
+              <strong>Projects, Services, Experience, Skills:</strong> list,
+              create, edit, delete, reorder, publish or unpublish, and edit EN
+              and DA content. Project forms include a Cover image selector fed
+              by the media library. Validation errors preserve unsaved form
+              values.
+            </li>
+            <li>
+              <strong>Messages:</strong> read contact submissions in the admin
+              inbox, mark them read or unread, and delete them. Contact
+              submissions are not exposed through REST or MCP.
             </li>
             <li>
               <strong>Site and Profile:</strong> edit site settings, profile
@@ -530,11 +549,12 @@ export default function DocsPage() {
             <code>/admin/enroll</code>, <code>/admin/site</code>,{' '}
             <code>/admin/profile</code>, <code>/admin/projects</code>,{' '}
             <code>/admin/media</code>, <code>/admin/experience</code>,{' '}
-            <code>/admin/skills</code>, <code>/admin/revisions</code>,{' '}
+            <code>/admin/skills</code>, <code>/admin/services</code>,{' '}
+            <code>/admin/messages</code>, <code>/admin/revisions</code>,{' '}
             <code>/admin/tokens</code>, <code>/admin/backups</code>, and{' '}
             <code>/admin/account</code>, plus the authenticated avatar endpoint{' '}
             <code>/admin/avatar</code>, with create and edit pages nested under
-            projects, experience, and skills.
+            projects, services, experience, and skills.
           </p>
         </section>
 
@@ -727,6 +747,17 @@ export default function DocsPage() {
                 </tr>
                 <tr>
                   <td>
+                    <code>/services</code>, <code>/services/{'{id}'}</code>,{' '}
+                    <code>/services/reorder</code>
+                  </td>
+                  <td>read / write</td>
+                  <td>
+                    Same list, create, read, update, delete, and reorder
+                    operations for services.
+                  </td>
+                </tr>
+                <tr>
+                  <td>
                     <code>GET, POST /assets</code>
                   </td>
                   <td>read / write</td>
@@ -871,6 +902,7 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <code>list_projects</code>, <code>get_project</code>,{' '}
             <code>list_experience</code>, <code>get_experience</code>,{' '}
             <code>list_skills</code>, <code>get_skill</code>,{' '}
+            <code>list_services</code>, <code>get_service</code>,{' '}
             <code>list_assets</code>, <code>get_asset</code>,{' '}
             <code>get_backup_status</code>, <code>get_resource_stats</code>,{' '}
             <code>get_storage_stats</code>, <code>get_stats_overview</code>, and{' '}
@@ -884,6 +916,8 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <code>delete_experience</code>, <code>reorder_experience</code>,{' '}
             <code>create_skill</code>, <code>update_skill</code>,{' '}
             <code>delete_skill</code>, <code>reorder_skills</code>,{' '}
+            <code>create_service</code>, <code>update_service</code>,{' '}
+            <code>delete_service</code>, <code>reorder_services</code>,{' '}
             <code>upload_asset</code> (base64 <code>dataBase64</code> up to 5 MB
             decoded), <code>update_asset_alt</code>, <code>delete_asset</code>,{' '}
             <code>list_revisions</code>, and <code>restore_revision</code>.{' '}
@@ -1014,20 +1048,21 @@ curl -s -H "Authorization: Bearer mst_..." \\
           <h2>GitHub integration</h2>
           <p>
             When <code>GITHUB_TOKEN</code> is set, the public page adds a
-            compact GitHub section after Skills (before the footer). It uses the
-            profile handle and server-side GitHub GraphQL to show contributions,
-            commits, pull requests, issues, reviews, current streak, followers,
-            public repositories, a contribution heatmap labeled as a region with
-            a group summary and localized day labels, top languages, and recent
-            repositories. Without the token, or when GitHub is unavailable, the
-            section is omitted without an error. The section streams in after
-            the rest of the page through a Suspense boundary, so GitHub latency
-            does not block first paint. Results are cached in SQLite for six
-            hours with stale-while-revalidate rendering: fresh entries return
-            immediately, stale entries render immediately while one background
-            refresh per key runs, and missing entries wait for one shared fetch.
-            Fetch failures keep stale data or omit the section without an error,
-            and requests time out after four seconds.
+            compact GitHub section after Contact (before the footer). It uses
+            the profile handle and server-side GitHub GraphQL to show
+            contributions, commits, pull requests, issues, reviews, current
+            streak, followers, public repositories, a contribution heatmap
+            labeled as a region with a group summary and localized day labels,
+            top languages, and recent repositories. Without the token, or when
+            GitHub is unavailable, the section is omitted without an error. The
+            section streams in after the rest of the page through a Suspense
+            boundary, so GitHub latency does not block first paint. Results are
+            cached in SQLite for six hours with stale-while-revalidate
+            rendering: fresh entries return immediately, stale entries render
+            immediately while one background refresh per key runs, and missing
+            entries wait for one shared fetch. Fetch failures keep stale data or
+            omit the section without an error, and requests time out after four
+            seconds.
           </p>
           <p>
             Calendar days intentionally have no hover or touch tooltip: a

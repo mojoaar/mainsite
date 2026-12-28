@@ -10,7 +10,10 @@
     "about": "Om mig",
     "experience": "Erfaring",
     "skills": "Kompetencer",
-    "github": "GitHub"
+    "github": "GitHub",
+    "services": "Ydelser",
+    "contact": "Kontakt",
+    "admin": "Admin"
   },
   "theme": {
     "label": "Skift mellem lyst og mørkt tema"
@@ -33,7 +36,9 @@
   "home": {
     "eyebrow": "Forside",
     "ctaProjects": "Se projekter",
-    "ctaAbout": "Om mig"
+    "ctaAbout": "Om mig",
+    "ctaServices": "Det kan jeg hjælpe med",
+    "ctaContact": "Kontakt mig"
   },
   "projects": {
     "title": "Projekter",
@@ -52,6 +57,22 @@
   },
   "skills": {
     "title": "Kompetencer"
+  },
+  "services": {
+    "title": "Ydelser"
+  },
+  "contact": {
+    "title": "Kontakt",
+    "intro": "Fortæl mig, hvad du vil bygge eller hoste. Jeg læser hver besked selv og svarer som regel inden for få dage.",
+    "name": "Navn",
+    "email": "E-mail",
+    "message": "Besked",
+    "send": "Send besked",
+    "sending": "Sender...",
+    "success": "Tak. Din besked er sendt.",
+    "rateLimited": "For mange beskeder. Prøv igen senere.",
+    "invalid": "Tjek formularen og prøv igen.",
+    "failed": "Noget gik galt. Prøv igen."
   },
   "github": {
     "title": "GitHub-aktivitet",

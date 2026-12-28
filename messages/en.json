@@ -10,7 +10,10 @@
     "about": "About",
     "experience": "Experience",
     "skills": "Skills",
-    "github": "GitHub"
+    "github": "GitHub",
+    "services": "Services",
+    "contact": "Contact",
+    "admin": "Admin"
   },
   "theme": {
     "label": "Toggle light/dark theme"
@@ -33,7 +36,9 @@
   "home": {
     "eyebrow": "Home",
     "ctaProjects": "View projects",
-    "ctaAbout": "About me"
+    "ctaAbout": "About me",
+    "ctaServices": "What I can help with",
+    "ctaContact": "Get in touch"
   },
   "projects": {
     "title": "Projects",
@@ -52,6 +57,22 @@
   },
   "skills": {
     "title": "Skills"
+  },
+  "services": {
+    "title": "Services"
+  },
+  "contact": {
+    "title": "Contact",
+    "intro": "Tell me what you want to build or host. I read every message myself and usually reply within a few days.",
+    "name": "Name",
+    "email": "Email",
+    "message": "Message",
+    "send": "Send message",
+    "sending": "Sending...",
+    "success": "Thanks. Your message has been sent.",
+    "rateLimited": "Too many messages. Please try again later.",
+    "invalid": "Please check the form and try again.",
+    "failed": "Something went wrong. Please try again."
   },
   "github": {
     "title": "GitHub activity",

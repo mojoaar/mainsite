@@ -8,7 +8,9 @@ import {
   MAX_ASSET_ALT_LENGTH,
   MAX_ASSET_FILENAME_LENGTH,
   MAX_ASSET_PATH_LENGTH,
+  MAX_CONTACT_MESSAGE_LENGTH,
   MAX_DESCRIPTION_LENGTH,
+  MAX_EMAIL_LENGTH,
   MAX_LIST_LENGTH,
   MAX_LONG_TEXT_LENGTH,
   MAX_MEDIA_BASE64_LENGTH,
@@ -310,6 +312,44 @@ export const skillPatchInputSchema = z.strictObject({
     .optional(),
 });
 
+const serviceTranslationEn = z.strictObject({
+  title: nullableText(MAX_NAME_LENGTH).optional(),
+  description: nullableText(MAX_DESCRIPTION_LENGTH).optional(),
+});
+const serviceTranslationDa = z.strictObject({
+  title: nullableText(MAX_NAME_LENGTH).optional(),
+  description: nullableText(MAX_DESCRIPTION_LENGTH).optional(),
+});
+
+export const serviceCreateInputSchema = z.strictObject({
+  name: requiredText(MAX_NAME_LENGTH),
+  published: z.boolean().default(true),
+  translations: z
+    .strictObject({
+      en: serviceTranslationEn.optional(),
+      da: serviceTranslationDa.optional(),
+    })
+    .optional(),
+});
+
+export const servicePatchInputSchema = z.strictObject({
+  name: requiredText(MAX_NAME_LENGTH).optional(),
+  published: z.boolean().optional(),
+  translations: z
+    .strictObject({
+      en: serviceTranslationEn.optional(),
+      da: serviceTranslationDa.optional(),
+    })
+    .optional(),
+});
+
+export const contactMessageInputSchema = z.strictObject({
+  name: requiredText(MAX_NAME_LENGTH),
+  email: z.string().trim().max(MAX_EMAIL_LENGTH).pipe(z.email()),
+  message: requiredText(MAX_CONTACT_MESSAGE_LENGTH),
+  locale: localeSchema,
+});
+
 export const positiveIdSchema = z.number().int().positive();
 
 export const reorderSchema = z.strictObject({
@@ -334,7 +374,9 @@ export const idLocaleInputSchema = z.strictObject({
 });
 export const listInputSchema = z.strictObject({ locale: localeInputSchema });
 export const revisionFilterInputSchema = z.strictObject({
-  entityType: z.enum(['profile', 'project', 'experience', 'skill']).optional(),
+  entityType: z
+    .enum(['profile', 'project', 'experience', 'skill', 'service'])
+    .optional(),
   entityId: positiveIdSchema.optional(),
 });
 

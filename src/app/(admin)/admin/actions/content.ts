@@ -22,6 +22,13 @@ import {
   updateProject,
 } from '../../../../services/projects';
 import {
+  createService,
+  deleteService,
+  listServicesAdmin,
+  reorderServices,
+  updateService,
+} from '../../../../services/services';
+import {
   createSkill,
   deleteSkill,
   listSkillsAdmin,
@@ -33,6 +40,8 @@ import type {
   ExperiencePatch,
   ProjectInput,
   ProjectPatch,
+  ServiceInput,
+  ServicePatch,
   SkillInput,
   SkillPatch,
 } from '../../../../services/schemas';
@@ -45,7 +54,15 @@ import type {
 import { assertServerActionOrigin } from './guard';
 import type { ContentFormState } from './types';
 
-const SECTIONS = ['home', 'projects', 'about', 'experience', 'skills'] as const;
+const SECTIONS = [
+  'home',
+  'services',
+  'projects',
+  'about',
+  'experience',
+  'skills',
+  'contact',
+] as const;
 
 function sessionActor(userId: number): Actor {
   return { type: 'session', id: String(userId) };
@@ -210,6 +227,27 @@ function skillInputFromForm(formData: FormData): SkillInput {
 
 function skillPatchFromForm(formData: FormData): SkillPatch {
   return skillInputFromForm(formData);
+}
+
+function serviceInputFromForm(formData: FormData): ServiceInput {
+  return {
+    name: fieldString(formData, 'name'),
+    published: fieldString(formData, 'published') === 'true',
+    translations: {
+      en: {
+        title: fieldString(formData, 'translations.en.title'),
+        description: fieldString(formData, 'translations.en.description'),
+      },
+      da: {
+        title: fieldString(formData, 'translations.da.title'),
+        description: fieldString(formData, 'translations.da.description'),
+      },
+    },
+  };
+}
+
+function servicePatchFromForm(formData: FormData): ServicePatch {
+  return serviceInputFromForm(formData);
 }
 
 export async function updateProfileAction(
@@ -551,6 +589,92 @@ export async function reorderSkillAction(
     ids[index] = ids[target];
     ids[target] = moved;
     reorderSkills(ids, sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error, formData);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function createServiceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  try {
+    createService(serviceInputFromForm(formData), sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error, formData);
+  }
+  revalidateContent();
+  redirect('/admin/services');
+}
+
+export async function updateServiceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = formIdOrNull(formData, 'Service');
+  if (id === null) return { ok: false, error: 'Service not found.' };
+  try {
+    updateService(
+      id,
+      servicePatchFromForm(formData),
+      sessionActor(admin.userId),
+    );
+  } catch (error) {
+    return failure(error, formData);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function deleteServiceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = formIdOrNull(formData, 'Service');
+  if (id === null) return { ok: false, error: 'Service not found.' };
+  try {
+    deleteService(id, sessionActor(admin.userId));
+  } catch (error) {
+    return failure(error, formData);
+  }
+  revalidateContent();
+  return { ok: true };
+}
+
+export async function reorderServiceAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = formIdOrNull(formData, 'Service');
+  const direction = fieldString(formData, 'direction');
+  if (id === null || (direction !== 'up' && direction !== 'down')) {
+    return { ok: false, error: 'Invalid reorder request.' };
+  }
+  try {
+    const current = listServicesAdmin();
+    const index = current.findIndex((service) => service.id === id);
+    if (index === -1) return { ok: false, error: 'Service not found.' };
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= current.length) return { ok: true };
+    const ids = current.map((service) => service.id);
+    const moved = ids[index];
+    ids[index] = ids[target];
+    ids[target] = moved;
+    reorderServices(ids, sessionActor(admin.userId));
   } catch (error) {
     return failure(error, formData);
   }

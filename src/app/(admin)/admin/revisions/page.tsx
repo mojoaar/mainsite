@@ -14,7 +14,13 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = { title: 'Revisions' };
 
-const ENTITY_TYPES = ['profile', 'project', 'experience', 'skill'] as const;
+const ENTITY_TYPES = [
+  'profile',
+  'project',
+  'experience',
+  'skill',
+  'service',
+] as const;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 

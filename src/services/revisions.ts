@@ -7,6 +7,7 @@ import {
   contentRevisionSnapshotSchema,
   profileSnapshotSchema,
 } from './schemas';
+import { applyServiceSnapshot } from './services';
 import { applySkillSnapshot } from './skills';
 import type { Actor } from './types';
 
@@ -35,7 +36,8 @@ export function restoreRevision(
   if (
     entityType !== 'project' &&
     entityType !== 'experience' &&
-    entityType !== 'skill'
+    entityType !== 'skill' &&
+    entityType !== 'service'
   ) {
     throw new AppError(
       'invalid_revision',
@@ -68,6 +70,7 @@ export function restoreRevision(
 
   if (entityType === 'project') applyProjectSnapshot(entity, actor);
   else if (entityType === 'experience') applyExperienceSnapshot(entity, actor);
+  else if (entityType === 'service') applyServiceSnapshot(entity, actor);
   else applySkillSnapshot(entity, actor);
   return { entityType, entityId };
 }

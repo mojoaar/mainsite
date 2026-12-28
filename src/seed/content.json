@@ -7,7 +7,15 @@
     "avatarPath": "/avatar-2024.png",
     "faviconPath": "/favicon-mint.ico",
     "sourceRepoUrl": "https://github.com/mojoaar/mainsite",
-    "enabledSections": ["home", "projects", "about", "experience", "skills"],
+    "enabledSections": [
+      "home",
+      "services",
+      "projects",
+      "about",
+      "experience",
+      "skills",
+      "contact"
+    ],
     "designDirection": "original"
   },
   "profileTranslations": {
@@ -543,6 +551,30 @@
       "label": {
         "en": null,
         "da": null
+      }
+    }
+  ],
+  "services": [
+    {
+      "name": "AI-assisted product development",
+      "title": {
+        "en": "AI-assisted product development",
+        "da": "AI-assisteret produktudvikling"
+      },
+      "description": {
+        "en": "Software built with AI, delivered with the discipline of an engineering team. I steer the architecture, versions, tests, security and releases while AI writes the syntax and drafts the tests, migrations and pipelines. Every change is reviewed, tested and shipped through CI before it reaches users.\n\nThat covers web apps, Android and macOS apps, REST APIs and self-hosted backends. I have shipped products like Kilder and Nenpi across all three platforms without writing the syntax by hand, and I can explain how every piece works, what it depends on and what breaks if it changes.\n\nA good fit when you need a product that lives longer than a week, handles real user data and can be handed to someone else later.",
+        "da": "Software bygget med AI, leveret med disciplinen fra et ingeniørteam. Jeg styrer arkitektur, versioner, tests, sikkerhed og releases, mens AI skriver syntaksen og udkaster tests, migreringer og pipelines. Hver ændring bliver gennemgået, testet og sendt gennem CI, før den når brugerne.\n\nDet dækker webapps, Android- og macOS-apps, REST-API'er og selvhostede backends. Jeg har leveret produkter som Kilder og Nenpi på alle tre platforme uden at skrive syntaksen i hånden, og jeg kan forklare, hvordan hver del virker, hvad den afhænger af, og hvad der går i stykker, hvis den ændres.\n\nEt godt match, når du har brug for et produkt, der lever længere end en uge, håndterer rigtige brugerdata og kan overdrages til en anden senere."
+      }
+    },
+    {
+      "name": "Hosting",
+      "title": {
+        "en": "Managed self-hosted hosting",
+        "da": "Administreret selvhostet hosting"
+      },
+      "description": {
+        "en": "Privacy-minded hosting for the tools I build and the apps you want to run. I set up the server, database, TLS, backups and monitoring, and keep it running on your own domain. Backups go to pCloud over WebDAV or to S3-compatible storage, with local snapshots and encryption.\n\nYou get a running product without handing your data to a big cloud provider. Everything is documented, versioned and reproducible from Docker Compose, so you can take it over whenever you want.",
+        "da": "Privatlivsvenlig hosting til de værktøjer, jeg bygger, og de apps, du vil køre. Jeg sætter server, database, TLS, backups og overvågning op og holder det kørende på dit eget domæne. Backups sendes til pCloud over WebDAV eller til S3-kompatibel lagring, med lokale snapshots og kryptering.\n\nDu får et kørende produkt uden at overlade dine data til en stor cloud-udbyder. Alt er dokumenteret, versionsstyret og reproducerbart fra Docker Compose, så du kan overtage det, når du vil."
       }
     }
   ]

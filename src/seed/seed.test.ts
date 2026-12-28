@@ -24,11 +24,11 @@ function count(
 }
 
 describe('seed', () => {
-  it('seeds profile, 4 socials, 12 projects, 8 roles, 36 skills with EN+DA', async () => {
+  it('seeds profile, 4 socials, 12 projects, 8 roles, 36 skills, 2 services with EN+DA', async () => {
     await withTestDb((db) => {
       const output = runSeed(process.env.DATABASE_PATH!);
       expect(output).toContain(
-        'seed: inserted profile, 12 projects, 8 experience, 36 skills',
+        'seed: inserted profile, 12 projects, 8 experience, 36 skills, 2 services',
       );
 
       expect(count(db, 'profile')).toBe(1);
@@ -41,6 +41,8 @@ describe('seed', () => {
       expect(count(db, 'experience_translations')).toBe(16);
       expect(count(db, 'skills')).toBe(36);
       expect(count(db, 'skill_translations')).toBe(72);
+      expect(count(db, 'services')).toBe(2);
+      expect(count(db, 'service_translations')).toBe(4);
       expect(count(db, 'admin_users')).toBe(0);
       expect(count(db, 'revisions')).toBe(0);
 
@@ -109,6 +111,7 @@ describe('seed', () => {
       expect(count(db, 'projects')).toBe(12);
       expect(count(db, 'experience')).toBe(8);
       expect(count(db, 'skills')).toBe(36);
+      expect(count(db, 'services')).toBe(2);
       const profile = db.prepare('SELECT name FROM profile').get() as {
         name: string;
       };

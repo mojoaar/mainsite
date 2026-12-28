@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Services CMS entity with admin CRUD, reordering, revisions, REST endpoints, and MCP tools.
+- Public services section with seeded AI-assisted product development and hosting offerings.
+- Public contact form with honeypot and SQLite rate limiting, plus an admin messages inbox.
+- Header admin login icon on public pages.
+
+### Changed
+
+- Widened the public site container and moved the single-row header breakpoint to 1024px.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added

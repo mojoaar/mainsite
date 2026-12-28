@@ -10,8 +10,8 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Optional GitHub activity section (contributions, stats, top languages, recent repositories, and calendar region, group, and day labels for assistive technology) when `GITHUB_TOKEN` is set, with a GitHub link in the top navigation.
 - GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
-- Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile and skills reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
-- Built-in site content management for profile, projects, experience (including descriptions), skills, and site settings.
+- Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile, skills, and services reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
+- Built-in site content management for profile, projects, experience (including descriptions), skills, services, contact messages, and site settings.
 - Scheduled SQLite backups (daily 03:00 UTC by default) with local retention, run history, backup health status, manual runs, downloads, and guarded restore at `/admin/backups`, plus optional WebDAV (configurable path) and S3-compatible offsite targets with optional gzip + AES-256-GCM encryption (`BACKUP_ENCRYPTION_KEY`).
 - Media library at `/admin/media` for PNG, JPEG, and WebP images up to 5 MB stored in SQLite, served from immutable `/media/<slug>.<ext>` URLs with WebP `thumb` (320x320) and `cover` (1280x720) variants (`sharp`), EN/DA alt text, usage labels, **Delete unused assets**, delete protection for assets in use, project cover selection, and REST/MCP asset management.
 - In-app documentation at `/docs`, opened in a new tab from the admin navigation.
@@ -229,6 +229,9 @@ Base path: `/api/v1`. Responses are JSON with `Cache-Control: no-store` and `X-R
 | GET, POST          | `/skills`                             | read / write | List skills or create one.                                                                                       |
 | GET, PATCH, DELETE | `/skills/{id}`                        | read / write | Read, update, or delete a skill.                                                                                 |
 | POST               | `/skills/reorder`                     | write        | Reorder skills by ID list.                                                                                       |
+| GET, POST          | `/services`                           | read, write  | List services (write tokens include drafts and translations) or create one.                                      |
+| GET, PATCH, DELETE | `/services/{id}`                      | read, write  | Read one service or update/delete it.                                                                            |
+| POST               | `/services/reorder`                   | write        | Reorder services by ID list.                                                                                     |
 | GET, POST          | `/assets`                             | read / write | List media assets (`write` includes usage) or upload multipart `file` (PNG, JPEG, WebP up to 5 MB).              |
 | GET, PATCH, DELETE | `/assets/{id}`                        | read / write | Read asset metadata (`write` includes usage), update EN/DA alt text, or delete an unused asset.                  |
 | GET                | `/revisions`                          | write        | List revisions, optionally filtered by `entityType` and `entityId`.                                              |
@@ -285,7 +288,7 @@ There is also a public unauthenticated profile summary at `GET /me` (supports `?
 
 ## MCP endpoint
 
-`/api/mcp` serves a stateless Streamable HTTP MCP server authenticated with the same bearer tokens and scopes. Tools cover profile, projects, experience, skills, media assets, revisions, backup status, built-in resource/storage stats, and Umami stats. `read` tokens can call public content, `get_backup_status`, `list_assets`, `get_asset`, and stats tools. Mutating tools, `upload_asset` (base64 `dataBase64` up to 5 MB decoded, PNG/JPEG/WebP), `update_asset_alt`, `delete_asset`, `list_revisions`, `restore_revision`, and `get_profile` with `locale: all` require a `write` token, and `list_assets`/`get_asset` with a `write` token also include usage references (`projects` and `profileFields`). Errors return actionable tool results with `isError: true`. `create_project` and `update_project` accept `coverAssetId` (positive asset ID or `null` to clear); project tool results include `coverImage: { url, alt } | null` (using the `cover` variant), and write-token/admin results also include `coverAssetId`. Assets have no revision history.
+`/api/mcp` serves a stateless Streamable HTTP MCP server authenticated with the same bearer tokens and scopes. Tools cover profile, projects, experience, skills, services, media assets, revisions, backup status, built-in resource/storage stats, and Umami stats. Contact messages are admin-only and are not exposed through MCP. `read` tokens can call public content, `get_backup_status`, `list_assets`, `get_asset`, and stats tools. Mutating tools, `upload_asset` (base64 `dataBase64` up to 5 MB decoded, PNG/JPEG/WebP), `update_asset_alt`, `delete_asset`, `list_revisions`, `restore_revision`, and `get_profile` with `locale: all` require a `write` token, and `list_assets`/`get_asset` with a `write` token also include usage references (`projects` and `profileFields`). Errors return actionable tool results with `isError: true`. `create_project` and `update_project` accept `coverAssetId` (positive asset ID or `null` to clear); project tool results include `coverImage: { url, alt } | null` (using the `cover` variant), and write-token/admin results also include `coverAssetId`. Assets have no revision history.
 
 Example opencode remote MCP configuration:
 
@@ -325,7 +328,7 @@ cp .env.example .env
 # Fill APP_URL, SESSION_SECRET, and admin bootstrap values in .env.
 docker compose pull
 docker compose up -d
-# Optional first-run seed of the initial profile/projects/experience/skills:
+# Optional first-run seed of the initial profile/projects/experience/skills/services:
 docker compose exec app npm run seed
 ```
 

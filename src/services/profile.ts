@@ -18,7 +18,15 @@ import type {
   PublicProfile,
 } from './types';
 
-const DEFAULT_SECTIONS = ['home', 'projects', 'about', 'experience', 'skills'];
+const DEFAULT_SECTIONS = [
+  'home',
+  'services',
+  'projects',
+  'about',
+  'experience',
+  'skills',
+  'contact',
+];
 const LOCALES: Locale[] = ['en', 'da'];
 const TRANSLATION_FIELDS = [
   'tagline',

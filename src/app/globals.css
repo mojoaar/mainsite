@@ -235,7 +235,7 @@ button {
 
 .or-container {
   width: 100%;
-  max-width: 74rem;
+  max-width: 84rem;
   margin-inline: auto;
   padding-inline: clamp(1rem, 4vw, 2.5rem);
 }
@@ -325,7 +325,7 @@ button {
   border-radius: 0.55rem;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .or-header__inner {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
@@ -3092,4 +3092,114 @@ button {
   min-height: 44px;
   font-family: var(--font-mono);
   color: var(--muted);
+}
+
+/* Services */
+.or-services {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+.or-service {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.or-service__title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.or-service__body p {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+}
+.or-service__body p:last-child {
+  margin-bottom: 0;
+}
+
+/* Contact */
+.or-contact {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 44rem;
+}
+.or-contact__intro {
+  margin: 0;
+  color: var(--muted);
+  max-width: 62ch;
+}
+.or-contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.or-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.or-field label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.or-input,
+.or-textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  min-height: 44px;
+}
+.or-textarea {
+  min-height: 10rem;
+  resize: vertical;
+}
+.or-form-error {
+  margin: 0;
+  color: var(--danger, #b42318);
+  overflow-wrap: anywhere;
+}
+.or-form-success {
+  margin: 0;
+  color: var(--accent, #0f7b5f);
+}
+
+/* Admin messages */
+.admin-message {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+}
+.admin-message--unread {
+  border-left: 3px solid var(--accent, #f59e0b);
+}
+.admin-message__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.admin-message__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.admin-message__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-message__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }

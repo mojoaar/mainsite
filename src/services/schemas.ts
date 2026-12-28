@@ -24,6 +24,9 @@ import {
   projectPatchInputSchema,
   reorderSchema,
   requiredText,
+  contactMessageInputSchema,
+  serviceCreateInputSchema,
+  servicePatchInputSchema,
   skillCreateInputSchema,
   skillPatchInputSchema,
   slugSchema,
@@ -64,6 +67,9 @@ export const experienceInputSchema = normalized(experienceCreateInputSchema);
 export const experiencePatchSchema = normalized(experiencePatchInputSchema);
 export const skillInputSchema = normalized(skillCreateInputSchema);
 export const skillPatchSchema = normalized(skillPatchInputSchema);
+export const serviceInputSchema = normalized(serviceCreateInputSchema);
+export const servicePatchSchema = normalized(servicePatchInputSchema);
+export const contactMessageSchema = normalized(contactMessageInputSchema);
 export const assetPatchSchema = normalized(assetPatchInputSchema);
 
 const profileTranslationSnapshot = z.strictObject(
@@ -177,6 +183,25 @@ export const skillSnapshotSchema = z.strictObject({
   ...snapshotMeta,
 });
 
+const serviceTranslationSnapshot = z.strictObject({
+  title: clearableNullableText(MAX_NAME_LENGTH),
+  description: clearableNullableText(MAX_DESCRIPTION_LENGTH),
+});
+
+export const serviceSnapshotSchema = z.strictObject({
+  id: z.number().int().positive(),
+  name: requiredText(MAX_NAME_LENGTH),
+  sortOrder: z.number().int().min(0),
+  published: z.boolean(),
+  title: z.string().max(MAX_NAME_LENGTH).nullable(),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable(),
+  translations: z.strictObject({
+    en: serviceTranslationSnapshot,
+    da: serviceTranslationSnapshot,
+  }),
+  ...snapshotMeta,
+});
+
 export const revisionActionSchema = z.enum([
   'create',
   'update',
@@ -197,6 +222,9 @@ export type ExperienceInput = z.infer<typeof experienceInputSchema>;
 export type ExperiencePatch = z.infer<typeof experiencePatchSchema>;
 export type SkillInput = z.infer<typeof skillInputSchema>;
 export type SkillPatch = z.infer<typeof skillPatchSchema>;
+export type ServiceInput = z.infer<typeof serviceInputSchema>;
+export type ServicePatch = z.infer<typeof servicePatchSchema>;
+export type ContactMessageInput = z.infer<typeof contactMessageSchema>;
 export type ReorderInput = z.infer<typeof reorderSchema>;
 export type TokenInput = z.infer<typeof tokenInputSchema>;
 

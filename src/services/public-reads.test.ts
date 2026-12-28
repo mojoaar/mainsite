@@ -2,8 +2,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHomeContent } from './home';
-import { getRequestProfile, getRequestSkills } from './public-reads';
-import type { Locale, PublicProfile, SkillView } from './types';
+import {
+  getRequestProfile,
+  getRequestServices,
+  getRequestSkills,
+} from './public-reads';
+import type { Locale, PublicProfile, ServiceView, SkillView } from './types';
 
 // The default React build (used by Vitest Node tests) ships a passthrough
 // `cache`. Simulate the react-server dispatcher: request-scoped memoization
@@ -50,6 +54,7 @@ vi.mock('react', async (importOriginal) => {
 const spies = vi.hoisted(() => ({
   getPublicProfile: vi.fn(),
   listSkills: vi.fn(),
+  listServices: vi.fn(),
 }));
 
 vi.mock('./profile', async (importOriginal) => {
@@ -60,6 +65,11 @@ vi.mock('./profile', async (importOriginal) => {
 vi.mock('./skills', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./skills')>();
   return { ...actual, listSkills: spies.listSkills };
+});
+
+vi.mock('./services', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./services')>();
+  return { ...actual, listServices: spies.listServices };
 });
 
 vi.mock('./projects', () => ({ listProjects: () => [] }));
@@ -99,14 +109,31 @@ function makeSkills(locale: Locale): SkillView[] {
   ];
 }
 
+function makeServices(locale: Locale): ServiceView[] {
+  return [
+    {
+      id: 1,
+      name: `Service ${locale}`,
+      sortOrder: 0,
+      published: true,
+      title: null,
+      description: null,
+    },
+  ];
+}
+
 beforeEach(() => {
   spies.getPublicProfile.mockReset();
   spies.listSkills.mockReset();
+  spies.listServices.mockReset();
   spies.getPublicProfile.mockImplementation((locale: Locale) =>
     makeProfile(locale),
   );
   spies.listSkills.mockImplementation(({ locale }: { locale: Locale }) =>
     makeSkills(locale),
+  );
+  spies.listServices.mockImplementation(({ locale }: { locale: Locale }) =>
+    makeServices(locale),
   );
 });
 
@@ -115,11 +142,13 @@ describe('public request reads', () => {
     let home!: ReturnType<typeof getHomeContent>;
     let profile!: PublicProfile;
     let skills!: SkillView[];
+    let services!: ServiceView[];
 
     function Probe() {
       home = getHomeContent('en');
       profile = getRequestProfile('en');
       skills = getRequestSkills('en');
+      services = getRequestServices('en');
       return null;
     }
 
@@ -127,7 +156,10 @@ describe('public request reads', () => {
 
     expect(spies.getPublicProfile).toHaveBeenCalledTimes(1);
     expect(spies.listSkills).toHaveBeenCalledTimes(1);
+    expect(spies.listServices).toHaveBeenCalledTimes(1);
     expect(home.profile).toBe(profile);
+    expect(home.skills).toBe(skills);
+    expect(home.services).toBe(services);
     expect(home.skills).toBe(skills);
   });
 

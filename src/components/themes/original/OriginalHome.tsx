@@ -1,5 +1,6 @@
-import { ArrowUpRight, MapPin } from 'lucide-react';
+import { ArrowUpRight, MapPin, User } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import Image from 'next/image';
 import { Suspense } from 'react';
 import type { HomeViewProps } from '../../../lib/design';
@@ -16,6 +17,7 @@ import { SeasonalEffect } from '../../SeasonalEffect';
 import { SeasonalToggle } from '../../SeasonalToggle';
 import { ThemeToggle } from '../../ThemeToggle';
 import { TypewriterText } from '../../TypewriterText';
+import { ContactForm } from './ContactForm';
 import { GithubSectionLoader } from './GithubSectionLoader';
 import { loadProjectStars } from './project-stars';
 import { ProjectStars } from './ProjectStars';
@@ -33,11 +35,16 @@ import {
 } from '../shared';
 
 export async function OriginalHome({ content, locale }: HomeViewProps) {
-  const { profile, projects, experience, skills } = content;
+  const { profile, services, projects, experience, skills } = content;
   const t = await getTranslations({ locale });
   const currentYear = new Date().getFullYear();
   const enabled = new Set(profile.enabledSections);
   const nav = enabledNav(profile);
+  const sectionNumbers = new Map(
+    ['services', 'projects', 'about', 'experience', 'skills', 'contact']
+      .filter((id) => enabled.has(id))
+      .map((id, index) => [id, String(index + 1).padStart(2, '0')]),
+  );
   const githubEnabled = isGithubConfigured();
   const socials = safeSocials(profile);
   const age = profileAge(profile);
@@ -110,6 +117,15 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
             >
               {otherLocale.toUpperCase()}
             </a>
+            <Link
+              className="icon-button or-admin-link"
+              data-testid="admin-link"
+              href="/admin"
+              aria-label={t('nav.admin')}
+              title={t('nav.admin')}
+            >
+              <User size={18} aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </header>
@@ -176,16 +192,29 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                   )}
                 </div>
                 <div className="or-hero__actions">
-                  {enabled.has('projects') && (
-                    <a className="or-btn or-btn--primary" href="#projects">
-                      {t('home.ctaProjects')}
+                  {enabled.has('services') ? (
+                    <a className="or-btn or-btn--primary" href="#services">
+                      {t('home.ctaServices')}
                       <span aria-hidden="true">→</span>
                     </a>
+                  ) : (
+                    enabled.has('projects') && (
+                      <a className="or-btn or-btn--primary" href="#projects">
+                        {t('home.ctaProjects')}
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    )
                   )}
-                  {enabled.has('about') && (
-                    <a className="or-btn" href="#about">
-                      {t('home.ctaAbout')}
+                  {enabled.has('contact') ? (
+                    <a className="or-btn" href="#contact">
+                      {t('home.ctaContact')}
                     </a>
+                  ) : (
+                    enabled.has('about') && (
+                      <a className="or-btn" href="#about">
+                        {t('home.ctaAbout')}
+                      </a>
+                    )
                   )}
                 </div>
                 {socials.length > 0 && (
@@ -247,12 +276,49 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
         )}
         {!enabled.has('home') && <h1 className="sr-only">{profile.name}</h1>}
 
+        {enabled.has('services') && (
+          <section id="services" className="or-section">
+            <div className="or-container">
+              <div className="or-section__head">
+                <p className="or-kicker">
+                  {sectionNumbers.get('services')} / {t('nav.services')}
+                </p>
+                <h2 className="or-section__title">{t('services.title')}</h2>
+              </div>
+              <div className="or-services">
+                {services.map((service) => {
+                  const title = service.title ?? service.name;
+                  const serviceParagraphs = service.description
+                    ? aboutParagraphs(service.description)
+                    : [];
+                  return (
+                    <article
+                      key={service.id}
+                      className="or-service or-card"
+                      data-testid="service-card"
+                    >
+                      <h3 className="or-service__title">{title}</h3>
+                      {serviceParagraphs.map((paragraph, index) => (
+                        <p key={index} className="or-service__desc">
+                          {paragraph}
+                        </p>
+                      ))}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
         {enabled.has('projects') && (
-          <section id="projects" className="or-section">
+          <section id="projects" className="or-section or-section--alt">
             <div className="or-container">
               <div className="or-section__head or-section__head--row">
                 <div>
-                  <p className="or-kicker">01 / {t('nav.projects')}</p>
+                  <p className="or-kicker">
+                    {sectionNumbers.get('projects')} / {t('nav.projects')}
+                  </p>
                   <h2 className="or-section__title">{t('projects.title')}</h2>
                 </div>
                 <p className="or-count" aria-hidden="true">
@@ -373,11 +439,12 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
         )}
 
         {enabled.has('about') && (
-          <section id="about" className="or-section or-section--alt">
+          <section id="about" className="or-section">
             <div className="or-container or-about">
               <div className="or-section__head">
                 <p className="or-kicker">
-                  02 / {t('themes.original.aboutLabel')}
+                  {sectionNumbers.get('about')} /{' '}
+                  {t('themes.original.aboutLabel')}
                 </p>
                 <h2 className="or-section__title">{t('about.title')}</h2>
               </div>
@@ -399,10 +466,12 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
         )}
 
         {enabled.has('experience') && (
-          <section id="experience" className="or-section">
+          <section id="experience" className="or-section or-section--alt">
             <div className="or-container">
               <div className="or-section__head">
-                <p className="or-kicker">03 / {t('nav.experience')}</p>
+                <p className="or-kicker">
+                  {sectionNumbers.get('experience')} / {t('nav.experience')}
+                </p>
                 <h2 className="or-section__title">{t('experience.title')}</h2>
               </div>
               <ol className="or-timeline">
@@ -436,10 +505,12 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
         )}
 
         {enabled.has('skills') && (
-          <section id="skills" className="or-section or-section--alt">
+          <section id="skills" className="or-section">
             <div className="or-container">
               <div className="or-section__head">
-                <p className="or-kicker">04 / {t('nav.skills')}</p>
+                <p className="or-kicker">
+                  {sectionNumbers.get('skills')} / {t('nav.skills')}
+                </p>
                 <h2 className="or-section__title">{t('skills.title')}</h2>
               </div>
               <ul className="or-skills">
@@ -450,6 +521,20 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                   </li>
                 ))}
               </ul>
+            </div>
+          </section>
+        )}
+        {enabled.has('contact') && (
+          <section id="contact" className="or-section or-section--alt">
+            <div className="or-container or-contact">
+              <div className="or-section__head">
+                <p className="or-kicker">
+                  {sectionNumbers.get('contact')} / {t('nav.contact')}
+                </p>
+                <h2 className="or-section__title">{t('contact.title')}</h2>
+                <p className="or-contact__intro">{t('contact.intro')}</p>
+              </div>
+              <ContactForm locale={locale} />
             </div>
           </section>
         )}

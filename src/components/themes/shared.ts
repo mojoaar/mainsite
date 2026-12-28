@@ -10,10 +10,12 @@ import type {
 
 export const NAV_SECTIONS = [
   'home',
+  'services',
   'projects',
   'about',
   'experience',
   'skills',
+  'contact',
 ] as const;
 
 export function enabledNav(profile: PublicProfile) {

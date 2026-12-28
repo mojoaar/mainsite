@@ -56,6 +56,8 @@ import {
   projectPatchInputSchema,
   reorderSchema,
   revisionFilterInputSchema,
+  serviceCreateInputSchema,
+  servicePatchInputSchema,
   skillCreateInputSchema,
   skillPatchInputSchema,
 } from '../services/schemas';
@@ -69,6 +71,16 @@ import {
   reorderSkills,
   updateSkill,
 } from '../services/skills';
+import {
+  createService,
+  deleteService,
+  getService,
+  getServiceAdmin,
+  listServices,
+  listServicesAdmin,
+  reorderServices,
+  updateService,
+} from '../services/services';
 import {
   getResourceStats,
   getStorageStats,
@@ -495,10 +507,118 @@ export function registerTools(
   );
 
   server.registerTool(
+    'list_services',
+    {
+      description:
+        'List services ordered by sortOrder (zero-based integer position units). Required: none. Optional locale: en (default) or da. Read tokens see published public services only; write tokens see drafts, admin fields, and EN/DA translations.',
+      inputSchema: listInputSchema,
+    },
+    runTool((args: { locale?: 'en' | 'da' }) => {
+      const locale = args.locale ?? 'en';
+      if (principal.scope === 'write') return { services: listServicesAdmin() };
+      return { services: listServices({ locale }) };
+    }),
+  );
+
+  server.registerTool(
+    'get_service',
+    {
+      description:
+        'Get one service by id (positive integer). Required: id. Optional locale: en (default) or da. Read tokens see published public services only and receive localized public fields; write tokens can read drafts and admin data with translations.',
+      inputSchema: idLocaleInputSchema,
+    },
+    runTool((args: { id: number; locale?: 'en' | 'da' }) => {
+      const locale = args.locale ?? 'en';
+      const item =
+        principal.scope === 'write'
+          ? getServiceAdmin(args.id)
+          : getService(args.id, { locale });
+      if (!item) throw new AppError('not_found', 404, 'Service not found');
+      return item;
+    }),
+  );
+
+  server.registerTool(
+    'create_service',
+    {
+      description:
+        'Create a service. Required: name. Optional: published boolean (default true), translations.en/da with title and description. Requires write scope. sortOrder is assigned automatically in zero-based integer units.',
+      inputSchema: serviceCreateInputSchema,
+    },
+    runTool(
+      (args: {
+        name: string;
+        published?: boolean;
+        translations?: {
+          en?: { title?: string | null; description?: string | null };
+          da?: { title?: string | null; description?: string | null };
+        };
+      }) => {
+        requireWrite(principal, 'create_service');
+        return createService(
+          { ...args, published: args.published ?? true },
+          actor,
+        );
+      },
+    ),
+  );
+
+  server.registerTool(
+    'update_service',
+    {
+      description:
+        'Update a service with merge semantics. Required: id (positive integer). Optional fields: name, published, translations. Omitted fields and locales stay unchanged; partial translations update only given locales; null clears a value (public falls back to EN). Requires write scope.',
+      inputSchema: servicePatchInputSchema.extend({ id: positiveIdSchema }),
+    },
+    runTool(
+      (args: {
+        id: number;
+        name?: string;
+        published?: boolean;
+        translations?: {
+          en?: { title?: string | null; description?: string | null };
+          da?: { title?: string | null; description?: string | null };
+        };
+      }) => {
+        const { id, ...patch } = args;
+        requireWrite(principal, 'update_service');
+        return updateService(id, patch, actor);
+      },
+    ),
+  );
+
+  server.registerTool(
+    'delete_service',
+    {
+      description:
+        'Delete a service by id (positive integer) and record a revision snapshot. Required: id. Requires write scope. The revision can be restored later with restore_revision.',
+      inputSchema: idInputSchema,
+    },
+    runTool((args: { id: number }) => {
+      requireWrite(principal, 'delete_service');
+      deleteService(args.id, actor);
+      return { ok: true };
+    }),
+  );
+
+  server.registerTool(
+    'reorder_services',
+    {
+      description:
+        'Reorder all services. Required: ids, the complete array of every service id (positive integers) in the desired order; sortOrder uses zero-based integer position units. Requires write scope.',
+      inputSchema: reorderSchema,
+    },
+    runTool((args: { ids: number[] }) => {
+      requireWrite(principal, 'reorder_services');
+      return { services: reorderServices(args.ids, actor) };
+    }),
+  );
+
+  server.registerTool(
     'list_revisions',
     {
       description:
-        'List revision history newest first with parsed JSON snapshots. Required: none. Optional filters: entityType (profile, project, experience, or skill), entityId (positive integer). Requires write scope because snapshots include draft and admin data.',
+        'List revision history newest first with parsed JSON snapshots. Required: none. Optional filters: entityType (profile, project, experience, skill, or service), entityId (positive integer). Requires write scope because snapshots include draft and admin data.',
       inputSchema: revisionFilterInputSchema,
     },
     runTool((args: { entityType?: string; entityId?: number }) => {
