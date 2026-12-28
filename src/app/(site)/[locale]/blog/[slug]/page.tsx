@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -10,8 +11,10 @@ import {
   serializeJsonLd,
 } from '../../../../../lib/seo';
 import { getPublishedPostBySlug } from '../../../../../services/posts';
+import { getTurnstileSiteKey } from '../../../../../lib/turnstile';
 import { getRequestProfile } from '../../../../../services/public-reads';
 import { MarkdownContent } from '../../../../../components/blog/MarkdownContent';
+import { CommentsSection } from '../../../../../components/blog/CommentsSection';
 import { ShareWidget } from '../../../../../components/blog/ShareWidget';
 import { SiteFooter } from '../../../../../components/themes/original/SiteFooter';
 import { SiteHeader } from '../../../../../components/themes/original/SiteHeader';
@@ -70,6 +73,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BlogPostPage({ params }: Props) {
+  const nonce = (await headers()).get('x-nonce') ?? '';
   const { locale: rawLocale, slug } = await params;
   if (!isLocale(rawLocale)) notFound();
   const locale = rawLocale;
@@ -129,6 +133,13 @@ export default async function BlogPostPage({ params }: Props) {
             <MarkdownContent markdown={post.body} />
             <ShareWidget url={url} title={post.title} locale={locale} />
           </div>
+          <CommentsSection
+            postId={post.id}
+            postSlug={post.slug}
+            locale={locale}
+            siteKey={getTurnstileSiteKey()}
+            nonce={nonce}
+          />
         </article>
         <script
           type="application/ld+json"

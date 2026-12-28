@@ -8,6 +8,8 @@ import {
   MAX_ASSET_ALT_LENGTH,
   MAX_ASSET_FILENAME_LENGTH,
   MAX_ASSET_PATH_LENGTH,
+  MAX_COMMENT_BODY_LENGTH,
+  MAX_COMMENT_NAME_LENGTH,
   MAX_CONTACT_MESSAGE_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_EMAIL_LENGTH,
@@ -359,6 +361,11 @@ export const contactMessageInputSchema = z.strictObject({
 });
 
 export const positiveIdSchema = z.number().int().positive();
+
+export const commentCreateInputSchema = z.strictObject({
+  authorName: requiredText(MAX_COMMENT_NAME_LENGTH),
+  body: requiredText(MAX_COMMENT_BODY_LENGTH),
+});
 
 export const publishedAtSchema = z
   .string()

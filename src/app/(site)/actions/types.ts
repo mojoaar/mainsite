@@ -7,3 +7,9 @@ export interface ContactFormState {
     message?: string;
   };
 }
+
+export interface CommentFormState {
+  ok?: boolean;
+  errorCode?: 'invalid' | 'rate_limited' | 'turnstile' | 'failed';
+  values?: { authorName?: string; body?: string };
+}

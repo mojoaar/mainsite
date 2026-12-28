@@ -24,7 +24,7 @@ describe('buildCsp', () => {
   it('builds a production policy with a nonce, strict-dynamic, and no unsafe-inline script-src', () => {
     const csp = buildCsp({ dev: false, nonce: 'test-nonce' });
     expect(csp).toContain(
-      "script-src 'self' 'nonce-test-nonce' 'strict-dynamic';",
+      "script-src 'self' 'nonce-test-nonce' 'strict-dynamic' https://challenges.cloudflare.com;",
     );
     const scriptSrc = csp
       .split('; ')
@@ -34,7 +34,9 @@ describe('buildCsp', () => {
     expect(csp).not.toContain('unsafe-eval');
     expect(csp).toContain("style-src 'self' 'unsafe-inline'");
     expect(csp).toContain("img-src 'self' data:;");
-    expect(csp).toContain("connect-src 'self';");
+    expect(csp).toContain(
+      "connect-src 'self' https://challenges.cloudflare.com;",
+    );
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
@@ -45,17 +47,21 @@ describe('buildCsp', () => {
       scriptOrigin: 'https://analytics.example.test',
     });
     expect(csp).toContain(
-      "script-src 'self' 'nonce-test-nonce' 'strict-dynamic' https://analytics.example.test;",
+      "script-src 'self' 'nonce-test-nonce' 'strict-dynamic' https://analytics.example.test https://challenges.cloudflare.com;",
     );
-    expect(csp).toContain("connect-src 'self' https://analytics.example.test");
+    expect(csp).toContain(
+      "connect-src 'self' https://analytics.example.test https://challenges.cloudflare.com",
+    );
   });
 
   it('allows eval and websockets only in development', () => {
     const devCsp = buildCsp({ dev: true, nonce: 'test-nonce' });
     expect(devCsp).toContain(
-      "script-src 'self' 'nonce-test-nonce' 'unsafe-eval';",
+      "script-src 'self' 'nonce-test-nonce' 'unsafe-eval' https://challenges.cloudflare.com;",
     );
     expect(devCsp).not.toContain('strict-dynamic');
-    expect(devCsp).toContain("connect-src 'self' ws: wss:");
+    expect(devCsp).toContain(
+      "connect-src 'self' ws: wss: https://challenges.cloudflare.com",
+    );
   });
 });

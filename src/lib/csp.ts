@@ -1,3 +1,5 @@
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
 export function cspOrigin(raw: string | undefined): string | null {
   const value = raw?.trim();
   if (!value) return null;
@@ -23,14 +25,15 @@ export function buildCsp(options: {
   // style attributes that cannot carry a nonce.
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${options.nonce}'${dev ? '' : " 'strict-dynamic'"}${dev ? " 'unsafe-eval'" : ''}${scriptOrigin}`,
+    `script-src 'self' 'nonce-${options.nonce}'${dev ? '' : " 'strict-dynamic'"}${dev ? " 'unsafe-eval'" : ''}${scriptOrigin} ${TURNSTILE_ORIGIN}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self'${dev ? ' ws: wss:' : ''}${scriptOrigin}`,
+    `connect-src 'self'${dev ? ' ws: wss:' : ''}${scriptOrigin} ${TURNSTILE_ORIGIN}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    "frame-src 'self' https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
   ];
   return directives.join('; ');

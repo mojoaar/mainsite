@@ -11,6 +11,8 @@ export const contentRegistryEntries: AdminNavEntry[] = [
   { type: 'media', label: 'Media', href: '/admin/media' },
   { type: 'experience', label: 'Experience', href: '/admin/experience' },
   { type: 'skill', label: 'Skills', href: '/admin/skills' },
+  { type: 'post', label: 'Blog', href: '/admin/blog' },
+  { type: 'comment', label: 'Comments', href: '/admin/comments' },
   { type: 'site', label: 'Site', href: '/admin/site' },
   { type: 'profile', label: 'Profile', href: '/admin/profile' },
   { type: 'revisions', label: 'Revisions', href: '/admin/revisions' },

@@ -30,6 +30,7 @@ import {
   projectPatchInputSchema,
   reorderSchema,
   requiredText,
+  commentCreateInputSchema,
   contactMessageInputSchema,
   serviceCreateInputSchema,
   servicePatchInputSchema,
@@ -80,6 +81,7 @@ export const servicePatchSchema = normalized(servicePatchInputSchema);
 export const postInputSchema = normalized(postCreateInputSchema);
 export const postPatchSchema = normalized(postPatchInputSchema);
 export const contactMessageSchema = normalized(contactMessageInputSchema);
+export const commentInputSchema = normalized(commentCreateInputSchema);
 export const assetPatchSchema = normalized(assetPatchInputSchema);
 
 const profileTranslationSnapshot = z.strictObject(
