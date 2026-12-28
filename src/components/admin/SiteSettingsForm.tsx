@@ -151,6 +151,24 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
             />
             <span>Blog enabled</span>
           </label>
+          <FormField
+            id="site-github-refresh-minutes"
+            label="GitHub refresh interval (minutes)"
+            hint="How often the GitHub activity widget may refetch data. Default 30, range 5-1440."
+            error={errors?.githubRefreshMinutes}
+          >
+            <input
+              id="site-github-refresh-minutes"
+              name="githubRefreshMinutes"
+              className="admin-input"
+              type="number"
+              min={5}
+              max={1440}
+              defaultValue={
+                v?.githubRefreshMinutes ?? profile.githubRefreshMinutes
+              }
+            />
+          </FormField>
         </div>
       </section>
 

@@ -36,6 +36,7 @@ export interface AdminProfile {
   sourceRepoUrl: string | null;
   siteTitle: string | null;
   blogEnabled: boolean;
+  githubRefreshMinutes: number;
   enabledSections: string[];
   designDirection: DesignDirection;
   searchConsoleVerification: Record<string, string> | null;
@@ -54,6 +55,7 @@ export interface PublicProfile {
   sourceRepoUrl: string | null;
   siteTitle: string | null;
   blogEnabled: boolean;
+  githubRefreshMinutes: number;
   enabledSections: string[];
   designDirection: DesignDirection;
   metaDescription: string;

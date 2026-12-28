@@ -308,6 +308,10 @@ export async function updateSiteSettingsAction(
       sourceRepoUrl: fieldString(formData, 'sourceRepoUrl'),
       siteTitle: fieldString(formData, 'siteTitle'),
       blogEnabled: fieldString(formData, 'blogEnabled') === 'true',
+      githubRefreshMinutes:
+        fieldString(formData, 'githubRefreshMinutes') === ''
+          ? undefined
+          : Number(fieldString(formData, 'githubRefreshMinutes')),
       enabledSections: SECTIONS.filter((section) =>
         checkedSections.includes(section),
       ),

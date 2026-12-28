@@ -160,6 +160,7 @@ export const profilePatchInputSchema = z.strictObject({
   sourceRepoUrl: clearableHttpUrl.optional(),
   siteTitle: nullableText(MAX_SITE_TITLE_LENGTH).optional(),
   blogEnabled: z.boolean().optional(),
+  githubRefreshMinutes: z.number().int().min(5).max(1440).optional(),
   enabledSections: z
     .array(requiredText(MAX_NAME_LENGTH))
     .max(MAX_LIST_LENGTH)

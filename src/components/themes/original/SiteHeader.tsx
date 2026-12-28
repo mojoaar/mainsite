@@ -58,6 +58,11 @@ export async function SiteHeader({
                 <a href={sectionHref('github')}>{t('nav.github')}</a>
               </li>
             )}
+            <li>
+              <Link href="/docs" data-testid="docs-nav-link">
+                {t('nav.docs')}
+              </Link>
+            </li>
           </ul>
         </nav>
         <div className="or-header__actions">

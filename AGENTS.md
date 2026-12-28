@@ -27,3 +27,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Releases: keep `package.json`, `package-lock.json`, and `CHANGELOG.md` in sync. Run `node scripts/check-version.mjs vX.Y.Z` before tagging; the tag `vX.Y.Z` must match the package version and changelog heading.
 - Optional integrations (`GITHUB_TOKEN`, Umami, built-in resource stats) must fail soft: never let a missing credential or unavailable upstream break public pages or the admin dashboard.
 - Admin MFA is required by default but can be disabled with `ADMIN_MFA_REQUIRED=false`; keep login, enrollment, session, CSRF, and reset flows secure in either mode.
+- Public site chrome is shared through `SiteHeader`/`SiteFooter`; keep header/footer links (`/docs`, `/privacy`) and the admin footer in sync.
+- GitHub cache refresh interval is the `githubRefreshMinutes` profile setting (default 30, range 5-1440) editable in Admin -> Site; do not reintroduce a fixed cache TTL.
+- Profile about/bio and experience descriptions support safe inline `**bold**` and `*italic*` through `InlineText`; never enable raw HTML.
+- Seasonal and birthday effects must respect `prefers-reduced-motion` and stay client-only to avoid hydration mismatch.

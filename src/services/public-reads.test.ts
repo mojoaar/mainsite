@@ -86,6 +86,7 @@ function makeProfile(locale: Locale): PublicProfile {
     sourceRepoUrl: null,
     siteTitle: null,
     blogEnabled: false,
+    githubRefreshMinutes: 30,
     enabledSections: ['home'],
     designDirection: 'original',
     metaDescription: 'meta',

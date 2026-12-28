@@ -4,8 +4,9 @@ import type { ReactNode } from 'react';
 import { getAdminAccount } from '../../../auth/account';
 import { ADMIN_SESSION_COOKIE, peekSessionToken } from '../../../auth/sessions';
 import { AdminShell } from '../../../components/admin/AdminShell';
+import { SiteFooter } from '../../../components/themes/original/SiteFooter';
+import { getPublicProfile } from '../../../services/profile';
 import { themeInitScript } from '../../../lib/theme-script';
-import { apiVersion } from '../../../lib/version';
 import '../../globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,8 @@ export default async function AdminRootLayout({
     ? `/admin/avatar?v=${encodeURIComponent(account.avatarUpdatedAt)}`
     : null;
 
+  const footerProfile = getPublicProfile('en');
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -46,7 +49,7 @@ export default async function AdminRootLayout({
         >
           {children}
         </AdminShell>
-        <footer className="admin-footer">{`v${apiVersion}`}</footer>
+        <SiteFooter profile={footerProfile} locale="en" />
       </body>
     </html>
   );

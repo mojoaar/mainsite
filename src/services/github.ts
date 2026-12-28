@@ -1,9 +1,18 @@
 import { z } from 'zod';
 import { getDb } from '../db/client';
+import { getAdminProfile } from './profile';
 import { getEnv } from '../lib/env';
 import { safeHttpUrl } from '../lib/links';
 
-export const GITHUB_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+export const GITHUB_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function githubCacheTtlMs(): number {
+  try {
+    return getAdminProfile().githubRefreshMinutes * 60 * 1000;
+  } catch {
+    return GITHUB_CACHE_TTL_MS;
+  }
+}
 export const GITHUB_FETCH_TIMEOUT_MS = 4000;
 
 const GITHUB_GRAPHQL_URL = 'https://api.github.com/graphql';
@@ -362,7 +371,7 @@ function joinRefresh<T>(key: string, run: () => Promise<T>): Promise<T> {
 
 function isFresh(fetchedAt: string): boolean {
   const age = Date.now() - new Date(fetchedAt).getTime();
-  return age >= 0 && age < GITHUB_CACHE_TTL_MS;
+  return age >= 0 && age < githubCacheTtlMs();
 }
 
 function readCacheEntry<T>(

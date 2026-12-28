@@ -8,13 +8,13 @@ A personal site and admin CMS built with Next.js App Router, TypeScript, Tailwin
 - Typewriter hero terminal with a visually hidden full copy for assistive technology, toggleable December effects (snow, fireworks on December 31; default on configurable with `SEASONAL_EFFECTS_DEFAULT`), and a floating back-to-top button.
 - Localized project list with GitHub star badges for linked public repositories. Star counts are read once per home render through a shared promise passed to per-card Suspense badges, so each card reuses one cached read instead of hitting the cache independently.
 - Optional GitHub activity section (contributions, stats, top languages, recent repositories, and calendar region, group, and day labels for assistive technology) when `GITHUB_TOKEN` is set, with a GitHub link in the top navigation.
-- GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a six-hour SQLite cache with stale-while-revalidate rendering, single-flight background refreshes per key, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
+- GitHub activity and star badges stream in through Suspense without blocking the page. Data uses a SQLite cache (GitHub refresh interval configurable in Admin -> Site, default 30 minutes) with stale-while-revalidate rendering, single-flight background refreshes per key, and a four-second fetch timeout; failures keep stale data or omit the widget or badge.
 - Localized SEO metadata, JSON-LD, dynamic Open Graph images, sitemap, and robots rules.
 - Public pages stay dynamic per request. Within one request, metadata, layout, and home rendering share profile, skills, and services reads through React `cache`; mutations, REST, and MCP keep calling the uncached services directly.
 - Built-in site content management for profile, projects, experience (including descriptions), skills, services, contact messages, and site settings.
 - Scheduled SQLite backups (daily 03:00 UTC by default) with local retention, run history, backup health status, manual runs, downloads, and guarded restore at `/admin/backups`, plus optional WebDAV (configurable path) and S3-compatible offsite targets with optional gzip + AES-256-GCM encryption (`BACKUP_ENCRYPTION_KEY`).
 - Media library at `/admin/media` for PNG, JPEG, and WebP images up to 5 MB stored in SQLite, served from immutable `/media/<slug>.<ext>` URLs with WebP `thumb` (320x320) and `cover` (1280x720) variants (`sharp`), EN/DA alt text, usage labels, **Delete unused assets**, delete protection for assets in use, project cover selection, and REST/MCP asset management.
-- In-app documentation at `/docs`, opened in a new tab from the admin navigation.
+- In-app documentation at `/docs`, linked from the public header and footer and opened in a new tab from the admin navigation.
 - Revision history for content changes, with snapshots and restore. Restoring a snapshot with a removed legacy design value is rejected as `invalid_revision`; stored legacy values still render as Original.
 - Clickable admin username menu with profile link, optional display name, and avatar shown in the top bar.
 - Admin authentication with argon2id passwords (12 to 256 characters when set), TOTP MFA (enrollment required by default; enrolled TOTP always required, `ADMIN_MFA_REQUIRED=false` only skips forced enrollment), single-use 12-character recovery codes (`XXXX-XXXX-XXXX`), hashed sessions with throttled touch writes, CSRF checks, and SQLite-backed rate limiting (surviving restarts and shared across processes using the same database) with username and pending-session keys HMAC-SHA256 hashed with `SESSION_SECRET`.
@@ -334,7 +334,15 @@ Umami analytics is optional:
 - Public posts include a share widget for Facebook, X, LinkedIn, Mastodon (configurable instance stored in the browser), Bluesky, and copy link. `shareOnPublish` per post queues delivery when the post goes live using credentials stored encrypted under **Admin -> Site -> Social accounts** (AES-256-GCM key derived from `SESSION_SECRET`; rotating the secret requires re-entering credentials).
 - Comments accept a public name and body with honeypot protection and SQLite per-IP rate limiting (5 per 15 minutes). When `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set, Cloudflare Turnstile verification is required and fails closed; when either is empty, comments work without Turnstile for local development. New comments publish immediately and are moderated from **Admin -> Comments**.
 - REST endpoints: `GET/POST /api/v1/posts`, `GET/PATCH/DELETE /api/v1/posts/{id}`, `POST /api/v1/posts/{id}/publish`, `POST /api/v1/posts/{id}/unpublish`, `POST /api/v1/posts/{id}/shares/retry`, `GET /api/v1/comments` (write scope), `PATCH/DELETE /api/v1/comments/{id}` (write scope).
-- MCP adds `list_posts`, `get_post`, `create_post`, `update_post`, `delete_post`, `publish_post`, `unpublish_post`, `retry_post_share`, `list_comments`, `set_comment_visible`, and `delete_comment`. Profile tools expose `siteTitle` and `blogEnabled`.
+- MCP adds `list_posts`, `get_post`, `create_post`, `update_post`, `delete_post`, `publish_post`, `unpublish_post`, `retry_post_share`, `list_comments`, `set_comment_visible`, and `delete_comment`. Profile tools expose `siteTitle`, `blogEnabled`, and `githubRefreshMinutes` (default 30, range 5-1440).
+
+## Site chrome, inline text, and privacy
+
+- Public pages share the SiteHeader and SiteFooter. The header and footer link to `/docs`; the footer links to the bilingual privacy policy at `/privacy` and `/da/privacy`, which also explains how to get in touch through the contact form or LinkedIn.
+- Profile about/bio and experience descriptions render safe inline `*italic*` and `**bold**` text through the InlineText renderer. Raw HTML is never enabled.
+- The GitHub activity and star cache refresh interval is configured in Admin -> Site as `githubRefreshMinutes` (default 30 minutes, range 5-1440).
+- Visitors see a short party-popper effect on the site owner's birthday (month and day from the profile date of birth); it respects `prefers-reduced-motion` and renders only on the client.
+- The admin area uses the same shared SiteFooter as public pages.
 
 ## Docker Compose and Nginx Proxy Manager
 
@@ -380,7 +388,7 @@ docker build -t mainsite:local .
 
 ## Releases and versioning
 
-`package.json` is the source of truth for the app version; `/api/v1/health`, `/api/mcp` server metadata, the admin footer, and the public footer show it. The public footer version links to the matching GitHub release tag when the Source repository URL is configured. The repository follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and SemVer. `CHANGELOG.md` keeps an `## [Unreleased]` section at the top.
+`package.json` is the source of truth for the app version; `/api/v1/health`, `/api/mcp` server metadata, the the shared SiteFooter shown on both the public site and the admin area show it. The public footer version links to the matching GitHub release tag when the Source repository URL is configured. The repository follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and SemVer. `CHANGELOG.md` keeps an `## [Unreleased]` section at the top.
 
 Release process:
 

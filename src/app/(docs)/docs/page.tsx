@@ -405,10 +405,12 @@ export default function DocsPage() {
                     <code>backup_runs</code>, <code>rate_limits</code>
                   </td>
                   <td>
-                    Five-minute resource samples with 30-day retention, six-hour
-                    GitHub activity and star caches, backup run history with
-                    trigger, filename, checksum, per-target status, and safe
-                    error code, and persistent SQLite rate-limit counters.
+                    Five-minute resource samples with 30-day retention, GitHub
+                    activity and star caches configured through the Admin -&gt;
+                    Site refresh interval (default 30 minutes, range 5-1440),
+                    backup run history with trigger, filename, checksum,
+                    per-target status, and safe error code, and persistent
+                    SQLite rate-limit counters.
                   </td>
                 </tr>
               </tbody>
@@ -1057,12 +1059,13 @@ curl -s -H "Authorization: Bearer mst_..." \\
             GitHub is unavailable, the section is omitted without an error. The
             section streams in after the rest of the page through a Suspense
             boundary, so GitHub latency does not block first paint. Results are
-            cached in SQLite for six hours with stale-while-revalidate
-            rendering: fresh entries return immediately, stale entries render
-            immediately while one background refresh per key runs, and missing
-            entries wait for one shared fetch. Fetch failures keep stale data or
-            omit the section without an error, and requests time out after four
-            seconds.
+            cached in SQLite for the configured GitHub refresh interval (default
+            30 minutes, range 5-1440, set in Admin -&gt; Site) with
+            stale-while-revalidate rendering: fresh entries return immediately,
+            stale entries render immediately while one background refresh per
+            key runs, and missing entries wait for one shared fetch. Fetch
+            failures keep stale data or omit the section without an error, and
+            requests time out after four seconds.
           </p>
           <p>
             Calendar days intentionally have no hover or touch tooltip: a
@@ -1076,16 +1079,48 @@ curl -s -H "Authorization: Bearer mst_..." \\
             Public projects that link to github.com also show a star count badge
             inside their card badges through a Suspense boundary, and cards with
             both a website and repository URL link to both with a GitHub icon.
-            Star counts come from the GitHub REST API and use the same six-hour
-            SQLite cache. Instead of each card reading the cache independently,
-            the home page resolves the enabled public repositories once per
-            render and passes one shared star lookup promise to the per-card
-            Suspense badges, so a single cache read (and at most one background
-            refresh per stale or missing repository) serves every card. Fetching
-            uses the token when configured and works unauthenticated at a lower
-            rate limit; failures keep stale counts or simply hide the badge.
-            Private projects never show stars or repository links publicly.
+            Star counts come from the GitHub REST API and use the same
+            configured refresh interval. Instead of each card reading the cache
+            independently, the home page resolves the enabled public
+            repositories once per render and passes one shared star lookup
+            promise to the per-card Suspense badges, so a single cache read (and
+            at most one background refresh per stale or missing repository)
+            serves every card. Fetching uses the token when configured and works
+            unauthenticated at a lower rate limit; failures keep stale counts or
+            simply hide the badge. Private projects never show stars or
+            repository links publicly.
           </p>
+        </section>
+
+        <section id="site-chrome">
+          <h2>Site chrome and small details</h2>
+          <ul>
+            <li>
+              Public pages share <code>SiteHeader</code> and{' '}
+              <code>SiteFooter</code>. The header and footer link to{' '}
+              <code>/docs</code>, and the footer links to the bilingual privacy
+              policy at <code>/privacy</code> and <code>/da/privacy</code>. The
+              privacy page explains the data used by the site and offers the
+              contact form and LinkedIn as contact paths. The admin area uses
+              the same shared SiteFooter.
+            </li>
+            <li>
+              Profile about/bio text and experience descriptions support safe
+              inline <code>**bold**</code> and <code>*italic*</code> through the{' '}
+              <code>InlineText</code> renderer. Raw HTML is not rendered.
+            </li>
+            <li>
+              On the site owner&apos;s birthday (month and day from the profile
+              date of birth), a short party-popper effect appears on the public
+              site. It is client-only and hidden when{' '}
+              <code>prefers-reduced-motion</code> is set.
+            </li>
+            <li>
+              The GitHub activity and star cache refresh interval is configured
+              in Admin -&gt; Site as <code>githubRefreshMinutes</code> (default
+              30, range 5-1440).
+            </li>
+          </ul>
         </section>
 
         <section id="blog">
@@ -1823,11 +1858,12 @@ npm run e2e`}</code>
           </p>
           <p>
             The version in <code>package.json</code> is shown in the health
-            endpoint, MCP server metadata, admin footer, and public footer. The
-            public footer version links to the matching GitHub release tag when
-            the Source repository URL is configured. Releases follow SemVer and
-            Keep a Changelog in <code>CHANGELOG.md</code>. Before tagging, bump
-            the version in <code>package.json</code> and the root{' '}
+            endpoint, MCP server metadata, and the shared SiteFooter rendered on
+            both the public site and the admin area. The public footer version
+            links to the matching GitHub release tag when the Source repository
+            URL is configured. Releases follow SemVer and Keep a Changelog in{' '}
+            <code>CHANGELOG.md</code>. Before tagging, bump the version in{' '}
+            <code>package.json</code> and the root{' '}
             <code>{'packages[""].version'}</code> in{' '}
             <code>package-lock.json</code>, move changelog entries under the new
             heading, and verify with{' '}

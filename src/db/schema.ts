@@ -34,6 +34,7 @@ export const profile = sqliteTable('profile', {
   blogEnabled: integer('blog_enabled', { mode: 'boolean' })
     .notNull()
     .default(sql`0`),
+  githubRefreshMinutes: integer('github_refresh_minutes').notNull().default(30),
   designDirection: text('design_direction').default('original'),
   searchConsoleVerification: text('search_console_verification', {
     mode: 'json',

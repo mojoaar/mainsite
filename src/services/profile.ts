@@ -67,6 +67,7 @@ export function emptyAdminProfile(): AdminProfile {
     sourceRepoUrl: null,
     siteTitle: null,
     blogEnabled: false,
+    githubRefreshMinutes: 30,
     enabledSections: [...DEFAULT_SECTIONS],
     designDirection: 'original',
     searchConsoleVerification: null,
@@ -125,6 +126,7 @@ export function getAdminProfile(): AdminProfile {
     sourceRepoUrl: row.sourceRepoUrl ?? null,
     siteTitle: row.siteTitle ?? null,
     blogEnabled: row.blogEnabled ?? false,
+    githubRefreshMinutes: row.githubRefreshMinutes ?? 30,
     enabledSections: [...(row.enabledSections ?? DEFAULT_SECTIONS)],
     designDirection: normalizeDesignDirection(),
     searchConsoleVerification: row.searchConsoleVerification ?? null,
@@ -152,6 +154,7 @@ export function getPublicProfile(locale: Locale): PublicProfile {
     sourceRepoUrl: admin.sourceRepoUrl,
     siteTitle: admin.siteTitle,
     blogEnabled: admin.blogEnabled,
+    githubRefreshMinutes: admin.githubRefreshMinutes,
     enabledSections: admin.enabledSections,
     designDirection: admin.designDirection,
     metaDescription: resolve('metaDescription'),
@@ -219,6 +222,10 @@ export function updateProfile(patch: ProfilePatch, actor: Actor): AdminProfile {
         validated.blogEnabled !== undefined
           ? validated.blogEnabled
           : prior.blogEnabled,
+      githubRefreshMinutes:
+        validated.githubRefreshMinutes !== undefined
+          ? validated.githubRefreshMinutes
+          : prior.githubRefreshMinutes,
       enabledSections: validated.enabledSections ?? prior.enabledSections,
       designDirection: validated.designDirection ?? prior.designDirection,
       searchConsoleVerification:
@@ -303,6 +310,7 @@ export function applyProfileSnapshot(
         sourceRepoUrl: validated.sourceRepoUrl,
         siteTitle: validated.siteTitle ?? null,
         blogEnabled: validated.blogEnabled ?? false,
+        githubRefreshMinutes: validated.githubRefreshMinutes ?? 30,
         enabledSections: validated.enabledSections,
         designDirection: validated.designDirection,
         searchConsoleVerification: validated.searchConsoleVerification,

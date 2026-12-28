@@ -1,0 +1,1 @@
+ALTER TABLE `profile` ADD `github_refresh_minutes` integer DEFAULT 30 NOT NULL;

@@ -108,6 +108,7 @@ export const profileSnapshotSchema = z.strictObject({
   sourceRepoUrl: httpUrlSchema.nullable(),
   siteTitle: z.string().max(MAX_SITE_TITLE_LENGTH).nullable().optional(),
   blogEnabled: z.boolean().optional(),
+  githubRefreshMinutes: z.number().int().min(5).max(1440).optional(),
   enabledSections: z
     .array(z.string().max(MAX_NAME_LENGTH))
     .max(MAX_LIST_LENGTH),

@@ -14,7 +14,8 @@
     "services": "Ydelser",
     "contact": "Kontakt",
     "admin": "Admin",
-    "blog": "Blog"
+    "blog": "Blog",
+    "docs": "Dokumentation"
   },
   "theme": {
     "label": "Skift mellem lyst og mørkt tema"
@@ -101,7 +102,8 @@
   "footer": {
     "me": "GET /me",
     "github": "GitHub",
-    "version": "Version {version}"
+    "version": "Version {version}",
+    "privacy": "Privatlivspolitik"
   },
   "notFound": {
     "kicker": "404",
@@ -168,5 +170,22 @@
     "rateLimited": "For mange kommentarer. Prøv igen senere.",
     "turnstileError": "Verifikationen fejlede. Prøv igen.",
     "failed": "Kunne ikke sende kommentar. Prøv igen."
+  },
+  "privacy": {
+    "kicker": "Jura",
+    "title": "Privatlivspolitik",
+    "updated": "Sidst opdateret: december 2026",
+    "intro": "Denne privatlivspolitik forklarer, hvordan dette site håndterer personoplysninger, når du besøger det eller kontakter mig.",
+    "controllerTitle": "Hvem er ansvarlig",
+    "controllerBody": "Ejeren af sitet driver denne hjemmeside og er ansvarlig for de personoplysninger, der er beskrevet her.",
+    "dataTitle": "Hvilke oplysninger indsamles",
+    "dataBody": "Når du sender en besked via kontaktformularen eller skriver en kommentar, gemmes navn, e-mailadresse (kun kontaktformularen), besked eller kommentar og sprog i sitets database. Hvis selvhostet statistik er aktiveret, kan samlede sidevisninger blive registreret uden reklameprofiler. Serverlogs kan indeholde IP-adresse og user agent af hensyn til sikkerhed og fejlfinding.",
+    "useTitle": "Hvordan oplysningerne bruges",
+    "useBody": "Beskeder bruges kun til at besvare din henvendelse. Kommentarer vises på bloggen, når de er synlige, og kan skjules eller slettes af ejeren af sitet. Oplysninger sælges ikke og deles ikke til markedsføring.",
+    "cookiesTitle": "Cookies og lagring",
+    "cookiesBody": "En sikker sessionscookie bruges ved login til administrationsområdet. Browserens lokale lager husker tema-, sæson- og sidebjælkepræferencer. Hvis botbeskyttelse er aktiveret, kan Cloudflare Turnstile sætte midlertidige udfordringsdata. Der bruges ingen reklamecookies.",
+    "contactTitle": "Kontakt og dine rettigheder",
+    "contactBody": "Du kan bede om indsigt i, rettelse af eller sletning af oplysninger, du har sendt. Brug kontaktformularen eller LinkedIn til at komme i kontakt.",
+    "contactLink": "Gå til kontaktformularen"
   }
 }

@@ -11,6 +11,7 @@ import { GitHubIcon } from '../../GitHubIcon';
 import { SeasonalEffect } from '../../SeasonalEffect';
 import { TypewriterText } from '../../TypewriterText';
 import { ContactForm } from './ContactForm';
+import { InlineText } from './InlineText';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { GithubSectionLoader } from './GithubSectionLoader';
@@ -388,14 +389,18 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
               </div>
               <div className="or-about__body">
                 {paragraphs.map((paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
+                  <p key={index}>
+                    <InlineText text={paragraph} />
+                  </p>
                 ))}
                 {profile.bio && (
                   <div className="or-bio">
                     <p className="or-bio__label">
                       {t('themes.original.bioLabel')}
                     </p>
-                    <p className="or-bio__text">{profile.bio}</p>
+                    <p className="or-bio__text">
+                      <InlineText text={profile.bio} />
+                    </p>
                   </div>
                 )}
               </div>
@@ -433,7 +438,9 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                     </div>
                     <p className="or-timeline__company">{item.company}</p>
                     {item.description && (
-                      <p className="or-timeline__desc">{item.description}</p>
+                      <p className="or-timeline__desc">
+                        <InlineText text={item.description} />
+                      </p>
                     )}
                   </li>
                 ))}

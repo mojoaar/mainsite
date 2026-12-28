@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { logoutAction } from '../../app/(admin)/admin/actions/auth';
@@ -27,6 +27,30 @@ export function AdminShell({
 }: AdminShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDetailsElement>(null);
+
+  const closeUserMenu = () => {
+    if (userMenuRef.current) userMenuRef.current.open = false;
+  };
+
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      const menu = userMenuRef.current;
+      if (!menu || !menu.open) return;
+      if (event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeUserMenu();
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
   const initial = displayName.trim().slice(0, 1).toUpperCase() || '?';
 
   useEffect(() => {
@@ -86,7 +110,7 @@ export function AdminShell({
               </Link>
               <div className="admin-header__actions">
                 <ThemeToggle />
-                <details className="admin-user-menu">
+                <details className="admin-user-menu" ref={userMenuRef}>
                   <summary
                     className="admin-user-trigger"
                     aria-label={`Account menu for ${displayName}`}
@@ -125,6 +149,7 @@ export function AdminShell({
                       href="/admin/account"
                       className="admin-user-menu__link"
                       data-testid="admin-account-link"
+                      onClick={closeUserMenu}
                     >
                       Profile
                     </Link>
@@ -135,6 +160,7 @@ export function AdminShell({
                     type="submit"
                     className="admin-btn admin-btn--ghost"
                     data-testid="logout-button"
+                    onClick={closeUserMenu}
                   >
                     Log out
                   </button>

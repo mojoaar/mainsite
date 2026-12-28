@@ -18,13 +18,14 @@
       "skills",
       "contact"
     ],
-    "designDirection": "original"
+    "designDirection": "original",
+    "githubRefreshMinutes": 30
   },
   "profileTranslations": {
     "en": {
       "tagline": "// enterprise it leader & open-source tinkerer",
       "intro": "Building and running complex infrastructure & cloud environments for 18+ years. Spent the last 6 years leading global ops @ JYSK - 15 people, real budgets, and the quiet satisfaction of systems that heal themselves. Automation, architecture, and a few hard-earned lessons hold it all together. Father, husband, open-source tinkerer by night, with the occasional side project that scratches an itch.",
-      "about": "Two decades in IT - from Lance Corporal to global ops leader. I've sat on both sides of every ticket, outage, and migration. What I've learned: good infrastructure is boring by design, automation is cheaper than burnout, and the best IT leaders still remember what it felt like to be on call at 3 AM.\n\nProcess that serves people, not the other way around. Clarity beats chaos every time.",
+      "about": "Two decades in IT - from Lance Corporal to global ops leader. I've sat on both sides of every ticket, outage, and migration. What I've learned: good infrastructure is boring by design, automation is cheaper than burnout, and the best IT leaders still remember what it felt like to be on call at 3 AM.\n\n*Process that serves people, not the other way around.* Clarity beats **chaos** every time.",
       "bio": "Enterprise IT leader with 18 years of experience designing and operating complex systems across hybrid environments. I lead a global team, operate cloud infrastructure, and automate everything I can - Terraform, OpenTofu, Python, Go, PowerShell. Passionate about ITSM/ESM done right and making technology invisible so people can do their best work.",
       "metaDescription": "Morten Johansen - Building and running complex infrastructure & cloud environments for 18+ years. Global ops leader, open-source tinkerer, and automation enthusiast.",
       "location": "Aarhus, Denmark",
@@ -219,7 +220,7 @@
         "da": "Teamleder, IT-serverdrift Norden"
       },
       "description": {
-        "en": "Working as a Team Leader for the IT Server department at JYSK dealing with classic infrastructure, cloud environments and automation in general.",
+        "en": "Worked as a Team Leader for the IT Server department at JYSK dealing with classic infrastructure, cloud environments and automation in general.",
         "da": "Arbejder som teamleder i IT Server-afdelingen hos JYSK med klassisk infrastruktur, cloud-miljøer og automatisering generelt."
       }
     },
@@ -232,7 +233,7 @@
         "da": "Senior konsulent, ServiceNow"
       },
       "description": {
-        "en": "Delivered ServiceNow consulting and implementation projects for enterprise customers, covering ITSM, ITIL processes and platform customization.",
+        "en": "Delivered ServiceNow consulting and implementation projects for enterprise customers, covering ITSM, ITIL processes and platform customization. Certified Admin & Application developer (CSA & CAD).",
         "da": "Leverede ServiceNow-rådgivning og implementeringsprojekter for store kunder med fokus på ITSM, ITIL-processer og tilpasning af platformen."
       }
     },

@@ -14,7 +14,8 @@
     "services": "Services",
     "contact": "Contact",
     "admin": "Admin",
-    "blog": "Blog"
+    "blog": "Blog",
+    "docs": "Docs"
   },
   "theme": {
     "label": "Toggle light/dark theme"
@@ -101,7 +102,8 @@
   "footer": {
     "me": "GET /me",
     "github": "GitHub",
-    "version": "Version {version}"
+    "version": "Version {version}",
+    "privacy": "Privacy"
   },
   "notFound": {
     "kicker": "404",
@@ -168,5 +170,22 @@
     "rateLimited": "Too many comments. Try again later.",
     "turnstileError": "Verification failed. Try again.",
     "failed": "Could not post comment. Try again."
+  },
+  "privacy": {
+    "kicker": "Legal",
+    "title": "Privacy policy",
+    "updated": "Last updated: December 2026",
+    "intro": "This privacy policy explains how this site handles personal data when you visit it or get in touch.",
+    "controllerTitle": "Who is responsible",
+    "controllerBody": "The site owner manages this website and is responsible for the personal data described here.",
+    "dataTitle": "What data is collected",
+    "dataBody": "When you send a message through the contact form or post a comment, the name, email address (contact form only), message or comment, and language are stored in the site database. If self-hosted analytics is enabled, aggregate page views may be recorded without advertising profiles. Server logs may include IP address and user agent for security and troubleshooting.",
+    "useTitle": "How data is used",
+    "useBody": "Messages are used only to respond to your inquiry. Comments are shown on the blog when visible and can be hidden or deleted by the site owner. Data is not sold or shared for marketing.",
+    "cookiesTitle": "Cookies and storage",
+    "cookiesBody": "A secure session cookie is used when signing in to the admin area. Browser local storage remembers theme, seasonal, and sidebar preferences. If bot protection is enabled, Cloudflare Turnstile may set temporary challenge data. No advertising cookies are used.",
+    "contactTitle": "Contact and your rights",
+    "contactBody": "You can ask for access to, correction of, or deletion of data you have submitted. Use the contact form or LinkedIn to get in touch.",
+    "contactLink": "Go to the contact form"
   }
 }

@@ -12,6 +12,7 @@ import {
   serializeJsonLd,
 } from '../../../lib/seo';
 import { themeInitScript } from '../../../lib/theme-script';
+import { BirthdayEffect } from '../../../components/BirthdayEffect';
 import {
   getRequestProfile,
   getRequestSkills,
@@ -64,6 +65,7 @@ export default async function SiteLayout({
         />
       </head>
       <body data-direction={designFor(profile.designDirection).direction}>
+        <BirthdayEffect dob={profile.dob} />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>
