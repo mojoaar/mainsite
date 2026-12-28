@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-28
+
+### Added
+
+- Optional fail-closed Cloudflare Turnstile protection for the public contact form, matching blog comments (honeypot and SQLite rate limiting remain active).
+
+### Changed
+
+- Accent-colour service card headings and tighten the desktop hero avatar column so more of the hero text block fills the width before the avatar.
+- Make the GitHub activity handle accent-coloured and link it to the GitHub profile in a new tab.
+- Move the public Docs link last in the header navigation and update the Hosting service copy to describe off-site WebDAV and S3 backups instead of pCloud.
+
 ## [1.4.3] - 2026-12-28
 
 ### Fixed
