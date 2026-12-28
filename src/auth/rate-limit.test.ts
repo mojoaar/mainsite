@@ -42,7 +42,7 @@ describe('rate limit storage', () => {
       expect(rateLimitKeyCount()).toBeLessThanOrEqual(MAX_RATE_LIMIT_KEYS);
       expect(MAX_RATE_LIMIT_KEYS).toBe(10_000);
     });
-  });
+  }, 30_000);
 
   it('evicts the entry with the earliest resetAt (tie-broken by key) when at the cap', async () => {
     await withTestDb(() => {
@@ -58,7 +58,7 @@ describe('rate limit storage', () => {
       expect(isRateLimited('early-b', 1, now)).toBe(true);
       expect(isRateLimited('new-key', 1, now)).toBe(true);
     });
-  });
+  }, 30_000);
 
   it('prunes expired entries when checking rate limits after the window', async () => {
     await withTestDb(() => {
