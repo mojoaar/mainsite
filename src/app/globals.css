@@ -3351,3 +3351,197 @@ button {
     cursor: pointer;
   }
 }
+
+/* Blog editor and rendered Markdown */
+.blog-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+.blog-editor__toolbar .admin-btn {
+  min-height: 36px;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8rem;
+}
+.blog-editor__media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.blog-editor__media select {
+  max-width: 100%;
+}
+.blog-editor__tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+.blog-editor__panes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+.blog-editor__field textarea {
+  min-height: 26rem;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.blog-editor__preview {
+  min-height: 26rem;
+  max-height: 48rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.9rem;
+  background: var(--surface);
+}
+@media (min-width: 1024px) {
+  .blog-editor__panes {
+    grid-template-columns: 1fr 1fr;
+  }
+  .blog-editor__pane--preview {
+    display: block !important;
+  }
+  .blog-editor__tabs {
+    display: none;
+  }
+}
+.blog-status-badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.blog-status-badge--published {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.blog-status-badge--scheduled {
+  border-color: #b45309;
+  color: #b45309;
+}
+[data-theme='dark'] .blog-status-badge--scheduled {
+  border-color: #fbbf24;
+  color: #fbbf24;
+}
+.or-prose {
+  max-width: 72ch;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.or-prose > * + * {
+  margin-top: 0.9rem;
+}
+.or-prose h1,
+.or-prose h2,
+.or-prose h3,
+.or-prose h4 {
+  line-height: 1.25;
+}
+.or-prose h1 {
+  font-size: 1.85rem;
+}
+.or-prose h2 {
+  font-size: 1.45rem;
+}
+.or-prose h3 {
+  font-size: 1.2rem;
+}
+.or-prose ul,
+.or-prose ol {
+  padding-left: 1.4rem;
+}
+.or-prose ul {
+  list-style: disc;
+}
+.or-prose ol {
+  list-style: decimal;
+}
+.or-prose blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.9rem;
+  color: var(--muted);
+}
+.or-prose a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.or-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.or-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--surface-2);
+  padding: 0.12rem 0.3rem;
+  border-radius: 0.25rem;
+}
+.or-prose pre {
+  overflow-x: auto;
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+}
+.or-prose pre code {
+  background: transparent;
+  padding: 0;
+}
+.or-prose .hljs-comment,
+.or-prose .hljs-quote {
+  color: var(--muted);
+}
+.or-prose .hljs-keyword,
+.or-prose .hljs-selector-tag,
+.or-prose .hljs-literal,
+.or-prose .hljs-section,
+.or-prose .hljs-link {
+  color: #0f766e;
+}
+.or-prose .hljs-string,
+.or-prose .hljs-attr,
+.or-prose .hljs-template-tag,
+.or-prose .hljs-template-variable {
+  color: #b45309;
+}
+.or-prose .hljs-number,
+.or-prose .hljs-symbol,
+.or-prose .hljs-bullet {
+  color: #7c3aed;
+}
+.or-prose .hljs-title,
+.or-prose .hljs-name,
+.or-prose .hljs-type {
+  color: #1d4ed8;
+}
+[data-theme='dark'] .or-prose .hljs-keyword,
+[data-theme='dark'] .or-prose .hljs-selector-tag,
+[data-theme='dark'] .or-prose .hljs-literal,
+[data-theme='dark'] .or-prose .hljs-section,
+[data-theme='dark'] .or-prose .hljs-link {
+  color: #5eead4;
+}
+[data-theme='dark'] .or-prose .hljs-string,
+[data-theme='dark'] .or-prose .hljs-attr,
+[data-theme='dark'] .or-prose .hljs-template-tag,
+[data-theme='dark'] .or-prose .hljs-template-variable {
+  color: #fbbf24;
+}
+[data-theme='dark'] .or-prose .hljs-number,
+[data-theme='dark'] .or-prose .hljs-symbol,
+[data-theme='dark'] .or-prose .hljs-bullet {
+  color: #c4b5fd;
+}
+[data-theme='dark'] .or-prose .hljs-title,
+[data-theme='dark'] .or-prose .hljs-name,
+[data-theme='dark'] .or-prose .hljs-type {
+  color: #93c5fd;
+}
