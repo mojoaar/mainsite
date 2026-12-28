@@ -21,6 +21,11 @@ import {
   MAX_TAGLINE_LENGTH,
   MAX_URL_LENGTH,
   MAX_SITE_TITLE_LENGTH,
+  MAX_POST_TITLE_LENGTH,
+  MAX_POST_EXCERPT_LENGTH,
+  MAX_POST_BODY_LENGTH,
+  MAX_POST_TAGS,
+  MAX_POST_TAG_LENGTH,
 } from './limits';
 
 export const localeSchema = z.enum(['en', 'da']);
@@ -355,6 +360,57 @@ export const contactMessageInputSchema = z.strictObject({
 
 export const positiveIdSchema = z.number().int().positive();
 
+export const publishedAtSchema = z
+  .string()
+  .trim()
+  .refine((value) => value === '' || !Number.isNaN(Date.parse(value)), {
+    message: 'Invalid date',
+  })
+  .transform((value) => (value === '' ? null : new Date(value).toISOString()))
+  .nullable();
+
+export const postTranslationInputSchema = z.strictObject({
+  title: nullableText(MAX_POST_TITLE_LENGTH).optional(),
+  excerpt: nullableText(MAX_POST_EXCERPT_LENGTH).optional(),
+  body: nullableText(MAX_POST_BODY_LENGTH).optional(),
+});
+
+export const postCreateInputSchema = z.strictObject({
+  slug: slugSchema,
+  coverAssetId: positiveIdSchema.nullable().optional(),
+  tags: z
+    .array(requiredText(MAX_POST_TAG_LENGTH))
+    .max(MAX_POST_TAGS)
+    .optional(),
+  shareOnPublish: z.boolean().default(false),
+  publishedAt: publishedAtSchema.optional(),
+  translations: z.strictObject({
+    en: z.strictObject({
+      title: requiredText(MAX_POST_TITLE_LENGTH),
+      excerpt: nullableText(MAX_POST_EXCERPT_LENGTH).optional(),
+      body: requiredText(MAX_POST_BODY_LENGTH),
+    }),
+    da: postTranslationInputSchema.optional(),
+  }),
+});
+
+export const postPatchInputSchema = z.strictObject({
+  slug: slugSchema.optional(),
+  coverAssetId: positiveIdSchema.nullable().optional(),
+  tags: z
+    .array(requiredText(MAX_POST_TAG_LENGTH))
+    .max(MAX_POST_TAGS)
+    .optional(),
+  shareOnPublish: z.boolean().optional(),
+  publishedAt: publishedAtSchema.optional(),
+  translations: z
+    .strictObject({
+      en: postTranslationInputSchema.optional(),
+      da: postTranslationInputSchema.optional(),
+    })
+    .optional(),
+});
+
 export const reorderSchema = z.strictObject({
   ids: z.array(positiveIdSchema),
 });
@@ -378,7 +434,7 @@ export const idLocaleInputSchema = z.strictObject({
 export const listInputSchema = z.strictObject({ locale: localeInputSchema });
 export const revisionFilterInputSchema = z.strictObject({
   entityType: z
-    .enum(['profile', 'project', 'experience', 'skill', 'service'])
+    .enum(['profile', 'project', 'experience', 'skill', 'service', 'post'])
     .optional(),
   entityId: positiveIdSchema.optional(),
 });

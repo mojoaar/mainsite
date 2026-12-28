@@ -27,6 +27,9 @@ function formatUsage(usage: AssetUsage): string {
       `Used by projects: ${usage.projects.map((p) => p.slug).join(', ')}`,
     );
   }
+  if (usage.posts.length > 0) {
+    parts.push(`Used by posts: ${usage.posts.map((p) => p.slug).join(', ')}`);
+  }
   if (usage.profileFields.includes('avatarPath')) {
     parts.push('Profile avatar');
   }
@@ -40,7 +43,10 @@ export default async function AdminMediaPage() {
   await requireAdminOrRedirect();
   const assets = listAssetsWithUsage();
   const unusedCount = assets.filter(
-    (a) => a.usage.projects.length === 0 && a.usage.profileFields.length === 0,
+    (a) =>
+      a.usage.projects.length === 0 &&
+      a.usage.posts.length === 0 &&
+      a.usage.profileFields.length === 0,
   ).length;
 
   return (

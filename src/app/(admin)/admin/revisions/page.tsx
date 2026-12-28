@@ -20,6 +20,7 @@ const ENTITY_TYPES = [
   'experience',
   'skill',
   'service',
+  'post',
 ] as const;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;

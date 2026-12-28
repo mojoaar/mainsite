@@ -443,18 +443,22 @@ describe('media service', () => {
           { id: p1.id, slug: 'alpha', name: 'Alpha' },
           { id: p2.id, slug: 'beta', name: 'Beta' },
         ],
+        posts: [],
         profileFields: [],
       });
       expect(byId.get(avatarAsset.id)?.usage).toEqual({
         projects: [],
+        posts: [],
         profileFields: ['avatarPath'],
       });
       expect(byId.get(faviconAsset.id)?.usage).toEqual({
         projects: [],
+        posts: [],
         profileFields: ['faviconPath'],
       });
       expect(byId.get(unusedAsset.id)?.usage).toEqual({
         projects: [],
+        posts: [],
         profileFields: [],
       });
 

@@ -2,7 +2,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { isUniqueConstraintError } from '../db/errors';
-import { assetVariants, assets, profile, projects } from '../db/schema';
+import {
+  assetVariants,
+  assets,
+  postTranslations,
+  posts,
+  profile,
+  projects,
+} from '../db/schema';
 import { AppError } from '../lib/errors';
 import {
   detectImageType,
@@ -90,6 +97,7 @@ export function listAssetsAdmin(): MediaAssetView[] {
 
 function buildAssetUsage(
   projectRefs: AssetUsage['projects'],
+  postRefs: AssetUsage['posts'],
   profileRow:
     { avatarPath: string | null; faviconPath: string | null } | undefined,
   url: string,
@@ -97,11 +105,15 @@ function buildAssetUsage(
   const profileFields: AssetUsage['profileFields'] = [];
   if (profileRow?.avatarPath === url) profileFields.push('avatarPath');
   if (profileRow?.faviconPath === url) profileFields.push('faviconPath');
-  return { projects: projectRefs, profileFields };
+  return { projects: projectRefs, posts: postRefs, profileFields };
 }
 
 function isAssetInUse(usage: AssetUsage): boolean {
-  return usage.projects.length > 0 || usage.profileFields.length > 0;
+  return (
+    usage.projects.length > 0 ||
+    usage.posts.length > 0 ||
+    usage.profileFields.length > 0
+  );
 }
 
 function getAssetUsage(id: number, url: string): AssetUsage {
@@ -116,6 +128,28 @@ function getAssetUsage(id: number, url: string): AssetUsage {
     .where(eq(projects.coverAssetId, id))
     .orderBy(projects.id)
     .all();
+  const postRows = db
+    .select({
+      id: posts.id,
+      slug: posts.slug,
+      title: postTranslations.title,
+    })
+    .from(posts)
+    .leftJoin(
+      postTranslations,
+      and(
+        eq(postTranslations.postId, posts.id),
+        eq(postTranslations.locale, 'en'),
+      ),
+    )
+    .where(eq(posts.coverAssetId, id))
+    .orderBy(posts.id)
+    .all();
+  const postRefs = postRows.map((post) => ({
+    id: post.id,
+    slug: post.slug,
+    title: post.title ?? null,
+  }));
   const profileRow = db
     .select({
       avatarPath: profile.avatarPath,
@@ -124,7 +158,7 @@ function getAssetUsage(id: number, url: string): AssetUsage {
     .from(profile)
     .where(eq(profile.id, 1))
     .get();
-  return buildAssetUsage(projectRefs, profileRow, url);
+  return buildAssetUsage(projectRefs, postRefs, profileRow, url);
 }
 
 export function listAssetsWithUsage(): MediaAssetAdminView[] {
@@ -157,6 +191,34 @@ export function listAssetsWithUsage(): MediaAssetAdminView[] {
     else projectsByAsset.set(row.coverAssetId, [ref]);
   }
 
+  const postRows = db
+    .select({
+      id: posts.id,
+      slug: posts.slug,
+      title: postTranslations.title,
+      coverAssetId: posts.coverAssetId,
+    })
+    .from(posts)
+    .leftJoin(
+      postTranslations,
+      and(
+        eq(postTranslations.postId, posts.id),
+        eq(postTranslations.locale, 'en'),
+      ),
+    )
+    .where(isNotNull(posts.coverAssetId))
+    .orderBy(posts.id)
+    .all();
+
+  const postsByAsset = new Map<number, AssetUsage['posts']>();
+  for (const row of postRows) {
+    if (row.coverAssetId == null) continue;
+    const list = postsByAsset.get(row.coverAssetId);
+    const ref = { id: row.id, slug: row.slug, title: row.title ?? null };
+    if (list) list.push(ref);
+    else postsByAsset.set(row.coverAssetId, [ref]);
+  }
+
   const profileRow = db
     .select({
       avatarPath: profile.avatarPath,
@@ -172,6 +234,7 @@ export function listAssetsWithUsage(): MediaAssetAdminView[] {
       ...view,
       usage: buildAssetUsage(
         projectsByAsset.get(row.id) ?? [],
+        postsByAsset.get(row.id) ?? [],
         profileRow,
         view.url,
       ),

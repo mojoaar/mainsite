@@ -7,6 +7,11 @@ import {
   MAX_NAME_LENGTH,
   MAX_SHORT_TEXT_LENGTH,
   MAX_SITE_TITLE_LENGTH,
+  MAX_POST_TITLE_LENGTH,
+  MAX_POST_EXCERPT_LENGTH,
+  MAX_POST_BODY_LENGTH,
+  MAX_POST_TAGS,
+  MAX_POST_TAG_LENGTH,
 } from './limits';
 import {
   assetPatchInputSchema,
@@ -34,6 +39,8 @@ import {
   tokenInputSchema,
   verificationEntriesSchema,
   visibilitySchema,
+  postCreateInputSchema,
+  postPatchInputSchema,
 } from './input-schemas';
 
 export * from './input-schemas';
@@ -70,6 +77,8 @@ export const skillInputSchema = normalized(skillCreateInputSchema);
 export const skillPatchSchema = normalized(skillPatchInputSchema);
 export const serviceInputSchema = normalized(serviceCreateInputSchema);
 export const servicePatchSchema = normalized(servicePatchInputSchema);
+export const postInputSchema = normalized(postCreateInputSchema);
+export const postPatchSchema = normalized(postPatchInputSchema);
 export const contactMessageSchema = normalized(contactMessageInputSchema);
 export const assetPatchSchema = normalized(assetPatchInputSchema);
 
@@ -205,6 +214,26 @@ export const serviceSnapshotSchema = z.strictObject({
   ...snapshotMeta,
 });
 
+const postTranslationSnapshot = z.strictObject({
+  title: clearableNullableText(MAX_POST_TITLE_LENGTH),
+  excerpt: clearableNullableText(MAX_POST_EXCERPT_LENGTH),
+  body: clearableNullableText(MAX_POST_BODY_LENGTH),
+});
+
+export const postSnapshotSchema = z.strictObject({
+  id: z.number().int().positive(),
+  slug: slugSchema,
+  coverAssetId: z.number().int().positive().nullable(),
+  tags: z.array(requiredText(MAX_POST_TAG_LENGTH)).max(MAX_POST_TAGS),
+  shareOnPublish: z.boolean(),
+  publishedAt: z.string().nullable(),
+  translations: z.strictObject({
+    en: postTranslationSnapshot,
+    da: postTranslationSnapshot,
+  }),
+  ...snapshotMeta,
+});
+
 export const revisionActionSchema = z.enum([
   'create',
   'update',
@@ -230,6 +259,8 @@ export type ServicePatch = z.infer<typeof servicePatchSchema>;
 export type ContactMessageInput = z.infer<typeof contactMessageSchema>;
 export type ReorderInput = z.infer<typeof reorderSchema>;
 export type TokenInput = z.infer<typeof tokenInputSchema>;
+export type PostInput = z.infer<typeof postInputSchema>;
+export type PostPatch = z.infer<typeof postPatchSchema>;
 
 export function parseOrThrow<S extends z.ZodType>(
   schema: S,

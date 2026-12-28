@@ -107,6 +107,7 @@ export interface MediaAssetView {
 
 export interface AssetUsage {
   projects: { id: number; slug: string; name: string }[];
+  posts: { id: number; slug: string; title: string | null }[];
   profileFields: Array<'avatarPath' | 'faviconPath'>;
 }
 

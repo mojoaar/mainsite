@@ -1,6 +1,7 @@
 import { AppError } from '../lib/errors';
 import { applyExperienceSnapshot } from './experience';
 import { applyProfileSnapshot } from './profile';
+import { applyPostSnapshot } from './posts';
 import { applyProjectSnapshot } from './projects';
 import { getRevision } from './revision-log';
 import {
@@ -37,7 +38,8 @@ export function restoreRevision(
     entityType !== 'project' &&
     entityType !== 'experience' &&
     entityType !== 'skill' &&
-    entityType !== 'service'
+    entityType !== 'service' &&
+    entityType !== 'post'
   ) {
     throw new AppError(
       'invalid_revision',
@@ -71,6 +73,7 @@ export function restoreRevision(
   if (entityType === 'project') applyProjectSnapshot(entity, actor);
   else if (entityType === 'experience') applyExperienceSnapshot(entity, actor);
   else if (entityType === 'service') applyServiceSnapshot(entity, actor);
+  else if (entityType === 'post') applyPostSnapshot(entity, actor);
   else applySkillSnapshot(entity, actor);
   return { entityType, entityId };
 }

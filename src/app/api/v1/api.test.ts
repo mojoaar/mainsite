@@ -1614,7 +1614,11 @@ describe('API v1 assets', () => {
       expect(writeListRes.status).toBe(200);
       const writeList = await writeListRes.json();
       expect(writeList).toHaveLength(3);
-      expect(writeList[0].usage).toEqual({ projects: [], profileFields: [] });
+      expect(writeList[0].usage).toEqual({
+        projects: [],
+        posts: [],
+        profileFields: [],
+      });
 
       const targetId = writeList[0].id as number;
 
@@ -1636,6 +1640,7 @@ describe('API v1 assets', () => {
       expect(writeOne.status).toBe(200);
       expect((await writeOne.json()).usage).toEqual({
         projects: [],
+        posts: [],
         profileFields: [],
       });
 

@@ -1156,7 +1156,11 @@ describe('MCP /api/mcp', () => {
         unknown
       >[];
       expect(writeAssets).toHaveLength(1);
-      expect(writeAssets[0].usage).toEqual({ projects: [], profileFields: [] });
+      expect(writeAssets[0].usage).toEqual({
+        projects: [],
+        posts: [],
+        profileFields: [],
+      });
 
       const readGet = await callTool(tokens.readToken, 'get_asset', {
         id: assetId,
@@ -1170,6 +1174,7 @@ describe('MCP /api/mcp', () => {
       expect(writeGet.isError).toBe(false);
       expect(writeGet.structuredContent.usage).toEqual({
         projects: [],
+        posts: [],
         profileFields: [],
       });
 
