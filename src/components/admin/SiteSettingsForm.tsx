@@ -125,6 +125,32 @@ export function SiteSettingsForm({ profile }: { profile: AdminProfile }) {
               defaultValue={v?.sourceRepoUrl ?? profile.sourceRepoUrl ?? ''}
             />
           </FormField>
+          <FormField
+            id="site-title"
+            label="Site title"
+            hint="Optional. Overrides the default homepage title and subpage suffix."
+            error={errors?.siteTitle}
+          >
+            <input
+              id="site-title"
+              name="siteTitle"
+              className="admin-input"
+              type="text"
+              defaultValue={v?.siteTitle ?? profile.siteTitle ?? ''}
+            />
+          </FormField>
+          <label className="admin-check">
+            <input
+              className="admin-checkbox"
+              type="checkbox"
+              name="blogEnabled"
+              value="true"
+              defaultChecked={
+                v ? v.blogEnabled === 'true' : profile.blogEnabled
+              }
+            />
+            <span>Blog enabled</span>
+          </label>
         </div>
       </section>
 

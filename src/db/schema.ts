@@ -30,6 +30,10 @@ export const profile = sqliteTable('profile', {
       'skills',
       'contact',
     ]),
+  siteTitle: text('site_title'),
+  blogEnabled: integer('blog_enabled', { mode: 'boolean' })
+    .notNull()
+    .default(sql`0`),
   designDirection: text('design_direction').default('original'),
   searchConsoleVerification: text('search_console_verification', {
     mode: 'json',
@@ -337,3 +341,83 @@ export const rateLimits = sqliteTable(
   },
   (table) => [index('idx_rate_limits_reset_at').on(table.resetAt)],
 );
+
+export const posts = sqliteTable('posts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  slug: text('slug').notNull().unique(),
+  coverAssetId: integer('cover_asset_id').references(() => assets.id, {
+    onDelete: 'set null',
+  }),
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  shareOnPublish: integer('share_on_publish', { mode: 'boolean' })
+    .notNull()
+    .default(sql`0`),
+  sharesEnqueuedAt: text('shares_enqueued_at'),
+  publishedAt: text('published_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const postTranslations = sqliteTable(
+  'post_translations',
+  {
+    postId: integer('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    locale: text('locale').notNull(),
+    title: text('title'),
+    excerpt: text('excerpt'),
+    body: text('body'),
+  },
+  (table) => [primaryKey({ columns: [table.postId, table.locale] })],
+);
+
+export const comments = sqliteTable(
+  'comments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    postId: integer('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    authorName: text('author_name').notNull(),
+    body: text('body').notNull(),
+    visible: integer('visible', { mode: 'boolean' })
+      .notNull()
+      .default(sql`1`),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_comments_post_created').on(table.postId, table.createdAt),
+  ],
+);
+
+export const postShares = sqliteTable(
+  'post_shares',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    postId: integer('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    network: text('network').notNull(),
+    status: text('status').notNull().default('pending'),
+    externalId: text('external_id'),
+    externalUrl: text('external_url'),
+    error: text('error'),
+    attemptedAt: text('attempted_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_post_shares_post_network').on(table.postId, table.network),
+  ],
+);
+
+export const socialAccounts = sqliteTable('social_accounts', {
+  network: text('network').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' })
+    .notNull()
+    .default(sql`1`),
+  encryptedConfig: text('encrypted_config').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

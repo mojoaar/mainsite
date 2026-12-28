@@ -34,6 +34,8 @@ export interface AdminProfile {
   avatarPath: string | null;
   faviconPath: string | null;
   sourceRepoUrl: string | null;
+  siteTitle: string | null;
+  blogEnabled: boolean;
   enabledSections: string[];
   designDirection: DesignDirection;
   searchConsoleVerification: Record<string, string> | null;
@@ -50,6 +52,8 @@ export interface PublicProfile {
   avatarPath: string | null;
   faviconPath: string | null;
   sourceRepoUrl: string | null;
+  siteTitle: string | null;
+  blogEnabled: boolean;
   enabledSections: string[];
   designDirection: DesignDirection;
   metaDescription: string;
@@ -195,4 +199,70 @@ export interface ContactMessage {
   locale: Locale;
   createdAt: string;
   readAt: string | null;
+}
+
+export type SocialNetwork =
+  'x' | 'linkedin' | 'facebook' | 'mastodon' | 'bluesky';
+export type PostShareStatus = 'pending' | 'sent' | 'failed';
+
+export interface PostTranslation {
+  title: string | null;
+  excerpt: string | null;
+  body: string | null;
+}
+
+export interface PostView {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  body: string;
+  coverImage: ProjectCoverImage | null;
+  tags: string[];
+  publishedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PostShare {
+  id: number;
+  postId: number;
+  network: SocialNetwork;
+  status: PostShareStatus;
+  externalId: string | null;
+  externalUrl: string | null;
+  error: string | null;
+  attemptedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminPost extends Omit<PostView, 'publishedAt'> {
+  coverAssetId: number | null;
+  shareOnPublish: boolean;
+  sharesEnqueuedAt: string | null;
+  publishedAt: string | null;
+  translations: Record<Locale, PostTranslation>;
+  shares: PostShare[];
+}
+
+export interface CommentView {
+  id: number;
+  postId: number;
+  authorName: string;
+  body: string;
+  visible: boolean;
+  createdAt: string;
+}
+
+export interface AdminComment extends CommentView {
+  postSlug: string;
+  postTitle: string | null;
+}
+
+export interface SocialAccountSummary {
+  network: SocialNetwork;
+  configured: boolean;
+  enabled: boolean;
+  updatedAt: string | null;
 }

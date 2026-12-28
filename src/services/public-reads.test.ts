@@ -84,6 +84,8 @@ function makeProfile(locale: Locale): PublicProfile {
     avatarPath: null,
     faviconPath: null,
     sourceRepoUrl: null,
+    siteTitle: null,
+    blogEnabled: false,
     enabledSections: ['home'],
     designDirection: 'original',
     metaDescription: 'meta',

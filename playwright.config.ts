@@ -34,6 +34,8 @@ export default defineConfig({
       ADMIN_MFA_REQUIRED: 'true',
       SEASONAL_EFFECTS_DEFAULT: 'true',
       GITHUB_TOKEN: '',
+      TURNSTILE_SITE_KEY: '',
+      TURNSTILE_SECRET_KEY: '',
       APP_URL,
       TRUSTED_PROXY_HOPS: '1',
       BACKUP_ENABLED: 'false',

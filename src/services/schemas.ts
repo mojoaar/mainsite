@@ -6,6 +6,7 @@ import {
   MAX_MEDIA_BYTES,
   MAX_NAME_LENGTH,
   MAX_SHORT_TEXT_LENGTH,
+  MAX_SITE_TITLE_LENGTH,
 } from './limits';
 import {
   assetPatchInputSchema,
@@ -94,6 +95,8 @@ export const profileSnapshotSchema = z.strictObject({
   avatarPath: avatarPathSchema.nullable(),
   faviconPath: faviconPathSchema.nullable(),
   sourceRepoUrl: httpUrlSchema.nullable(),
+  siteTitle: z.string().max(MAX_SITE_TITLE_LENGTH).nullable().optional(),
+  blogEnabled: z.boolean().optional(),
   enabledSections: z
     .array(z.string().max(MAX_NAME_LENGTH))
     .max(MAX_LIST_LENGTH),

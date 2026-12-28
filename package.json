@@ -26,6 +26,7 @@
     "better-sqlite3": "13.2.0",
     "croner": "11.2.0",
     "drizzle-orm": "0.45.4",
+    "highlight.js": "11.13.0",
     "lucide-react": "1.94.0",
     "next": "16.5.3",
     "next-intl": "4.17.4",
@@ -33,6 +34,9 @@
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "rehype-highlight": "7.0.2",
+    "remark-gfm": "4.0.1",
     "sharp": "0.35.6",
     "zod": "4.6.7"
   },

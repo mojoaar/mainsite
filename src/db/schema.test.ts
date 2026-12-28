@@ -37,6 +37,11 @@ describe('database', () => {
         'resource_samples',
         'backup_runs',
         'rate_limits',
+        'posts',
+        'post_translations',
+        'comments',
+        'post_shares',
+        'social_accounts',
       ]) {
         expect(names).toContain(table);
       }
@@ -48,6 +53,8 @@ describe('database', () => {
       expect(indexes).toContain('idx_resource_samples_ts');
       expect(indexes).toContain('idx_asset_variants_asset_variant');
       expect(indexes).toContain('idx_rate_limits_reset_at');
+      expect(indexes).toContain('idx_comments_post_created');
+      expect(indexes).toContain('idx_post_shares_post_network');
     });
   });
   it('enforces unique project slug and foreign keys', async () => {

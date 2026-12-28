@@ -33,11 +33,11 @@ try {
     const insertProfile = sqlite.prepare(`
       INSERT INTO profile (
         id, site_name, handle, name, dob, avatar_path, favicon_path,
-        source_repo_url, enabled_sections, design_direction,
+        source_repo_url, site_title, blog_enabled, enabled_sections, design_direction,
         search_console_verification, updated_at
       ) VALUES (
         1, @siteName, @handle, @name, @dob, @avatarPath, @faviconPath,
-        @sourceRepoUrl, @enabledSections, @designDirection, NULL, @updatedAt
+        @sourceRepoUrl, @siteTitle, @blogEnabled, @enabledSections, @designDirection, NULL, @updatedAt
       )
     `);
     const insertProfileTranslation = sqlite.prepare(`
@@ -91,6 +91,7 @@ try {
       const { profile, profileTranslations, socials, projects } = content;
       insertProfile.run({
         ...profile,
+        blogEnabled: profile.blogEnabled ? 1 : 0,
         enabledSections: JSON.stringify(profile.enabledSections),
         updatedAt: now,
       });

@@ -306,6 +306,8 @@ export async function updateSiteSettingsAction(
       avatarPath: fieldString(formData, 'avatarPath'),
       faviconPath: fieldString(formData, 'faviconPath'),
       sourceRepoUrl: fieldString(formData, 'sourceRepoUrl'),
+      siteTitle: fieldString(formData, 'siteTitle'),
+      blogEnabled: fieldString(formData, 'blogEnabled') === 'true',
       enabledSections: SECTIONS.filter((section) =>
         checkedSections.includes(section),
       ),

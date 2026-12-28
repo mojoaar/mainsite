@@ -20,6 +20,7 @@ import {
   MAX_SLUG_LENGTH,
   MAX_TAGLINE_LENGTH,
   MAX_URL_LENGTH,
+  MAX_SITE_TITLE_LENGTH,
 } from './limits';
 
 export const localeSchema = z.enum(['en', 'da']);
@@ -150,6 +151,8 @@ export const profilePatchInputSchema = z.strictObject({
   avatarPath: nullableAvatarPathSchema.optional(),
   faviconPath: nullableFaviconPathSchema.optional(),
   sourceRepoUrl: clearableHttpUrl.optional(),
+  siteTitle: nullableText(MAX_SITE_TITLE_LENGTH).optional(),
+  blogEnabled: z.boolean().optional(),
   enabledSections: z
     .array(requiredText(MAX_NAME_LENGTH))
     .max(MAX_LIST_LENGTH)

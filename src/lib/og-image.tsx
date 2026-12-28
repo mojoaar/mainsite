@@ -71,7 +71,7 @@ export async function renderOgImage(locale: Locale): Promise<ImageResponse> {
         }}
       >
         <div style={{ fontSize: 32, color: '#5eead4', fontWeight: 600 }}>
-          {profile.siteName}
+          {profile.siteTitle?.trim() || profile.siteName}
         </div>
         {avatar ? (
           // eslint-disable-next-line @next/next/no-img-element

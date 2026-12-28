@@ -19,3 +19,12 @@ export const MAX_ASSET_FILENAME_LENGTH = 200;
 export const MAX_ASSET_SLUG_LENGTH = 100;
 export const MAX_IMAGE_DIMENSION = 12000;
 export const MAX_IMAGE_PIXELS = 50_000_000;
+
+export const MAX_SITE_TITLE_LENGTH = 120;
+export const MAX_POST_TITLE_LENGTH = 200;
+export const MAX_POST_EXCERPT_LENGTH = 500;
+export const MAX_POST_BODY_LENGTH = 20000;
+export const MAX_POST_TAGS = 10;
+export const MAX_POST_TAG_LENGTH = 50;
+export const MAX_COMMENT_NAME_LENGTH = 100;
+export const MAX_COMMENT_BODY_LENGTH = 2000;

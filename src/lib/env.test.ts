@@ -13,6 +13,8 @@ afterEach(() => {
   delete process.env.ADMIN_BOOTSTRAP_PASSWORD;
   for (const key of Object.keys(process.env))
     if (key.startsWith('BACKUP_')) delete process.env[key];
+  delete process.env.TURNSTILE_SITE_KEY;
+  delete process.env.TURNSTILE_SECRET_KEY;
 });
 
 describe('getEnv', () => {
@@ -29,6 +31,18 @@ describe('getEnv', () => {
     expect(env.RESOURCE_NET_PATH).toBe('/proc/net/dev');
     expect(env.UMAMI_API_KEY).toBeUndefined();
     expect(env.GITHUB_TOKEN).toBeUndefined();
+    expect(env.TURNSTILE_SITE_KEY).toBeUndefined();
+    expect(env.TURNSTILE_SECRET_KEY).toBeUndefined();
+  });
+  it('accepts empty Turnstile keys', () => {
+    Object.assign(process.env, {
+      ...base,
+      TURNSTILE_SITE_KEY: '',
+      TURNSTILE_SECRET_KEY: '',
+    });
+    const env = getEnv();
+    expect(env.TURNSTILE_SITE_KEY).toBe('');
+    expect(env.TURNSTILE_SECRET_KEY).toBe('');
   });
   it('rejects a SESSION_SECRET shorter than 32 chars', () => {
     Object.assign(process.env, { ...base, SESSION_SECRET: 'short' });

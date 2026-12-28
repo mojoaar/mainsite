@@ -7,6 +7,8 @@
     "avatarPath": "/avatar-2024.png",
     "faviconPath": "/favicon-mint.ico",
     "sourceRepoUrl": "https://github.com/mojoaar/mainsite",
+    "siteTitle": null,
+    "blogEnabled": false,
     "enabledSections": [
       "home",
       "services",

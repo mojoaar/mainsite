@@ -65,6 +65,8 @@ export function emptyAdminProfile(): AdminProfile {
     avatarPath: null,
     faviconPath: null,
     sourceRepoUrl: null,
+    siteTitle: null,
+    blogEnabled: false,
     enabledSections: [...DEFAULT_SECTIONS],
     designDirection: 'original',
     searchConsoleVerification: null,
@@ -121,6 +123,8 @@ export function getAdminProfile(): AdminProfile {
         ? row.faviconPath
         : null,
     sourceRepoUrl: row.sourceRepoUrl ?? null,
+    siteTitle: row.siteTitle ?? null,
+    blogEnabled: row.blogEnabled ?? false,
     enabledSections: [...(row.enabledSections ?? DEFAULT_SECTIONS)],
     designDirection: normalizeDesignDirection(),
     searchConsoleVerification: row.searchConsoleVerification ?? null,
@@ -146,6 +150,8 @@ export function getPublicProfile(locale: Locale): PublicProfile {
     avatarPath: admin.avatarPath,
     faviconPath: admin.faviconPath,
     sourceRepoUrl: admin.sourceRepoUrl,
+    siteTitle: admin.siteTitle,
+    blogEnabled: admin.blogEnabled,
     enabledSections: admin.enabledSections,
     designDirection: admin.designDirection,
     metaDescription: resolve('metaDescription'),
@@ -205,6 +211,14 @@ export function updateProfile(patch: ProfilePatch, actor: Actor): AdminProfile {
         validated.sourceRepoUrl !== undefined
           ? validated.sourceRepoUrl
           : prior.sourceRepoUrl,
+      siteTitle:
+        validated.siteTitle !== undefined
+          ? validated.siteTitle
+          : prior.siteTitle,
+      blogEnabled:
+        validated.blogEnabled !== undefined
+          ? validated.blogEnabled
+          : prior.blogEnabled,
       enabledSections: validated.enabledSections ?? prior.enabledSections,
       designDirection: validated.designDirection ?? prior.designDirection,
       searchConsoleVerification:
@@ -287,6 +301,8 @@ export function applyProfileSnapshot(
         avatarPath: validated.avatarPath,
         faviconPath: validated.faviconPath,
         sourceRepoUrl: validated.sourceRepoUrl,
+        siteTitle: validated.siteTitle ?? null,
+        blogEnabled: validated.blogEnabled ?? false,
         enabledSections: validated.enabledSections,
         designDirection: validated.designDirection,
         searchConsoleVerification: validated.searchConsoleVerification,

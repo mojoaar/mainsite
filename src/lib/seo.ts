@@ -57,7 +57,7 @@ export function buildWebsiteJsonLd(profile: PublicProfile, locale: Locale) {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: profile.siteName,
+    name: profile.siteTitle?.trim() || profile.siteName,
     url: canonicalUrl(locale),
     inLanguage: locale,
     description: profile.metaDescription,
@@ -92,7 +92,9 @@ function verificationMetadata(
 export function metadataForLocale(locale: Locale): Metadata {
   const profile = getRequestProfile(locale);
   const admin = getAdminProfile();
-  const siteTitle = `${profile.name} - ${profile.siteName}`;
+  const override = profile.siteTitle?.trim();
+  const siteTitle = override || `${profile.name} - ${profile.siteName}`;
+  const displaySiteName = override || profile.siteName;
   const ogImage = localePath(locale, '/opengraph-image');
   const verification = verificationMetadata(admin.searchConsoleVerification);
 
@@ -100,10 +102,10 @@ export function metadataForLocale(locale: Locale): Metadata {
     metadataBase: new URL(`${siteBaseUrl()}/`),
     title: {
       default: siteTitle,
-      template: `%s | ${profile.siteName}`,
+      template: `%s | ${displaySiteName}`,
     },
     description: profile.metaDescription,
-    applicationName: profile.siteName,
+    applicationName: displaySiteName,
     alternates: {
       canonical: canonicalUrl(locale, '/'),
       languages: localeAlternates('/'),
@@ -111,7 +113,7 @@ export function metadataForLocale(locale: Locale): Metadata {
     openGraph: {
       type: 'website',
       locale: locale === 'da' ? 'da_DK' : 'en_US',
-      siteName: profile.siteName,
+      siteName: displaySiteName,
       title: siteTitle,
       description: profile.metaDescription,
       url: canonicalUrl(locale, '/'),

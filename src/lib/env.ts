@@ -29,6 +29,8 @@ const envSchema = z.object({
   UMAMI_WEBSITE_ID: z.string().optional(),
   UMAMI_API_URL: z.string().optional(),
   UMAMI_API_KEY: z.string().optional(),
+  TURNSTILE_SITE_KEY: z.string().optional(),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
   GITHUB_TOKEN: z.string().optional(),
   RESOURCE_CGROUP_PATH: z.string().default('/sys/fs/cgroup'),
   RESOURCE_DATA_PATH: z.string().default('/data'),
