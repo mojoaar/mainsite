@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.4.1] - 2026-12-28
+## [1.4.2] - 2026-12-28
 
 ### Fixed
 
+- Place Contact after the GitHub activity section and last in public navigation.
+- Open the public admin login icon in a new tab.
+- Raise the CI timeout for slow rate-limit cap tests.
 - Keep the admin sidebar background full height while its navigation stays sticky.
 - Public Docs links in the site header and footer now open in a new tab.
 - Migration 0009 now preserves profile translations when rebuilding the profile table.
