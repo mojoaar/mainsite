@@ -287,6 +287,18 @@ export function listPostsAdmin(): AdminPost[] {
     .map(toAdminPost);
 }
 
+export function getPost(
+  id: number,
+  options: { locale: Locale; includeDrafts?: boolean; now?: Date },
+): PostView | null {
+  const post = getPostAdmin(id);
+  if (!post) return null;
+  if (!options.includeDrafts && postStatus(post, options.now) !== 'published') {
+    return null;
+  }
+  return toPostView(post, options.locale);
+}
+
 export function listPublishedPosts(options: {
   locale: Locale;
   query?: string;

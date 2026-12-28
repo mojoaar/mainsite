@@ -43,6 +43,12 @@ import { restoreRevision } from '../services/revisions';
 import {
   assetPatchInputSchema,
   assetUploadInputSchema,
+  commentListInputSchema,
+  commentSetVisibleInputSchema,
+  postCreateInputSchema,
+  postListInputSchema,
+  postPatchInputSchema,
+  retryShareInputSchema,
   decodeMediaBase64,
   experienceCreateInputSchema,
   experiencePatchInputSchema,
@@ -61,6 +67,24 @@ import {
   skillCreateInputSchema,
   skillPatchInputSchema,
 } from '../services/schemas';
+import {
+  deleteComment,
+  listCommentsAdmin,
+  setCommentVisible,
+} from '../services/comments';
+import {
+  createPost,
+  deletePost,
+  getPost,
+  getPostAdmin,
+  listPostsAdmin,
+  listPublishedPosts,
+  postStatus,
+  publishPost,
+  unpublishPost,
+  updatePost,
+} from '../services/posts';
+import { kickShareWorker, retryPostShare } from '../services/social-sharing';
 import {
   createSkill,
   deleteSkill,
@@ -87,7 +111,7 @@ import {
   statsRangeSchema,
   type StatsRange,
 } from '../services/stats';
-import type { Locale } from '../services/types';
+import type { Locale, SocialNetwork } from '../services/types';
 import { getUmamiOverview, getUmamiPages } from '../services/umami';
 
 const statsInput = z.strictObject({ range: statsRangeSchema });
@@ -611,6 +635,208 @@ export function registerTools(
     runTool((args: { ids: number[] }) => {
       requireWrite(principal, 'reorder_services');
       return { services: reorderServices(args.ids, actor) };
+    }),
+  );
+
+  server.registerTool(
+    'list_posts',
+    {
+      description:
+        'List blog posts. Read tokens see published public posts only; write tokens see drafts, scheduled, and published posts with share status and translations. Optional: locale (en default or da), q, tag; status draft/scheduled/published for write tokens.',
+      inputSchema: postListInputSchema,
+    },
+    runTool(
+      (args: {
+        locale?: Locale;
+        q?: string;
+        tag?: string;
+        status?: 'draft' | 'scheduled' | 'published';
+      }) => {
+        const locale = args.locale ?? 'en';
+        if (principal.scope === 'write') {
+          const now = new Date();
+          let items = listPostsAdmin();
+          if (args.status) {
+            items = items.filter(
+              (post) => postStatus(post, now) === args.status,
+            );
+          }
+          if (args.q) {
+            const q = args.q.trim().toLowerCase();
+            if (q) {
+              items = items.filter((post) =>
+                `${post.title}\n${post.excerpt ?? ''}\n${post.body}`
+                  .toLowerCase()
+                  .includes(q),
+              );
+            }
+          }
+          if (args.tag) {
+            const tag = args.tag.trim().toLowerCase();
+            if (tag) {
+              items = items.filter((post) =>
+                post.tags.some((item) => item.toLowerCase() === tag),
+              );
+            }
+          }
+          return { posts: items };
+        }
+        return {
+          posts: listPublishedPosts({
+            locale,
+            query: args.q,
+            tag: args.tag,
+          }),
+        };
+      },
+    ),
+  );
+
+  server.registerTool(
+    'get_post',
+    {
+      description:
+        'Get one blog post by id (positive integer). Read tokens see published public posts only; write tokens see drafts, scheduled, and published posts with translations and share status. Optional locale: en (default) or da.',
+      inputSchema: idLocaleInputSchema,
+    },
+    runTool((args: { id: number; locale?: Locale }) => {
+      const locale = args.locale ?? 'en';
+      if (principal.scope === 'write') {
+        const post = getPostAdmin(args.id);
+        if (!post) throw new AppError('not_found', 404, 'Post not found');
+        return post;
+      }
+      const post = getPost(args.id, { locale, includeDrafts: false });
+      if (!post) throw new AppError('not_found', 404, 'Post not found');
+      return post;
+    }),
+  );
+
+  server.registerTool(
+    'create_post',
+    {
+      description:
+        'Create a blog post. Required: slug and translations.en.title, translations.en.body. Optional: coverAssetId, tags, shareOnPublish (default false), publishedAt ISO date for scheduled or immediate publishing, translations.da. Requires write scope.',
+      inputSchema: postCreateInputSchema,
+    },
+    runTool((args: z.infer<typeof postCreateInputSchema>) => {
+      requireWrite(principal, 'create_post');
+      return createPost(args, actor);
+    }),
+  );
+
+  server.registerTool(
+    'update_post',
+    {
+      description:
+        'Update a blog post with merge semantics. Required: id (positive integer). Optional: slug, coverAssetId, tags, shareOnPublish, publishedAt, translations. Omitted fields and locales stay unchanged; null clears nullable fields. Requires write scope.',
+      inputSchema: postPatchInputSchema.extend({ id: positiveIdSchema }),
+    },
+    runTool((args: { id: number } & z.infer<typeof postPatchInputSchema>) => {
+      requireWrite(principal, 'update_post');
+      const { id, ...patch } = args;
+      return updatePost(id, patch, actor);
+    }),
+  );
+
+  server.registerTool(
+    'delete_post',
+    {
+      description:
+        'Delete a blog post by id (positive integer) and record a revision snapshot. Requires write scope.',
+      inputSchema: idInputSchema,
+    },
+    runTool((args: { id: number }) => {
+      requireWrite(principal, 'delete_post');
+      deletePost(args.id, actor);
+      return { ok: true };
+    }),
+  );
+
+  server.registerTool(
+    'publish_post',
+    {
+      description:
+        'Publish a blog post now by id (positive integer), recording a revision. Already published posts keep their publish time. Requires write scope.',
+      inputSchema: idInputSchema,
+    },
+    runTool((args: { id: number }) => {
+      requireWrite(principal, 'publish_post');
+      return publishPost(args.id, actor);
+    }),
+  );
+
+  server.registerTool(
+    'unpublish_post',
+    {
+      description:
+        'Unpublish a blog post by id (positive integer), turning it back into a draft and recording a revision. Requires write scope.',
+      inputSchema: idInputSchema,
+    },
+    runTool((args: { id: number }) => {
+      requireWrite(principal, 'unpublish_post');
+      return unpublishPost(args.id, actor);
+    }),
+  );
+
+  server.registerTool(
+    'retry_post_share',
+    {
+      description:
+        'Retry a failed social share for a blog post. Required: id (positive integer) and network (x, linkedin, facebook, mastodon, or bluesky). Requires write scope.',
+      inputSchema: retryShareInputSchema.extend({ id: positiveIdSchema }),
+    },
+    runTool((args: { id: number; network: SocialNetwork }) => {
+      requireWrite(principal, 'retry_post_share');
+      const share = retryPostShare(args.id, args.network, actor);
+      kickShareWorker();
+      return share;
+    }),
+  );
+
+  server.registerTool(
+    'list_comments',
+    {
+      description:
+        'List blog comments newest first for moderation. Optional: postId (positive integer). Requires write scope because comments are moderated admin data.',
+      inputSchema: commentListInputSchema,
+    },
+    runTool((args: { postId?: number }) => {
+      requireWrite(principal, 'list_comments');
+      let comments = listCommentsAdmin();
+      if (args.postId) {
+        comments = comments.filter((comment) => comment.postId === args.postId);
+      }
+      return { comments };
+    }),
+  );
+
+  server.registerTool(
+    'set_comment_visible',
+    {
+      description:
+        'Show or hide a blog comment. Required: id (positive integer) and visible boolean. Requires write scope.',
+      inputSchema: commentSetVisibleInputSchema.extend({
+        id: positiveIdSchema,
+      }),
+    },
+    runTool((args: { id: number; visible: boolean }) => {
+      requireWrite(principal, 'set_comment_visible');
+      return setCommentVisible(args.id, args.visible);
+    }),
+  );
+
+  server.registerTool(
+    'delete_comment',
+    {
+      description:
+        'Delete a blog comment by id (positive integer). Requires write scope.',
+      inputSchema: idInputSchema,
+    },
+    runTool((args: { id: number }) => {
+      requireWrite(principal, 'delete_comment');
+      deleteComment(args.id);
+      return { ok: true };
     }),
   );
 

@@ -446,6 +446,33 @@ export const revisionFilterInputSchema = z.strictObject({
   entityId: positiveIdSchema.optional(),
 });
 
+export const socialNetworkSchema = z.enum([
+  'x',
+  'linkedin',
+  'facebook',
+  'mastodon',
+  'bluesky',
+]);
+
+export const postListInputSchema = z.strictObject({
+  locale: localeSchema.optional(),
+  q: z.string().trim().max(200).optional(),
+  tag: z.string().trim().max(MAX_POST_TAG_LENGTH).optional(),
+  status: z.enum(['draft', 'scheduled', 'published']).optional(),
+});
+
+export const commentSetVisibleInputSchema = z.strictObject({
+  visible: z.boolean(),
+});
+
+export const commentListInputSchema = z.strictObject({
+  postId: positiveIdSchema.optional(),
+});
+
+export const retryShareInputSchema = z.strictObject({
+  network: socialNetworkSchema,
+});
+
 export const assetPatchInputSchema = z.strictObject({
   altEn: nullableText(MAX_ASSET_ALT_LENGTH).optional(),
   altDa: nullableText(MAX_ASSET_ALT_LENGTH).optional(),
