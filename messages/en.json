@@ -13,7 +13,8 @@
     "github": "GitHub",
     "services": "Services",
     "contact": "Contact",
-    "admin": "Admin"
+    "admin": "Admin",
+    "blog": "Blog"
   },
   "theme": {
     "label": "Toggle light/dark theme"
@@ -125,5 +126,47 @@
       "terminalStack": "stack",
       "terminalStackValue": "People / Infrastructure / Cloud / Development / AI / ESM / ITIL"
     }
+  },
+  "blog": {
+    "title": "Blog",
+    "intro": "Notes on software, infrastructure, and building things that last.",
+    "searchLabel": "Search posts",
+    "searchPlaceholder": "Search posts",
+    "searchButton": "Search",
+    "clearSearch": "Clear search",
+    "allTags": "All tags",
+    "filterTagAria": "Filter by tag {tag}",
+    "empty": "No posts published yet.",
+    "noResults": "No posts match your search.",
+    "readMore": "Read post",
+    "backToBlog": "Back to blog",
+    "dateLabel": "Published",
+    "shareLabel": "Share this post",
+    "shareFacebook": "Share on Facebook",
+    "shareX": "Share on X",
+    "shareLinkedIn": "Share on LinkedIn",
+    "shareBluesky": "Share on Bluesky",
+    "shareMastodon": "Share on Mastodon",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy link",
+    "mastodonInstanceLabel": "Mastodon instance",
+    "mastodonInstancePlaceholder": "mastodon.social",
+    "mastodonShare": "Open Mastodon share",
+    "mastodonInvalid": "Enter a valid instance domain, like mastodon.social."
+  },
+  "comments": {
+    "title": "Comments",
+    "empty": "No comments yet.",
+    "nameLabel": "Name",
+    "bodyLabel": "Comment",
+    "submit": "Post comment",
+    "submitting": "Posting...",
+    "success": "Comment posted.",
+    "nameRequired": "Name is required.",
+    "bodyRequired": "Comment is required.",
+    "rateLimited": "Too many comments. Try again later.",
+    "turnstileError": "Verification failed. Try again.",
+    "failed": "Could not post comment. Try again."
   }
 }

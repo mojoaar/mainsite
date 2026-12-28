@@ -4,7 +4,12 @@ import { getEnv } from './env';
 import { isAvatarAssetPath, isFaviconAssetPath } from './links';
 import { getAdminProfile } from '../services/profile';
 import { getRequestProfile, getRequestSkills } from '../services/public-reads';
-import type { Locale, PublicProfile, SkillView } from '../services/types';
+import type {
+  Locale,
+  PublicProfile,
+  SkillView,
+  PostView,
+} from '../services/types';
 
 export function siteBaseUrl(): string {
   return getEnv().APP_URL.replace(/\/+$/, '');
@@ -139,5 +144,31 @@ export function metadataForLocale(locale: Locale): Metadata {
       apple: '/apple-touch-icon.png',
     },
     verification,
+  };
+}
+
+export function buildBlogPostingJsonLd(
+  post: PostView,
+  profile: PublicProfile,
+  locale: Locale,
+) {
+  const url = canonicalUrl(locale, `/blog/${post.slug}`);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.excerpt ?? '',
+    datePublished: post.publishedAt,
+    dateModified: post.updatedAt,
+    inLanguage: locale === 'da' ? 'da-DK' : 'en-US',
+    author: {
+      '@type': 'Person',
+      name: profile.name,
+      url: siteBaseUrl(),
+    },
+    ...(post.coverImage ? { image: post.coverImage.url } : {}),
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    keywords: post.tags.length > 0 ? post.tags.join(', ') : undefined,
+    url,
   };
 }

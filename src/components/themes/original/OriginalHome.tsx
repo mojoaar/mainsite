@@ -1,33 +1,25 @@
-import { ArrowUpRight, MapPin, User } from 'lucide-react';
+import { ArrowUpRight, MapPin } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import Image from 'next/image';
 import { Suspense } from 'react';
 import type { HomeViewProps } from '../../../lib/design';
 import { getEnv } from '../../../lib/env';
 import { isAvatarAssetPath, safeHttpUrl } from '../../../lib/links';
-import { apiVersion } from '../../../lib/version';
-import {
-  githubRepoFromUrl,
-  isGithubConfigured,
-} from '../../../services/github';
+import { githubRepoFromUrl } from '../../../services/github';
 import { BackToTop } from '../../BackToTop';
 import { GitHubIcon } from '../../GitHubIcon';
 import { SeasonalEffect } from '../../SeasonalEffect';
-import { SeasonalToggle } from '../../SeasonalToggle';
-import { ThemeToggle } from '../../ThemeToggle';
 import { TypewriterText } from '../../TypewriterText';
 import { ContactForm } from './ContactForm';
+import { SiteFooter } from './SiteFooter';
+import { SiteHeader } from './SiteHeader';
 import { GithubSectionLoader } from './GithubSectionLoader';
 import { loadProjectStars } from './project-stars';
 import { ProjectStars } from './ProjectStars';
 import {
   aboutParagraphs,
-  brandHref,
-  enabledNav,
   formatMonthYear,
   githubUrl,
-  languageHref,
   profileAge,
   projectHref,
   safeSocials,
@@ -37,25 +29,17 @@ import {
 export async function OriginalHome({ content, locale }: HomeViewProps) {
   const { profile, services, projects, experience, skills } = content;
   const t = await getTranslations({ locale });
-  const currentYear = new Date().getFullYear();
   const enabled = new Set(profile.enabledSections);
-  const nav = enabledNav(profile);
   const sectionNumbers = new Map(
     ['services', 'projects', 'about', 'experience', 'skills', 'contact']
       .filter((id) => enabled.has(id))
       .map((id, index) => [id, String(index + 1).padStart(2, '0')]),
   );
-  const githubEnabled = isGithubConfigured();
   const socials = safeSocials(profile);
   const age = profileAge(profile);
   const seasonalDefault = getEnv().SEASONAL_EFFECTS_DEFAULT;
   const paragraphs = aboutParagraphs(profile.about);
-  const otherLocale = locale === 'en' ? 'da' : 'en';
   const github = githubUrl(profile);
-  const sourceRepo = safeHttpUrl(profile.sourceRepoUrl);
-  const releaseUrl = sourceRepo
-    ? `${sourceRepo.replace(/\/+$/, '').replace(/\.git$/i, '')}/releases/tag/v${encodeURIComponent(apiVersion)}`
-    : null;
   const projectStars: Promise<Record<string, number>> = enabled.has('projects')
     ? loadProjectStars(projects)
     : Promise.resolve({});
@@ -82,53 +66,7 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
         {t('skip')}
       </a>
       <SeasonalEffect active defaultEnabled={seasonalDefault} />
-      <header className="or-header">
-        <div className="or-container or-header__inner">
-          <a className="or-brand" href={brandHref(locale)}>
-            <span className="or-brand__prompt" aria-hidden="true">
-              ~/
-            </span>
-            <span>{profile.name}</span>
-          </a>
-          <nav className="or-nav" aria-label={t('nav.label')}>
-            <ul>
-              {nav.map((section) => (
-                <li key={section}>
-                  <a href={`#${section}`}>{t(`nav.${section}`)}</a>
-                </li>
-              ))}
-              {githubEnabled && (
-                <li>
-                  <a href="#github">{t('nav.github')}</a>
-                </li>
-              )}
-            </ul>
-          </nav>
-          <div className="or-header__actions">
-            <SeasonalToggle defaultEnabled={seasonalDefault} />
-            <ThemeToggle />
-            <a
-              className="lang-link or-lang"
-              data-testid="language-link"
-              href={languageHref(locale)}
-              hrefLang={otherLocale}
-              lang={otherLocale}
-              aria-label={t('language.switch')}
-            >
-              {otherLocale.toUpperCase()}
-            </a>
-            <Link
-              className="icon-button or-admin-link"
-              data-testid="admin-link"
-              href="/admin"
-              aria-label={t('nav.admin')}
-              title={t('nav.admin')}
-            >
-              <User size={18} aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader profile={profile} locale={locale} onHome />
 
       <main id="main" className="site-main or-main">
         {enabled.has('home') && (
@@ -543,47 +481,7 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
         </Suspense>
       </main>
 
-      <footer className="or-footer">
-        <div className="or-container or-footer__inner">
-          <div className="or-footer__copy">
-            {profile.footer && (
-              <p className="or-footer__text">{profile.footer}</p>
-            )}
-            <p className="or-footer__copyright" data-testid="footer-copyright">
-              {`© ${currentYear} ${profile.name}`}
-            </p>
-          </div>
-          <ul className="or-footer__links">
-            <li>
-              {/* Route handler returns JSON, so a full document navigation is intended. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a href="/me" data-testid="footer-me">
-                {t('footer.me')}
-              </a>
-            </li>
-            {github && (
-              <li>
-                <a href={github} target="_blank" rel="noopener noreferrer">
-                  {t('footer.github')}
-                </a>
-              </li>
-            )}
-            <li
-              className="or-footer__version"
-              data-testid="footer-version"
-              aria-label={t('footer.version', { version: apiVersion })}
-            >
-              {releaseUrl ? (
-                <a href={releaseUrl} target="_blank" rel="noopener noreferrer">
-                  {`v${apiVersion}`}
-                </a>
-              ) : (
-                `v${apiVersion}`
-              )}
-            </li>
-          </ul>
-        </div>
-      </footer>
+      <SiteFooter profile={profile} locale={locale} />
       <BackToTop />
     </div>
   );

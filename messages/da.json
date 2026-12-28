@@ -13,7 +13,8 @@
     "github": "GitHub",
     "services": "Ydelser",
     "contact": "Kontakt",
-    "admin": "Admin"
+    "admin": "Admin",
+    "blog": "Blog"
   },
   "theme": {
     "label": "Skift mellem lyst og mørkt tema"
@@ -125,5 +126,47 @@
       "terminalStack": "stack",
       "terminalStackValue": "Mennesker / Infrastruktur / Cloud / Udvikling / AI / ESM / ITIL"
     }
+  },
+  "blog": {
+    "title": "Blog",
+    "intro": "Noter om software, infrastruktur og at bygge ting, der holder.",
+    "searchLabel": "Søg i indlæg",
+    "searchPlaceholder": "Søg i indlæg",
+    "searchButton": "Søg",
+    "clearSearch": "Ryd søgning",
+    "allTags": "Alle tags",
+    "filterTagAria": "Filtrer efter tag {tag}",
+    "empty": "Ingen indlæg er udgivet endnu.",
+    "noResults": "Ingen indlæg matcher din søgning.",
+    "readMore": "Læs indlæg",
+    "backToBlog": "Tilbage til blog",
+    "dateLabel": "Udgivet",
+    "shareLabel": "Del dette indlæg",
+    "shareFacebook": "Del på Facebook",
+    "shareX": "Del på X",
+    "shareLinkedIn": "Del på LinkedIn",
+    "shareBluesky": "Del på Bluesky",
+    "shareMastodon": "Del på Mastodon",
+    "copyLink": "Kopiér link",
+    "linkCopied": "Link kopieret",
+    "copyFailed": "Kunne ikke kopiere link",
+    "mastodonInstanceLabel": "Mastodon-instans",
+    "mastodonInstancePlaceholder": "mastodon.social",
+    "mastodonShare": "Åbn Mastodon-del",
+    "mastodonInvalid": "Indtast et gyldigt instansdomæne, f.eks. mastodon.social."
+  },
+  "comments": {
+    "title": "Kommentarer",
+    "empty": "Ingen kommentarer endnu.",
+    "nameLabel": "Navn",
+    "bodyLabel": "Kommentar",
+    "submit": "Send kommentar",
+    "submitting": "Sender...",
+    "success": "Kommentar sendt.",
+    "nameRequired": "Navn er påkrævet.",
+    "bodyRequired": "Kommentar er påkrævet.",
+    "rateLimited": "For mange kommentarer. Prøv igen senere.",
+    "turnstileError": "Verifikationen fejlede. Prøv igen.",
+    "failed": "Kunne ikke sende kommentar. Prøv igen."
   }
 }
