@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-28
+
+### Fixed
+
+- Align the hero avatar top with the hero heading row on desktop.
+
 ## [1.4.2] - 2026-12-28
 
 ### Fixed
