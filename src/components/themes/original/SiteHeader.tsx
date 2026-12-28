@@ -38,11 +38,13 @@ export async function SiteHeader({
         </a>
         <nav className="or-nav" aria-label={t('nav.label')}>
           <ul>
-            {nav.map((section) => (
-              <li key={section}>
-                <a href={sectionHref(section)}>{t(`nav.${section}`)}</a>
-              </li>
-            ))}
+            {nav
+              .filter((section) => section !== 'contact')
+              .map((section) => (
+                <li key={section}>
+                  <a href={sectionHref(section)}>{t(`nav.${section}`)}</a>
+                </li>
+              ))}
             {profile.blogEnabled && (
               <li key="blog">
                 <Link
@@ -68,6 +70,11 @@ export async function SiteHeader({
                 {t('nav.docs')}
               </Link>
             </li>
+            {nav.includes('contact') && (
+              <li key="contact">
+                <a href={sectionHref('contact')}>{t('nav.contact')}</a>
+              </li>
+            )}
           </ul>
         </nav>
         <div className="or-header__actions">
@@ -87,6 +94,8 @@ export async function SiteHeader({
             className="icon-button or-admin-link"
             data-testid="admin-link"
             href="/admin"
+            target="_blank"
+            rel="noopener noreferrer"
             aria-label={t('nav.admin')}
             title={t('nav.admin')}
           >

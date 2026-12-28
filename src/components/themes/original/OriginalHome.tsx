@@ -469,6 +469,9 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
             </div>
           </section>
         )}
+        <Suspense fallback={null}>
+          <GithubSectionLoader handle={profile.handle} locale={locale} />
+        </Suspense>
         {enabled.has('contact') && (
           <section id="contact" className="or-section or-section--alt">
             <div className="or-container or-contact">
@@ -483,9 +486,6 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
             </div>
           </section>
         )}
-        <Suspense fallback={null}>
-          <GithubSectionLoader handle={profile.handle} locale={locale} />
-        </Suspense>
       </main>
 
       <SiteFooter profile={profile} locale={locale} />
