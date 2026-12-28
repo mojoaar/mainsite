@@ -621,7 +621,7 @@ button {
 @media (min-width: 860px) {
   .or-hero__aside {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 1 / span 2;
     align-self: start;
     margin-top: 0;
     align-items: flex-end;
