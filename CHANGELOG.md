@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
 ### Added
 
 - Services CMS entity with admin CRUD, reordering, revisions, REST endpoints, and MCP tools.
