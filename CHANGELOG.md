@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-28
+
+### Fixed
+
+- Keep the admin sidebar background full height while its navigation stays sticky.
+- Public Docs links in the site header and footer now open in a new tab.
+- Migration 0009 now preserves profile translations when rebuilding the profile table.
+
 ## [1.4.0] - 2026-12-28
 
 ### Added
