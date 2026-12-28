@@ -250,8 +250,12 @@ export default function DocsPage() {
             <li>
               <strong>Contact:</strong> a public contact form that stores
               submissions in SQLite with a honeypot and per-IP rate limiting.
-              Messages appear only in the admin inbox and are not exposed
-              through REST or MCP.
+              When both <code>TURNSTILE_SITE_KEY</code> and{' '}
+              <code>TURNSTILE_SECRET_KEY</code> are set, Cloudflare Turnstile
+              verification is also required and fails closed; when either is
+              blank, the form relies on the honeypot and rate limit. Messages
+              appear only in the admin inbox and are not exposed through REST or
+              MCP.
             </li>
             <li>
               <strong>Seasonal effects:</strong> in December the page shows
@@ -1158,7 +1162,8 @@ curl -s -H "Authorization: Bearer mst_..." \\
             are visible immediately and moderated from{' '}
             <code>/admin/comments</code> (hide/show and delete). Comments are
             not exposed through the public REST API or MCP; write-scope
-            moderation endpoints/tools are admin-only.
+            moderation endpoints/tools are admin-only. The contact form uses the
+            same honeypot, rate limit, and optional fail-closed Turnstile check.
           </p>
           <p>
             REST endpoints: <code>/api/v1/posts</code>,{' '}

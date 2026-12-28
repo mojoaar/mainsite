@@ -74,7 +74,8 @@
     "success": "Tak. Din besked er sendt.",
     "rateLimited": "For mange beskeder. Prøv igen senere.",
     "invalid": "Tjek formularen og prøv igen.",
-    "failed": "Noget gik galt. Prøv igen."
+    "failed": "Noget gik galt. Prøv igen.",
+    "turnstileError": "Verifikation mislykkedes. Prøv igen."
   },
   "github": {
     "title": "GitHub-aktivitet",

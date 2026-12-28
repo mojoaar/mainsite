@@ -35,6 +35,9 @@ export async function GithubSection({ activity, locale }: GithubSectionProps) {
   const profileUrl = /^https?:\/\//.test(activity.url)
     ? activity.url
     : 'https://github.com/';
+  const intro = t('intro', { login: activity.login });
+  const handle = `@${activity.login}`;
+  const introParts = intro.split(handle);
   const stats = [
     {
       label: t('contributions'),
@@ -62,7 +65,16 @@ export async function GithubSection({ activity, locale }: GithubSectionProps) {
             <p className="or-kicker">05 / GitHub</p>
             <h2 className="or-section__title">{t('title')}</h2>
             <p className="or-gh__intro">
-              {t('intro', { login: activity.login })}
+              {introParts[0]}
+              <a
+                className="or-gh__handle"
+                href={`https://github.com/${encodeURIComponent(activity.login)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {handle}
+              </a>
+              {introParts.slice(1).join(handle)}
             </p>
           </div>
           <a

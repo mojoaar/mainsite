@@ -1,9 +1,11 @@
 import { ArrowUpRight, MapPin } from 'lucide-react';
+import { headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
 import { Suspense } from 'react';
 import type { HomeViewProps } from '../../../lib/design';
 import { getEnv } from '../../../lib/env';
+import { getTurnstileSiteKey } from '../../../lib/turnstile';
 import { isAvatarAssetPath, safeHttpUrl } from '../../../lib/links';
 import { githubRepoFromUrl } from '../../../services/github';
 import { BackToTop } from '../../BackToTop';
@@ -29,6 +31,9 @@ import {
 
 export async function OriginalHome({ content, locale }: HomeViewProps) {
   const { profile, services, projects, experience, skills } = content;
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get('x-nonce') ?? undefined;
+  const turnstileSiteKey = getTurnstileSiteKey();
   const t = await getTranslations({ locale });
   const enabled = new Set(profile.enabledSections);
   const sectionNumbers = new Map(
@@ -482,7 +487,11 @@ export async function OriginalHome({ content, locale }: HomeViewProps) {
                 <h2 className="or-section__title">{t('contact.title')}</h2>
                 <p className="or-contact__intro">{t('contact.intro')}</p>
               </div>
-              <ContactForm locale={locale} />
+              <ContactForm
+                locale={locale}
+                siteKey={turnstileSiteKey}
+                nonce={nonce}
+              />
             </div>
           </section>
         )}

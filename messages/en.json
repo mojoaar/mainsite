@@ -74,7 +74,8 @@
     "success": "Thanks. Your message has been sent.",
     "rateLimited": "Too many messages. Please try again later.",
     "invalid": "Please check the form and try again.",
-    "failed": "Something went wrong. Please try again."
+    "failed": "Something went wrong. Please try again.",
+    "turnstileError": "Verification failed. Please try again."
   },
   "github": {
     "title": "GitHub activity",

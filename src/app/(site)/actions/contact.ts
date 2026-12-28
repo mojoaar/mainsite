@@ -10,9 +10,12 @@ import {
 } from '../../../auth/rate-limit';
 import { getEnv } from '../../../lib/env';
 import { fieldString } from '../../../lib/form-data';
+import {
+  isTurnstileConfigured,
+  verifyTurnstileToken,
+} from '../../../lib/turnstile';
 import { createContactMessage } from '../../../services/contact';
-import { parseOrThrow } from '../../../services/schemas';
-import { contactMessageSchema } from '../../../services/schemas';
+import { contactMessageSchema, parseOrThrow } from '../../../services/schemas';
 import type { Locale } from '../../../services/types';
 import type { ContactFormState } from './types';
 
@@ -47,19 +50,36 @@ export async function submitContactAction(
   }
   recordRateLimitFailure(key);
 
-  try {
+  const parseInput = () => {
     const localeRaw = fieldString(formData, 'locale');
     const locale: Locale = localeRaw === 'da' ? 'da' : 'en';
-    createContactMessage(
-      parseOrThrow(contactMessageSchema, {
-        name: values.name,
-        email: values.email,
-        message: values.message,
-        locale,
-      }),
-    );
+    return parseOrThrow(contactMessageSchema, {
+      name: values.name,
+      email: values.email,
+      message: values.message,
+      locale,
+    });
+  };
+
+  let input: ReturnType<typeof parseInput>;
+  try {
+    input = parseInput();
   } catch {
     return { ok: false, errorCode: 'invalid', values };
+  }
+
+  if (isTurnstileConfigured()) {
+    const token = fieldString(formData, 'cf-turnstile-response');
+    const valid = await verifyTurnstileToken(token, ip);
+    if (!valid) {
+      return { ok: false, errorCode: 'turnstile', values };
+    }
+  }
+
+  try {
+    createContactMessage(input);
+  } catch {
+    return { ok: false, errorCode: 'failed', values };
   }
 
   return { ok: true };

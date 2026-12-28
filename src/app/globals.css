@@ -4111,3 +4111,29 @@ button {
     padding-top: max(0.75rem, env(safe-area-inset-top));
   }
 }
+
+@media (min-width: 860px) {
+  .or-hero__grid {
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 28vw, 24rem);
+    column-gap: clamp(2rem, 4vw, 3rem);
+  }
+
+  .or-terminal {
+    max-width: none;
+  }
+
+  .or-avatar-frame {
+    width: 100%;
+  }
+}
+
+.or-service__title {
+  color: var(--accent);
+}
+
+.or-gh__handle {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

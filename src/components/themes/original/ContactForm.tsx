@@ -10,8 +10,17 @@ import {
   MAX_NAME_LENGTH,
 } from '../../../services/limits';
 import type { Locale } from '../../../services/types';
+import { TurnstileWidget } from '../../blog/TurnstileWidget';
 
-export function ContactForm({ locale }: { locale: Locale }) {
+export function ContactForm({
+  locale,
+  siteKey,
+  nonce,
+}: {
+  locale: Locale;
+  siteKey: string | null;
+  nonce?: string;
+}) {
   const t = useTranslations('contact');
   const [state, formAction, pending] = useActionState(submitContactAction, {
     ok: false,
@@ -22,9 +31,11 @@ export function ContactForm({ locale }: { locale: Locale }) {
       ? t('rateLimited')
       : state.errorCode === 'invalid'
         ? t('invalid')
-        : state.errorCode === 'failed'
-          ? t('failed')
-          : null;
+        : state.errorCode === 'turnstile'
+          ? t('turnstileError')
+          : state.errorCode === 'failed'
+            ? t('failed')
+            : null;
 
   return (
     <form
@@ -83,6 +94,7 @@ export function ContactForm({ locale }: { locale: Locale }) {
           defaultValue={values?.message ?? ''}
         />
       </div>
+      <TurnstileWidget siteKey={siteKey} nonce={nonce} />
       {errorMessage && (
         <p className="or-form-error" role="alert">
           {errorMessage}

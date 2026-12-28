@@ -576,8 +576,8 @@
         "da": "Administreret selvhostet hosting"
       },
       "description": {
-        "en": "Privacy-minded hosting for the tools I build and the apps you want to run. I set up the server, database, TLS, backups and monitoring, and keep it running on your own domain. Backups go to pCloud over WebDAV or to S3-compatible storage, with local snapshots and encryption.\n\nYou get a running product without handing your data to a big cloud provider. Everything is documented, versioned and reproducible from Docker Compose, so you can take it over whenever you want.",
-        "da": "Privatlivsvenlig hosting til de værktøjer, jeg bygger, og de apps, du vil køre. Jeg sætter server, database, TLS, backups og overvågning op og holder det kørende på dit eget domæne. Backups sendes til pCloud over WebDAV eller til S3-kompatibel lagring, med lokale snapshots og kryptering.\n\nDu får et kørende produkt uden at overlade dine data til en stor cloud-udbyder. Alt er dokumenteret, versionsstyret og reproducerbart fra Docker Compose, så du kan overtage det, når du vil."
+        "en": "Privacy-minded hosting for the tools I build and the apps you want to run. I set up the server, database, TLS, backups and monitoring, and keep it running on your own domain. Backups go off-site over WebDAV or to S3-compatible storage, with local snapshots and encryption.\n\nYou get a running product without handing your data to a big cloud provider. Everything is documented, versioned and reproducible from Docker Compose, so you can take it over whenever you want.",
+        "da": "Privatlivsvenlig hosting til de værktøjer, jeg bygger, og de apps, du vil køre. Jeg sætter server, database, TLS, backups og overvågning op og holder det kørende på dit eget domæne. Backups sendes eksternt over WebDAV eller til S3-kompatibel lagring, med lokale snapshots og kryptering.\n\nDu får et kørende produkt uden at overlade dine data til en stor cloud-udbyder. Alt er dokumenteret, versionsstyret og reproducerbart fra Docker Compose, så du kan overtage det, når du vil."
       }
     }
   ]

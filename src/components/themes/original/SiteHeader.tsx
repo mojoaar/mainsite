@@ -60,6 +60,11 @@ export async function SiteHeader({
                 <a href={sectionHref('github')}>{t('nav.github')}</a>
               </li>
             )}
+            {nav.includes('contact') && (
+              <li key="contact">
+                <a href={sectionHref('contact')}>{t('nav.contact')}</a>
+              </li>
+            )}
             <li>
               <Link
                 href="/docs"
@@ -70,11 +75,6 @@ export async function SiteHeader({
                 {t('nav.docs')}
               </Link>
             </li>
-            {nav.includes('contact') && (
-              <li key="contact">
-                <a href={sectionHref('contact')}>{t('nav.contact')}</a>
-              </li>
-            )}
           </ul>
         </nav>
         <div className="or-header__actions">
