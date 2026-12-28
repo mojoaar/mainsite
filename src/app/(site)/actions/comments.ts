@@ -48,18 +48,14 @@ export async function submitCommentAction(
   if (fieldString(formData, 'website').trim() !== '') {
     return { ok: true };
   }
-  const ip = clientIpFromHeaders(
-    requestHeaders,
-    getEnv().TRUSTED_PROXY_HOPS,
-  );
+  const ip = clientIpFromHeaders(requestHeaders, getEnv().TRUSTED_PROXY_HOPS);
   const key = rateKey('comment', ip);
   if (isRateLimited(key, COMMENT_RATE_LIMIT)) {
     return { ok: false, errorCode: 'rate_limited', values };
   }
   recordRateLimitFailure(key);
 
-  const locale: Locale =
-    fieldString(formData, 'locale') === 'da' ? 'da' : 'en';
+  const locale: Locale = fieldString(formData, 'locale') === 'da' ? 'da' : 'en';
   const profile = getPublicProfile(locale);
   const slug = fieldString(formData, 'slug').trim();
   if (!profile.blogEnabled || !slug) {

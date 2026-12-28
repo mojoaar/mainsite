@@ -21,7 +21,8 @@ export default async function AdminCommentsPage() {
       </div>
       {!profile.blogEnabled && (
         <p className="admin-note" role="status">
-          Blog is disabled in Site settings; public blog and comments are hidden.
+          Blog is disabled in Site settings; public blog and comments are
+          hidden.
         </p>
       )}
       <section className="admin-card" aria-labelledby="comments-list-heading">
@@ -31,22 +32,37 @@ export default async function AdminCommentsPage() {
         ) : (
           <ul className="admin-comments">
             {comments.map((comment) => (
-              <li key={comment.id} className="admin-comment" data-testid="comment-row">
+              <li
+                key={comment.id}
+                className="admin-comment"
+                data-testid="comment-row"
+              >
                 <div className="admin-comment__head">
                   <strong>{comment.authorName}</strong>
-                  <span className={`admin-badge${comment.visible ? '' : ' admin-badge--muted'}`}>
+                  <span
+                    className={`admin-badge${comment.visible ? '' : ' admin-badge--muted'}`}
+                  >
                     {comment.visible ? 'Visible' : 'Hidden'}
                   </span>
-                  <time dateTime={comment.createdAt}>{comment.createdAt.slice(0, 10)}</time>
+                  <time dateTime={comment.createdAt}>
+                    {comment.createdAt.slice(0, 10)}
+                  </time>
                 </div>
                 <p className="admin-comment__body">{comment.body}</p>
                 <div className="admin-comment__meta">
-                  <Link href={`/admin/blog/${comment.postId}`} className="admin-link">
+                  <Link
+                    href={`/admin/blog/${comment.postId}`}
+                    className="admin-link"
+                  >
                     {comment.postTitle ?? comment.postSlug}
                   </Link>
                 </div>
                 <div className="admin-row-actions">
-                  <CommentVisibilityButton id={comment.id} visible={comment.visible} authorName={comment.authorName} />
+                  <CommentVisibilityButton
+                    id={comment.id}
+                    visible={comment.visible}
+                    authorName={comment.authorName}
+                  />
                   <DeleteButton
                     action={deleteCommentAction}
                     id={comment.id}

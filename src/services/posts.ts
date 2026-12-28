@@ -24,6 +24,19 @@ import type {
   SocialNetwork,
 } from './types';
 
+function notifyShareWorker(post: AdminPost): AdminPost {
+  if (
+    post.publishedAt &&
+    post.shareOnPublish &&
+    Date.parse(post.publishedAt) <= Date.now()
+  ) {
+    void import('./social-sharing')
+      .then((module) => module.kickShareWorker())
+      .catch(() => {});
+  }
+  return post;
+}
+
 export type PostStatus = 'draft' | 'scheduled' | 'published';
 
 const LOCALES: Locale[] = ['en', 'da'];
@@ -370,7 +383,7 @@ export function createPost(input: PostInput, actor: Actor): AdminPost {
       actor,
     );
   });
-  return getPostAdmin(id) as AdminPost;
+  return notifyShareWorker(getPostAdmin(id) as AdminPost);
 }
 
 export function updatePost(
@@ -446,7 +459,7 @@ export function updatePost(
         .run();
     }
   });
-  return getPostAdmin(id) as AdminPost;
+  return notifyShareWorker(getPostAdmin(id) as AdminPost);
 }
 
 export function deletePost(id: number, actor: Actor): void {
@@ -482,7 +495,7 @@ export function publishPost(id: number, actor: Actor): AdminPost {
       .where(eq(posts.id, id))
       .run();
   });
-  return getPostAdmin(id) as AdminPost;
+  return notifyShareWorker(getPostAdmin(id) as AdminPost);
 }
 
 export function unpublishPost(id: number, actor: Actor): AdminPost {
@@ -503,7 +516,7 @@ export function unpublishPost(id: number, actor: Actor): AdminPost {
       .where(eq(posts.id, id))
       .run();
   });
-  return getPostAdmin(id) as AdminPost;
+  return notifyShareWorker(getPostAdmin(id) as AdminPost);
 }
 
 export function applyPostSnapshot(snapshot: unknown, actor: Actor): AdminPost {

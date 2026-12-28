@@ -4,7 +4,10 @@ import { useActionState } from 'react';
 import { useTranslations } from 'next-intl';
 import { submitCommentAction } from '../../app/(site)/actions/comments';
 import type { CommentFormState } from '../../app/(site)/actions/types';
-import { MAX_COMMENT_BODY_LENGTH, MAX_COMMENT_NAME_LENGTH } from '../../services/limits';
+import {
+  MAX_COMMENT_BODY_LENGTH,
+  MAX_COMMENT_NAME_LENGTH,
+} from '../../services/limits';
 import { TurnstileWidget } from './TurnstileWidget';
 
 export function CommentForm({
@@ -19,10 +22,10 @@ export function CommentForm({
   nonce?: string;
 }) {
   const t = useTranslations('comments');
-  const [state, formAction, pending] = useActionState<CommentFormState, FormData>(
-    submitCommentAction,
-    { ok: false },
-  );
+  const [state, formAction, pending] = useActionState<
+    CommentFormState,
+    FormData
+  >(submitCommentAction, { ok: false });
   const errorMessage =
     state.errorCode === 'rate_limited'
       ? t('rateLimited')

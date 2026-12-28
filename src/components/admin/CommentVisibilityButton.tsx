@@ -14,10 +14,10 @@ export function CommentVisibilityButton({
   visible: boolean;
   authorName: string;
 }) {
-  const [state, formAction, pending] = useActionState<ContentFormState, FormData>(
-    setCommentVisibleAction,
-    { ok: false },
-  );
+  const [state, formAction, pending] = useActionState<
+    ContentFormState,
+    FormData
+  >(setCommentVisibleAction, { ok: false });
   return (
     <form action={formAction} className="admin-row-actions">
       <input type="hidden" name="id" value={id} />

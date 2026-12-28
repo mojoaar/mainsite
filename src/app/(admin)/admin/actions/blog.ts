@@ -1,5 +1,9 @@
 'use server';
 
+import { SOCIAL_NETWORKS } from '../../../../services/social-accounts';
+import { retryPostShare } from '../../../../services/social-sharing';
+import type { SocialNetwork } from '../../../../services/types';
+
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '../../../../auth/require-admin';
@@ -188,5 +192,32 @@ export async function deletePostAction(
   } catch (error) {
     return failure(error, formData);
   }
+  return { ok: true };
+}
+
+export async function retryPostShareAction(
+  _prevState: ContentFormState,
+  formData: FormData,
+): Promise<ContentFormState> {
+  await assertServerActionOrigin();
+  const admin = await requireAdmin();
+  if (!admin) redirect('/admin/login');
+  const id = formIdOrNull(formData);
+  const network = fieldString(formData, 'network');
+  if (
+    id === null ||
+    !SOCIAL_NETWORKS.includes(network as (typeof SOCIAL_NETWORKS)[number])
+  ) {
+    return { ok: false, error: 'Share not found.' };
+  }
+  try {
+    retryPostShare(id, network as SocialNetwork, sessionActor(admin.userId));
+    const { kickShareWorker } =
+      await import('../../../../services/social-sharing');
+    kickShareWorker();
+  } catch (error) {
+    return failure(error, formData);
+  }
+  revalidateBlog();
   return { ok: true };
 }

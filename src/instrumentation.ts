@@ -12,4 +12,7 @@ export async function register(): Promise<void> {
   startResourceSampler();
   const { startBackupScheduler } = await import('./services/backup-scheduler');
   startBackupScheduler();
+  const { startSocialShareWorker } =
+    await import('./services/social-scheduler');
+  startSocialShareWorker();
 }

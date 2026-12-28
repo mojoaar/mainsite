@@ -18,7 +18,10 @@ function toView(row: CommentRow): CommentView {
   };
 }
 
-function validateCommentFields(authorName: string, body: string): {
+function validateCommentFields(
+  authorName: string,
+  body: string,
+): {
   authorName: string;
   body: string;
 } {
