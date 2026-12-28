@@ -79,50 +79,54 @@ export function AdminSidebar({
         id="admin-sidebar"
         className={`admin-sidebar${collapsed ? ' admin-sidebar--collapsed' : ''}${mobileOpen ? ' admin-sidebar--open' : ''}`}
       >
-        <div className="admin-sidebar__header">
-          <button
-            type="button"
-            className="admin-sidebar__toggle"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed}
-            onClick={onToggleCollapsed}
-          >
-            {collapsed ? (
-              <PanelLeftOpen size={18} aria-hidden="true" />
-            ) : (
-              <PanelLeftClose size={18} aria-hidden="true" />
-            )}
-          </button>
+        <div className="admin-sidebar__inner">
+          <div className="admin-sidebar__header">
+            <button
+              type="button"
+              className="admin-sidebar__toggle"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!collapsed}
+              onClick={onToggleCollapsed}
+            >
+              {collapsed ? (
+                <PanelLeftOpen size={18} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={18} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          <nav className="admin-sidebar__nav" aria-label="Admin navigation">
+            <ul>
+              {entries.map((entry) => {
+                const Icon = ICONS[entry.type] ?? Circle;
+                const active = isActive(entry.href, pathname);
+                return (
+                  <li key={entry.type}>
+                    <Link
+                      href={entry.href}
+                      className={`admin-sidebar__link${active ? ' admin-sidebar__link--active' : ''}`}
+                      aria-current={active ? 'page' : undefined}
+                      aria-label={collapsed ? entry.label : undefined}
+                      title={collapsed ? entry.label : undefined}
+                      target={entry.newTab ? '_blank' : undefined}
+                      rel={entry.newTab ? 'noopener noreferrer' : undefined}
+                      onClick={onCloseMobile}
+                    >
+                      <Icon
+                        className="admin-sidebar__icon"
+                        size={18}
+                        aria-hidden="true"
+                      />
+                      <span className="admin-sidebar__label">
+                        {entry.label}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
         </div>
-        <nav className="admin-sidebar__nav" aria-label="Admin navigation">
-          <ul>
-            {entries.map((entry) => {
-              const Icon = ICONS[entry.type] ?? Circle;
-              const active = isActive(entry.href, pathname);
-              return (
-                <li key={entry.type}>
-                  <Link
-                    href={entry.href}
-                    className={`admin-sidebar__link${active ? ' admin-sidebar__link--active' : ''}`}
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={collapsed ? entry.label : undefined}
-                    title={collapsed ? entry.label : undefined}
-                    target={entry.newTab ? '_blank' : undefined}
-                    rel={entry.newTab ? 'noopener noreferrer' : undefined}
-                    onClick={onCloseMobile}
-                  >
-                    <Icon
-                      className="admin-sidebar__icon"
-                      size={18}
-                      aria-hidden="true"
-                    />
-                    <span className="admin-sidebar__label">{entry.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
       </aside>
     </>
   );

@@ -3215,9 +3215,15 @@ button {
   flex-direction: column;
   flex: 0 0 auto;
   width: 14rem;
-  padding: 0.75rem 0.6rem;
+  padding: 0;
   border-right: 1px solid var(--border, rgba(127, 127, 127, 0.25));
   background: var(--bg-elevated, var(--bg, transparent));
+}
+
+.admin-sidebar__inner {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 0.6rem;
 }
 .admin-sidebar__header {
   display: flex;
@@ -3300,10 +3306,9 @@ button {
   min-width: 0;
 }
 @media (min-width: 900px) {
-  .admin-sidebar {
+  .admin-sidebar__inner {
     position: sticky;
     top: 0;
-    align-self: flex-start;
     max-height: 100vh;
     overflow-y: auto;
   }
@@ -3319,7 +3324,7 @@ button {
     z-index: 100;
     width: min(18rem, 85vw);
     max-width: 100%;
-    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding: 0;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
     overflow-y: auto;
@@ -4098,5 +4103,11 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .birthday-fx {
     display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .admin-sidebar__inner {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
   }
 }
