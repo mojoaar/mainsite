@@ -1088,6 +1088,66 @@ curl -s -H "Authorization: Bearer mst_..." \\
           </p>
         </section>
 
+        <section id="blog">
+          <h2>Blog, comments, and social sharing</h2>
+          <p>
+            Blog publishing is controlled by the <code>blogEnabled</code> toggle
+            under Admin -&gt; Site. When enabled, public <code>/blog</code> and{' '}
+            <code>/da/blog</code> pages list published posts with search, tag
+            filters, cover images, and Markdown rendering using{' '}
+            <code>react-markdown</code>, <code>remark-gfm</code>, and{' '}
+            <code>rehype-highlight</code> with raw HTML disabled. Drafts have an
+            empty <code>publishedAt</code>; future timestamps are scheduled and
+            become visible once the time passes. The admin editor at{' '}
+            <code>/admin/blog</code> provides an inline Markdown toolbar, media
+            picker, side-by-side desktop preview, and mobile Write/Preview tabs.
+            Revisions use entity type <code>post</code>.
+          </p>
+          <p>
+            Public post pages include a share widget for Facebook, X, LinkedIn,
+            Mastodon, Bluesky, and copy link. Each post has a per-post{' '}
+            <code>shareOnPublish</code> toggle; when enabled, a background
+            worker in instrumentation queues and delivers shares for configured
+            social accounts stored encrypted under Admin -&gt; Site (AES-256-GCM
+            with a key derived from <code>SESSION_SECRET</code>). Delivery
+            status and retry are available on the post edit page and through
+            REST/MCP.
+          </p>
+          <p>
+            Comments use a public form below each published post with a honeypot
+            and SQLite per-IP rate limiting (5 per 15 minutes). When both{' '}
+            <code>TURNSTILE_SITE_KEY</code> and{' '}
+            <code>TURNSTILE_SECRET_KEY</code> are set, Cloudflare Turnstile
+            verification is required and fails closed; when either is blank,
+            comments work without Turnstile for local development. New comments
+            are visible immediately and moderated from{' '}
+            <code>/admin/comments</code> (hide/show and delete). Comments are
+            not exposed through the public REST API or MCP; write-scope
+            moderation endpoints/tools are admin-only.
+          </p>
+          <p>
+            REST endpoints: <code>/api/v1/posts</code>,{' '}
+            <code>/api/v1/posts/{'{id}'}</code>,{' '}
+            <code>/api/v1/posts/{'{id}'}/publish</code>,{' '}
+            <code>/api/v1/posts/{'{id}'}/unpublish</code>,{' '}
+            <code>/api/v1/posts/{'{id}'}/shares/retry</code>,{' '}
+            <code>/api/v1/comments</code>, and{' '}
+            <code>/api/v1/comments/{'{id}'}</code>. MCP adds{' '}
+            <code>list_posts</code>, <code>get_post</code>,{' '}
+            <code>create_post</code>, <code>update_post</code>,{' '}
+            <code>delete_post</code>, <code>publish_post</code>,{' '}
+            <code>unpublish_post</code>, <code>retry_post_share</code>,{' '}
+            <code>list_comments</code>, <code>set_comment_visible</code>, and{' '}
+            <code>delete_comment</code>. The admin area uses a collapsible icon
+            sidebar with a mobile drawer, and content tables include{' '}
+            <code>posts</code>, <code>post_translations</code>,{' '}
+            <code>comments</code>, <code>post_shares</code>, and{' '}
+            <code>social_accounts</code>. Full SQLite backups cover blog posts,
+            comments, and media assets; restoring an older snapshot migrates it
+            to the current schema.
+          </p>
+        </section>
+
         <section id="configuration">
           <h2>Configuration</h2>
           <p>

@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+- Added blog, comments, and social sharing schema migrations and documentation.
+
 ## [Unreleased]
 
 ### Added
@@ -13,10 +15,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Public services section with seeded AI-assisted product development and hosting offerings.
 - Public contact form with honeypot and SQLite rate limiting, plus an admin messages inbox.
 - Header admin login icon on public pages.
+- Collapsible icon sidebar for the admin area with a persisted desktop collapse state and a mobile drawer.
+- Optional `siteTitle` setting wired through page titles, Open Graph, Twitter cards, WebSite JSON-LD, and the OG image.
+- Toggleable Markdown blog with drafts, scheduled and published posts, covers, tags, search, revisions, an inline editor with live preview, code highlighting, share buttons, REST endpoints, and MCP tools.
+- Blog comments with honeypot and SQLite rate limiting, optional fail-closed Cloudflare Turnstile protection, public post-page display, and admin moderation.
+- Encrypted social account settings and per-post Share on publish delivery to X, LinkedIn, Facebook, Mastodon, and Bluesky with status tracking and retry.
+- Backup and restore coverage test for blog posts, comments, and media assets.
+
+- Collapsible icon sidebar with lucide icons and mobile drawer in the admin area.
+- Optional site title override in site settings, wired through titles, Open Graph, Twitter, and WebSite JSON-LD.
+- Toggleable Markdown blog with drafts, scheduled publishing, tags, search, cover images, revisions, public share buttons, and REST/MCP parity.
+- Inline Markdown editor with formatting toolbar, media picker, and live preview.
+- Blog comments with honeypot and SQLite rate limiting, optional fail-closed Cloudflare Turnstile, and admin moderation.
+- Encrypted social account settings and per-post Share on publish worker with retry support.
+- Backup restore coverage for blog posts, comments, and media assets.
 
 ### Changed
 
 - Widened the public site container and moved the single-row header breakpoint to 1024px.
+- Added schema migration 0010 for blog posts, comments, share tracking, and encrypted social accounts.
+- Extended the admin sidebar navigation with Blog and Comments entries and documented the new blog, comment, Turnstile, social sharing, and sidebar configuration in README and /docs.
 
 ## [1.3.0] - 2026-12-22
 
