@@ -1,9 +1,22 @@
-import { ChevronDown } from 'lucide-react';
+'use client';
+
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { ChevronDown, Menu } from 'lucide-react';
 import Link from 'next/link';
-import { Fragment, type ReactNode } from 'react';
 import { logoutAction } from '../../app/(admin)/admin/actions/auth';
 import { registryEntries } from '../../admin/registry';
+import { AdminSidebar } from './AdminSidebar';
 import { ThemeToggle } from './ThemeToggle';
+
+const STORAGE_KEY = 'mainsite-admin-sidebar-collapsed';
+
+export interface AdminShellProps {
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  showChrome: boolean;
+  children: ReactNode;
+}
 
 export function AdminShell({
   username,
@@ -11,104 +24,143 @@ export function AdminShell({
   avatarUrl,
   showChrome,
   children,
-}: {
-  username: string;
-  displayName: string;
-  avatarUrl: string | null;
-  showChrome: boolean;
-  children: ReactNode;
-}) {
+}: AdminShellProps) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const initial = displayName.trim().slice(0, 1).toUpperCase() || '?';
+
+  useEffect(() => {
+    let stored = false;
+    try {
+      stored = window.localStorage.getItem(STORAGE_KEY) === 'true';
+    } catch {
+      // Storage can be unavailable in locked-down browsers.
+    }
+    if (!stored) return;
+    const timer = window.setTimeout(() => setCollapsed(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
+  function toggleCollapsed() {
+    setCollapsed((current) => {
+      const next = !current;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, String(next));
+      } catch {
+        // Ignore unavailable storage.
+      }
+      return next;
+    });
+  }
+
+  if (!showChrome) {
+    return (
+      <div className="admin-bare">
+        <main id="admin-main" className="admin-main">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className={showChrome ? 'admin-shell' : 'admin-bare'}>
-      {showChrome ? (
-        <Fragment key="chrome">
-          <a className="skip-link" href="#admin-main">
-            Skip to content
-          </a>
-          <header className="admin-header">
-            <div className="admin-header__inner">
-              <Link href="/admin" className="admin-brand">
-                Admin
-              </Link>
-              <nav className="admin-nav" aria-label="Admin navigation">
-                <ul>
-                  {registryEntries.map((entry) => (
-                    <li key={entry.type}>
-                      <Link
-                        href={entry.href}
-                        target={entry.newTab ? '_blank' : undefined}
-                        rel={entry.newTab ? 'noopener noreferrer' : undefined}
-                      >
-                        {entry.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-              <div className="admin-header__actions">
-                <ThemeToggle />
-                <details className="admin-user-menu">
-                  <summary
-                    className="admin-user-trigger"
-                    aria-label={`Account menu for ${displayName}`}
-                    data-testid="admin-user-menu-trigger"
-                  >
-                    {avatarUrl ? (
-                      // The avatar is served from an authenticated dynamic route.
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={avatarUrl}
-                        alt=""
-                        className="admin-avatar"
-                        width={28}
-                        height={28}
-                        data-testid="admin-user-avatar"
-                      />
-                    ) : (
-                      <span
-                        className="admin-avatar admin-avatar--fallback"
-                        aria-hidden="true"
-                        data-testid="admin-user-avatar-fallback"
-                      >
-                        {initial}
-                      </span>
-                    )}
-                    <span className="admin-user" data-testid="admin-user-name">
-                      {displayName}
-                    </span>
-                    <ChevronDown size={16} aria-hidden="true" />
-                  </summary>
-                  <div className="admin-user-menu__panel">
-                    <p className="admin-user-menu__meta">
-                      Signed in as <strong>{username}</strong>
-                    </p>
-                    <Link
-                      href="/admin/account"
-                      className="admin-user-menu__link"
-                      data-testid="admin-account-link"
+    <div className="admin-shell">
+      <Fragment key="chrome">
+        <a className="skip-link" href="#admin-main">
+          Skip to content
+        </a>
+        <header className="admin-header">
+          <div className="admin-header__inner">
+            <button
+              type="button"
+              className="admin-menu-button"
+              aria-label="Open navigation"
+              aria-controls="admin-sidebar"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu size={20} aria-hidden="true" />
+            </button>
+            <Link href="/admin" className="admin-brand">
+              Admin
+            </Link>
+            <div className="admin-header__actions">
+              <ThemeToggle />
+              <details className="admin-user-menu">
+                <summary
+                  className="admin-user-trigger"
+                  aria-label={`Account menu for ${displayName}`}
+                  data-testid="admin-user-menu-trigger"
+                >
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatarUrl}
+                      alt=""
+                      width={28}
+                      height={28}
+                      className="admin-avatar"
+                    />
+                  ) : (
+                    <span
+                      className="admin-avatar admin-avatar--fallback"
+                      aria-hidden="true"
                     >
-                      Profile
-                    </Link>
-                  </div>
-                </details>
-                <form action={logoutAction}>
-                  <button
-                    type="submit"
-                    className="admin-btn admin-btn--ghost"
-                    data-testid="logout-button"
+                      {initial}
+                    </span>
+                  )}
+                  <span className="admin-user" data-testid="admin-user-name">
+                    {displayName}
+                  </span>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </summary>
+                <div className="admin-user-menu__panel">
+                  <p className="admin-user-menu__meta">
+                    Signed in as <strong>{username}</strong>
+                  </p>
+                  <Link
+                    href="/admin/account"
+                    className="admin-user-menu__link"
+                    data-testid="admin-account-link"
                   >
-                    Log out
-                  </button>
-                </form>
-              </div>
+                    Profile
+                  </Link>
+                  <form action={logoutAction}>
+                    <button
+                      type="submit"
+                      className="admin-btn admin-btn--ghost"
+                      data-testid="logout-button"
+                    >
+                      Log out
+                    </button>
+                  </form>
+                </div>
+              </details>
             </div>
-          </header>
-        </Fragment>
-      ) : null}
-      <main key="main" id="admin-main" className="admin-main">
-        {children}
-      </main>
+          </div>
+        </header>
+        <div className="admin-shell__body">
+          <AdminSidebar
+            entries={registryEntries}
+            collapsed={collapsed}
+            mobileOpen={mobileOpen}
+            onToggleCollapsed={toggleCollapsed}
+            onCloseMobile={() => setMobileOpen(false)}
+          />
+          <main key="main" id="admin-main" className="admin-main">
+            {children}
+          </main>
+        </div>
+      </Fragment>
     </div>
   );
 }
