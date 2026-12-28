@@ -537,7 +537,7 @@ async function fetchStars(fullName: string): Promise<number | null> {
   const token = githubToken();
   try {
     const response = await fetch(
-      `${GITHUB_API_URL}/repos/${encodeURIComponent(fullName).replace('%2F', '/')}`,
+      `${GITHUB_API_URL}/repos/${fullName.split('/').map(encodeURIComponent).join('/')}`,
       {
         headers: {
           Accept: 'application/vnd.github+json',
