@@ -4035,3 +4035,7 @@ button {
   align-items: center;
   gap: 0.5rem;
 }
+
+.admin-shell__body--bare {
+  display: block;
+}
