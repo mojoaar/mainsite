@@ -33,7 +33,9 @@ export function SiteFooter({
         </div>
         <ul className="or-footer__links">
           <li>
-            <Link href="/docs">{messages.nav.docs}</Link>
+            <Link href="/docs" target="_blank" rel="noopener noreferrer">
+              {messages.nav.docs}
+            </Link>
           </li>
           <li>
             <Link href={localePath(locale, '/privacy')}>

@@ -59,7 +59,12 @@ export async function SiteHeader({
               </li>
             )}
             <li>
-              <Link href="/docs" data-testid="docs-nav-link">
+              <Link
+                href="/docs"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="docs-nav-link"
+              >
                 {t('nav.docs')}
               </Link>
             </li>
