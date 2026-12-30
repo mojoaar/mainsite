@@ -55,6 +55,16 @@ describe('seed', () => {
         site_name: 'johansen.foo',
       });
 
+      const footers = db
+        .prepare(
+          'SELECT locale, footer FROM profile_translations ORDER BY locale',
+        )
+        .all() as { locale: string; footer: string | null }[];
+      expect(footers).toEqual([
+        { locale: 'da', footer: null },
+        { locale: 'en', footer: null },
+      ]);
+
       const urls = db
         .prepare('SELECT url FROM projects ORDER BY sort_order')
         .all() as { url: string | null }[];

@@ -45,16 +45,6 @@ export async function SiteHeader({
                   <a href={sectionHref(section)}>{t(`nav.${section}`)}</a>
                 </li>
               ))}
-            {profile.blogEnabled && (
-              <li key="blog">
-                <Link
-                  href={localePath(locale, '/blog')}
-                  data-testid="blog-nav-link"
-                >
-                  {t('nav.blog')}
-                </Link>
-              </li>
-            )}
             {githubEnabled && (
               <li>
                 <a href={sectionHref('github')}>{t('nav.github')}</a>
@@ -65,16 +55,16 @@ export async function SiteHeader({
                 <a href={sectionHref('contact')}>{t('nav.contact')}</a>
               </li>
             )}
-            <li>
-              <Link
-                href="/docs"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="docs-nav-link"
-              >
-                {t('nav.docs')}
-              </Link>
-            </li>
+            {profile.blogEnabled && (
+              <li key="blog">
+                <Link
+                  href={localePath(locale, '/blog')}
+                  data-testid="blog-nav-link"
+                >
+                  {t('nav.blog')}
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
         <div className="or-header__actions">

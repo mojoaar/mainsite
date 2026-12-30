@@ -193,9 +193,11 @@ export default function DocsPage() {
             with next-intl. Content sections are controlled by the{' '}
             <code>enabledSections</code> setting: Home, Services, Projects,
             About, Experience, Skills, and Contact. When Home is disabled the
-            page still keeps a single accessible <code>h1</code>. When{' '}
-            <code>GITHUB_TOKEN</code> is configured, the top navigation also
-            links to the GitHub section.
+            page still keeps a single accessible <code>h1</code>. The top
+            navigation lists enabled sections other than Contact, then the
+            GitHub section when <code>GITHUB_TOKEN</code> is configured, Contact
+            when enabled, and Blog immediately after Contact when the blog is
+            enabled. Docs is not shown in the public header.
           </p>
           <p>
             Public pages stay dynamic and are not cached across requests. Within
@@ -269,10 +271,10 @@ export default function DocsPage() {
               bottom-right corner after scrolling.
             </li>
             <li>
-              <strong>Footer:</strong> shows the configured footer text, a
-              dynamic copyright year, site links, and the app version. The
-              version links to the matching GitHub release tag when the Source
-              repository URL is configured.
+              <strong>Footer:</strong> shows the configured footer text when
+              set, a dynamic copyright year, site links, and the app version.
+              The version links to the matching GitHub release tag when the
+              Source repository URL is configured.
             </li>
             <li>
               <strong>Locale:</strong> the language switch links between{' '}
@@ -475,7 +477,12 @@ export default function DocsPage() {
             The admin UI is English only and lives under <code>/admin</code>. It
             is marked noindex. All mutations use server actions with same-origin
             checks and the shared service layer, so admin, REST, and MCP enforce
-            the same validation and revision rules.
+            the same validation and revision rules. The sidebar orders
+            navigation as Dashboard, Profile, Services, Projects, Experience,
+            Skills, Media, Blog, Comments, Messages, Site, Backups, API Tokens,
+            Revisions, and Docs. When expanded, the sidebar header shows a
+            Navigation label and a labeled Collapse control; when collapsed it
+            shows an icon-only expand control with an accessible label.
           </p>
           <ul>
             <li>
@@ -541,8 +548,8 @@ export default function DocsPage() {
               JPEG, or WebP avatar (up to 2 MB) shown in the admin top bar,
               change password (12 to 256 characters), enable or re-enroll TOTP
               MFA, regenerate recovery codes, and sign out other sessions. The
-              admin username menu links to this page. Media library URLs work in
-              the profile avatar and favicon fields.
+              admin username menu links to this page and contains Log out. Media
+              library URLs work in the profile avatar and favicon fields.
             </li>
             <li>
               <strong>Docs:</strong> every admin screen links to this page at{' '}
@@ -1101,12 +1108,14 @@ curl -s -H "Authorization: Bearer mst_..." \\
           <ul>
             <li>
               Public pages share <code>SiteHeader</code> and{' '}
-              <code>SiteFooter</code>. The header and footer link to{' '}
-              <code>/docs</code>, and the footer links to the bilingual privacy
-              policy at <code>/privacy</code> and <code>/da/privacy</code>. The
-              privacy page explains the data used by the site and offers the
-              contact form and LinkedIn as contact paths. The admin area uses
-              the same shared SiteFooter.
+              <code>SiteFooter</code>. The top navigation lists enabled sections
+              other than Contact, then GitHub when configured, Contact when
+              enabled, and Blog immediately after Contact when enabled; Docs is
+              not in the header. The footer links to <code>/docs</code> and the
+              bilingual privacy policy at <code>/privacy</code> and{' '}
+              <code>/da/privacy</code>. The privacy page explains the data used
+              by the site and offers the contact form and LinkedIn as contact
+              paths. The admin area uses the same shared SiteFooter.
             </li>
             <li>
               Profile about/bio text and experience descriptions support safe
@@ -1178,13 +1187,14 @@ curl -s -H "Authorization: Bearer mst_..." \\
             <code>delete_post</code>, <code>publish_post</code>,{' '}
             <code>unpublish_post</code>, <code>retry_post_share</code>,{' '}
             <code>list_comments</code>, <code>set_comment_visible</code>, and{' '}
-            <code>delete_comment</code>. The admin area uses a collapsible icon
-            sidebar with a mobile drawer, and content tables include{' '}
-            <code>posts</code>, <code>post_translations</code>,{' '}
-            <code>comments</code>, <code>post_shares</code>, and{' '}
-            <code>social_accounts</code>. Full SQLite backups cover blog posts,
-            comments, and media assets; restoring an older snapshot migrates it
-            to the current schema.
+            <code>delete_comment</code>. The admin area uses a collapsible
+            sidebar with labeled Navigation and Collapse controls when expanded,
+            an icon-only accessible expand control when collapsed, and a mobile
+            drawer. Content tables include <code>posts</code>,{' '}
+            <code>post_translations</code>, <code>comments</code>,{' '}
+            <code>post_shares</code>, and <code>social_accounts</code>. Full
+            SQLite backups cover blog posts, comments, and media assets;
+            restoring an older snapshot migrates it to the current schema.
           </p>
         </section>
 

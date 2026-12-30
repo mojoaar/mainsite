@@ -127,7 +127,11 @@ test('login with password and fresh TOTP works once and replay fails elsewhere',
 }) => {
   const baseURL = test.info().project.use.baseURL as string;
   const page = await getSharedPage(browser, baseURL);
-  await page.getByTestId('logout-button').click();
+  await page.getByTestId('admin-user-menu-trigger').click();
+  await page
+    .locator('.admin-user-menu__panel')
+    .getByTestId('logout-button')
+    .click();
   await expect(page).toHaveURL(/\/admin\/login$/);
 
   await submitPassword(page, currentPassword);

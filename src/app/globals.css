@@ -3294,6 +3294,7 @@ button {
 }
 .admin-sidebar--collapsed .admin-sidebar__header {
   justify-content: center;
+  padding-inline: 0;
 }
 .admin-menu-button {
   display: none;
@@ -4136,4 +4137,37 @@ button {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.15em;
+}
+
+.admin-sidebar__header {
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline: 0.75rem 0;
+}
+.admin-sidebar__header-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.admin-sidebar__toggle {
+  gap: 0.35rem;
+  padding: 0 0.65rem;
+}
+.admin-sidebar__toggle-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.admin-sidebar--collapsed .admin-sidebar__toggle {
+  padding: 0;
+}
+.admin-user-menu__button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }

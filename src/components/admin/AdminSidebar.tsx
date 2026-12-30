@@ -81,17 +81,24 @@ export function AdminSidebar({
       >
         <div className="admin-sidebar__inner">
           <div className="admin-sidebar__header">
+            {!collapsed && (
+              <span className="admin-sidebar__header-label">Navigation</span>
+            )}
             <button
               type="button"
               className="admin-sidebar__toggle"
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : undefined}
               aria-expanded={!collapsed}
               onClick={onToggleCollapsed}
             >
               {collapsed ? (
                 <PanelLeftOpen size={18} aria-hidden="true" />
               ) : (
-                <PanelLeftClose size={18} aria-hidden="true" />
+                <>
+                  <PanelLeftClose size={18} aria-hidden="true" />
+                  <span className="admin-sidebar__toggle-label">Collapse</span>
+                </>
               )}
             </button>
           </div>

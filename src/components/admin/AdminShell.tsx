@@ -153,18 +153,18 @@ export function AdminShell({
                     >
                       Profile
                     </Link>
+                    <form action={logoutAction}>
+                      <button
+                        type="submit"
+                        className="admin-user-menu__link admin-user-menu__button"
+                        data-testid="logout-button"
+                        onClick={closeUserMenu}
+                      >
+                        Log out
+                      </button>
+                    </form>
                   </div>
                 </details>
-                <form action={logoutAction}>
-                  <button
-                    type="submit"
-                    className="admin-btn admin-btn--ghost"
-                    data-testid="logout-button"
-                    onClick={closeUserMenu}
-                  >
-                    Log out
-                  </button>
-                </form>
               </div>
             </div>
           </header>

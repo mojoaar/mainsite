@@ -29,7 +29,7 @@
       "bio": "Enterprise IT leader with 18 years of experience designing and operating complex systems across hybrid environments. I lead a global team, operate cloud infrastructure, and automate everything I can - Terraform, OpenTofu, Python, Go, PowerShell. Passionate about ITSM/ESM done right and making technology invisible so people can do their best work.",
       "metaDescription": "Morten Johansen - Building and running complex infrastructure & cloud environments for 18+ years. Global ops leader, open-source tinkerer, and automation enthusiast.",
       "location": "Aarhus, Denmark",
-      "footer": "johansen.foo - query GET /me for JSON - github.com/mojoaar"
+      "footer": null
     },
     "da": {
       "tagline": "// enterprise IT-leder & open source-tænker",
@@ -38,7 +38,7 @@
       "bio": "Enterprise IT-leder med 18 års erfaring med at designe og drive komplekse systemer på tværs af hybride miljøer. Jeg leder et globalt team, driver cloud-infrastruktur og automatiserer alt, hvad jeg kan - Terraform, OpenTofu, Python, Go, PowerShell. Brænder for ITSM/ESM, når det gøres rigtigt, og for at gøre teknologi usynlig, så folk kan gøre deres bedste arbejde.",
       "metaDescription": "Morten Johansen - Bygger og driver kompleks infrastruktur & cloud-miljøer i 18+ år. Global ops-leder, open source-tænker og automation-entusiast.",
       "location": "Aarhus, Danmark",
-      "footer": "johansen.foo - spørg GET /me for JSON - github.com/mojoaar"
+      "footer": null
     }
   },
   "socials": [
