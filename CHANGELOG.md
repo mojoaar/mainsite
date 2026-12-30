@@ -5,7 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.5] - 2026-12-30
+
+### Changed
+
+- Move Blog immediately after Contact in the public header and keep Docs in the public footer and admin navigation instead of the header.
+- Clear the default footer tagline in the seed profile translations.
+- Rework the admin sidebar header with visible Navigation and Collapse labels, order Profile after Dashboard, place Revisions after API Tokens, and move Log out into the account dropdown.
 
 ## [1.4.4] - 2026-12-28
 
